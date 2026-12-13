@@ -1,0 +1,147 @@
+import {
+  NodeViewContent,
+  NodeViewWrapper,
+  type ReactNodeViewProps,
+} from "@tiptap/react";
+import { Fragment } from "@tiptap/pm/model";
+import { useState } from "react";
+import { lowlight } from "../editor/extensions";
+import { readDatabaseBlock, writeDatabaseBlock } from "../lib/database";
+import { useWorkspace } from "../lib/workspace";
+import { DatabaseBlock } from "./DatabaseBlock";
+import { Select } from "./Select";
+import { t } from "@scholarkit/i18n";
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  bash: "Bash",
+  c: "C",
+  cpp: "C++",
+  csharp: "C#",
+  css: "CSS",
+  diff: "Diff",
+  go: "Go",
+  graphql: "GraphQL",
+  ini: "INI",
+  java: "Java",
+  javascript: "JavaScript",
+  json: "JSON",
+  kotlin: "Kotlin",
+  latex: "LaTeX",
+  less: "Less",
+  lua: "Lua",
+  makefile: "Makefile",
+  markdown: "Markdown",
+  objectivec: "Objective-C",
+  perl: "Perl",
+  php: "PHP",
+  "php-template": "PHP template",
+  plaintext: t("Plain text"),
+  python: "Python",
+  "python-repl": "Python REPL",
+  r: "R",
+  ruby: "Ruby",
+  rust: "Rust",
+  scss: "SCSS",
+  shell: "Shell",
+  sql: "SQL",
+  swift: "Swift",
+  typescript: "TypeScript",
+  vbnet: "VB.NET",
+  wasm: "WebAssembly",
+  xml: "HTML, XML",
+  yaml: "YAML",
+};
+
+const LANGUAGES = lowlight
+  .listLanguages()
+  .map((id) => ({ id, name: LANGUAGE_NAMES[id] ?? id }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+/** Events inside a database block are the block's own, not the editor's. */
+export const inDatabaseBlock = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(".database-block") !== null;
+
+/**
+ * A code block with its language and a Copy button above the code. A
+ * block in the language `database` shows the database it names, in an
+ * app that has databases.
+ */
+export function CodeBlockView({
+  node,
+  updateAttributes,
+  editor,
+  getPos,
+}: ReactNodeViewProps) {
+  const [copied, setCopied] = useState(false);
+  const { databases } = useWorkspace();
+  const raw = (node.attrs.language as string | null) ?? "";
+
+  if (raw === "database" && databases) {
+    const block = readDatabaseBlock(node.textContent);
+    const write = (next: { source: string; view?: string }) => {
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      const text = writeDatabaseBlock(next);
+      editor.view.dispatch(
+        editor.state.tr.replaceWith(
+          pos + 1,
+          pos + node.nodeSize - 1,
+          text ? editor.schema.text(text) : Fragment.empty,
+        ),
+      );
+    };
+    return (
+      <NodeViewWrapper className="database-block">
+        <div contentEditable={false}>
+          <DatabaseBlock
+            source={block?.source ?? ""}
+            view={block?.view}
+            onChange={write}
+          />
+        </div>
+        <pre hidden>
+          <NodeViewContent<"code"> as="code" />
+        </pre>
+      </NodeViewWrapper>
+    );
+  }
+  // A language from a file that the list doesn't know stays as written.
+  const language = lowlight.registered(raw)
+    ? (LANGUAGES.find((l) => l.id === raw)?.id ?? raw)
+    : raw;
+  const known = LANGUAGES.some((l) => l.id === language);
+
+  const copy = () => {
+    const done = () => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    };
+    navigator.clipboard.writeText(node.textContent).then(done, () => {});
+  };
+
+  return (
+    <NodeViewWrapper className="code-block">
+      <div className="code-bar" contentEditable={false}>
+        <Select
+          aria-label={t("Language")}
+          value={language}
+          options={[
+            { value: "", label: t("Plain text") },
+            ...(!known && language ? [{ value: language, label: language }] : []),
+            ...LANGUAGES.filter((l) => l.id !== "plaintext").map((l) => ({
+              value: l.id,
+              label: l.name,
+            })),
+          ]}
+          onChange={(value) => updateAttributes({ language: value || null })}
+        />
+        <button type="button" onClick={copy}>
+          {copied ? t("Copied") : t("Copy")}
+        </button>
+      </div>
+      <pre spellCheck={false}>
+        <NodeViewContent<"code"> as="code" />
+      </pre>
+    </NodeViewWrapper>
+  );
+}

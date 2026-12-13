@@ -1,0 +1,34 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:80} {
+	root * /srv
+	encode zstd gzip
+
+	# Scripts only from the app's own files: the page is signed in to the account, so text from
+	# a transcript must never run as script here. The microphone is for recording in the
+	# browser, on this host alone (the proxy says so for the whole page).
+	header Content-Security-Policy "script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+
+	# Vite puts a content hash in these file names.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# The build being served ("A new version is available"): never kept by a browser or the CDN.
+	handle /version.json {
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	# Every other path is the app: /, /to-check, /binders/<id> and /recordings/<id>. The
+	# server's own proxy sends /api to the API before anything reaches this container.
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -1,0 +1,113 @@
+/* The update cards and What's new. The apps' own tokens give the colors, so each app shows
+   them in its own color and in dark mode. Tailwind finds the classes in this folder. The
+   browser's "A new version is available" uses only the plain classes below, so the web home,
+   which has other tokens and no Tailwind setup for this package, shows it too. */
+@source "./";
+
+.update-card {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 60;
+  width: min(17rem, calc(100vw - 2rem));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--popover, var(--background));
+  color: var(--popover-foreground, var(--foreground));
+  box-shadow: var(--pop-shadow, 0 8px 28px oklch(0 0 0 / 14%));
+}
+
+.update-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.update-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.update-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.new-version-card {
+  width: min(18.5rem, calc(100vw - 2rem));
+  padding: 12px;
+}
+.update-text {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.update-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.update-button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+.update-button:hover:not(:disabled) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.update-button:disabled {
+  opacity: 0.5;
+}
+.update-button-primary,
+.update-button-primary:hover:not(:disabled) {
+  border-color: var(--primary-edge, var(--primary));
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+}
+.update-button-primary:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--primary-fill, var(--primary)) 85%, transparent);
+}
+
+.update-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: min(36rem, calc(100vh - 4rem));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--pop-shadow, 0 10px 40px oklch(0 0 0 / 18%));
+}
+.update-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.update-dialog::backdrop {
+  background: oklch(0 0 0 / 25%);
+}
+.update-notes code {
+  border-radius: 4px;
+  padding: 0 3px;
+  background: var(--muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.92em;
+}

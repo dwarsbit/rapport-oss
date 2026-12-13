@@ -1,0 +1,199 @@
+{
+  "about": "Searches every engine of Binder and Cursive must answer the same way: the memory engine (memory.test.ts), the desktop index (packages/search-index) and the server index (apps/api). A case with `engines` is only for those engines.",
+  "entries": [
+    {
+      "id": "items/Screen or paper.md",
+      "item": "items/Screen or paper.md",
+      "scope": "sources",
+      "place": { "kind": "details" },
+      "title": "Screen or paper: how first-year students read course texts",
+      "byline": "Okafor, Nkem; Brandt, Sofie",
+      "text": "2021 · Journal of Higher Education Research · Article · Processed · survey, laptops\n\nMy notes: the argument stays better with readers on paper.",
+      "meta": "Okafor and Brandt · 2021 · Article",
+      "kind": "article",
+      "status": "processed",
+      "tags": ["survey", "laptops"],
+      "year": 2021
+    },
+    {
+      "id": "items/Screen or paper.md#page=3",
+      "item": "items/Screen or paper.md",
+      "scope": "sources",
+      "place": { "kind": "page", "n": 3 },
+      "title": "Screen or paper: how first-year students read course texts",
+      "byline": "Okafor, Nkem; Brandt, Sofie",
+      "text": "Students who read on paper recalled more of the argument, by 0.4 standard deviations, but not more of the details.",
+      "meta": "Okafor and Brandt · 2021 · Article",
+      "kind": "article",
+      "status": "processed",
+      "tags": ["survey", "laptops"],
+      "year": 2021
+    },
+    {
+      "id": "items/Screen or paper.md#highlight=k3x9a1",
+      "item": "items/Screen or paper.md",
+      "scope": "highlights",
+      "place": { "kind": "highlight", "id": "k3x9a1", "n": 3, "unit": "page" },
+      "title": "Screen or paper: how first-year students read course texts",
+      "byline": "Okafor, Nkem; Brandt, Sofie",
+      "text": "Finding: readers on paper remember the main argument better a week later",
+      "meta": "Okafor and Brandt · 2021 · Article",
+      "kind": "article",
+      "status": "processed",
+      "tags": ["survey", "laptops"],
+      "year": 2021
+    },
+    {
+      "id": "items/Reading compliance.md#page=2",
+      "item": "items/Reading compliance.md",
+      "scope": "sources",
+      "place": { "kind": "page", "n": 2 },
+      "title": "Reading compliance in the first year",
+      "byline": "Hartman, Lise",
+      "text": "Studies of reading compliance show that most first-year students skip the assigned texts.",
+      "meta": "Hartman · 2019 · Article",
+      "kind": "article",
+      "status": "to-read",
+      "tags": ["compliance"],
+      "year": 2019
+    },
+    {
+      "id": "items/Guest lecture.md",
+      "item": "items/Guest lecture.md",
+      "scope": "notes",
+      "place": { "kind": "notes" },
+      "title": "Guest lecture: how students read now",
+      "byline": "",
+      "text": "Moreno: most students read on their phone on the way to class, and don't count that as reading.",
+      "meta": "Lecture",
+      "kind": "lecture",
+      "tags": [],
+      "year": null
+    },
+    {
+      "id": "topics/Recall.md",
+      "item": "topics/Recall.md",
+      "scope": "topics",
+      "place": { "kind": "topic", "name": "Recall" },
+      "title": "Recall",
+      "byline": "",
+      "text": "What students recall after reading on screen or on paper: the main argument, not the details.",
+      "meta": "Topic"
+    },
+    {
+      "id": "items/Lesestudie.md#page=4",
+      "item": "items/Lesestudie.md",
+      "scope": "sources",
+      "place": { "kind": "page", "n": 4 },
+      "title": "Lesen am Bildschirm",
+      "byline": "Vogel, Anke",
+      "text": "Die Studenten lasen am Bildschirm weniger gründlich als auf Papier.",
+      "meta": "Vogel · 2015 · Article",
+      "kind": "article",
+      "status": "inbox",
+      "tags": [],
+      "year": 2015
+    },
+    {
+      "id": "items/Leesgedrag.md#page=1",
+      "item": "items/Leesgedrag.md",
+      "scope": "sources",
+      "place": { "kind": "page", "n": 1 },
+      "title": "Leesgedrag van eerstejaars",
+      "byline": "Jansen, Pieter",
+      "text": "De eerstejaars lazen hun boeken liever op papier dan op een laptop.",
+      "meta": "Jansen · 2023 · Book",
+      "kind": "book",
+      "status": "inbox",
+      "tags": [],
+      "year": 2023
+    }
+  ],
+  "cases": [
+    {
+      "about": "words in any order",
+      "query": "paper students",
+      "first": "items/Screen or paper.md",
+      "includes": ["topics/Recall.md"]
+    },
+    {
+      "about": "the same words the other way round",
+      "query": "students paper",
+      "first": "items/Screen or paper.md"
+    },
+    {
+      "about": "a letter wrong",
+      "query": "studnets",
+      "includes": ["items/Screen or paper.md", "items/Guest lecture.md"]
+    },
+    {
+      "about": "another form of the word",
+      "query": "study ",
+      "includes": ["items/Reading compliance.md"]
+    },
+    {
+      "about": "the last word while it is typed",
+      "query": "recal",
+      "includes": ["items/Screen or paper.md", "topics/Recall.md"]
+    },
+    {
+      "about": "words in quotes stand together",
+      "query": "\"read on paper\"",
+      "includes": ["items/Screen or paper.md"],
+      "excludes": ["items/Guest lecture.md", "topics/Recall.md"]
+    },
+    {
+      "about": "a -word leaves out what has it",
+      "query": "students -phone",
+      "includes": ["items/Screen or paper.md"],
+      "excludes": ["items/Guest lecture.md"]
+    },
+    {
+      "about": "only highlights",
+      "query": "argument",
+      "scope": "highlights",
+      "groups": ["items/Screen or paper.md"],
+      "firstPlace": "highlight"
+    },
+    {
+      "about": "a kind filter",
+      "query": "students",
+      "filters": { "kind": "lecture" },
+      "groups": ["items/Guest lecture.md"]
+    },
+    {
+      "about": "a year filter",
+      "query": "students",
+      "filters": { "yearFrom": 2020 },
+      "includes": ["items/Screen or paper.md"],
+      "excludes": ["items/Reading compliance.md", "items/Guest lecture.md"]
+    },
+    {
+      "about": "authors count as the title does",
+      "query": "okafor",
+      "first": "items/Screen or paper.md"
+    },
+    {
+      "about": "accents aside",
+      "query": "grundlich ",
+      "groups": ["items/Lesestudie.md"]
+    },
+    {
+      "about": "nothing matches",
+      "query": "zebra ",
+      "groups": []
+    },
+    {
+      "about": "German word forms",
+      "query": "Student ",
+      "includes": ["items/Lesestudie.md"],
+      "engines": ["desktop", "server"]
+    },
+    {
+      "about": "Dutch word forms",
+      "query": "boek ",
+      "includes": ["items/Leesgedrag.md"],
+      "engines": ["desktop", "server"]
+    }
+  ]
+}

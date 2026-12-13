@@ -1,0 +1,210 @@
+@import "tailwindcss";
+@import "@scholarkit/editor/tokens.css";
+@import "@scholarkit/updates/updates.css";
+@import "@scholarkit/settings/settings.css";
+@import "@scholarkit/account-menu/account-menu.css";
+/* The classes of the editor package's loading screen, dialogs and dropdowns. */
+@source "../node_modules/@scholarkit/editor/src/components";
+
+/* ---------- Rapport's color: slate blue (#34508A), where Binder has petrol ---------- */
+:root {
+  --brand: oklch(43.9% 0.102 263);
+  --primary: oklch(43.9% 0.102 263);
+  --primary-fill: oklch(43.9% 0.102 263);
+  --primary-edge: oklch(39.2% 0.089 263);
+  --ring: oklch(43.9% 0.102 263);
+  --selection: oklch(93.3% 0.03 264);
+  --tint: oklch(43.9% 0.102 263);
+  --tint-foreground: oklch(39.2% 0.089 263);
+  --tint-soft: oklch(43.9% 0.102 263 / 8%);
+  --tint-edge: oklch(43.9% 0.102 263 / 25%);
+  /* Binder's petrol, for the binders a recording goes to. */
+  --binder: oklch(43.2% 0.069 205);
+  --to-check: oklch(66.6% 0.179 58.318);
+  --checked: oklch(59.6% 0.145 163.225);
+}
+.dark {
+  --brand: oklch(76.6% 0.069 264);
+  --primary: oklch(76.6% 0.069 264);
+  --primary-fill: oklch(76.6% 0.069 264);
+  --primary-edge: oklch(76.6% 0.069 264);
+  --ring: oklch(76.6% 0.069 264);
+  --selection: oklch(76.6% 0.069 264 / 35%);
+  --tint: oklch(76.6% 0.069 264);
+  --tint-foreground: oklch(82.3% 0.055 266);
+  --tint-soft: oklch(76.6% 0.069 264 / 15%);
+  --tint-edge: oklch(76.6% 0.069 264 / 35%);
+  --binder: oklch(77% 0.075 200);
+  --to-check: oklch(82.8% 0.189 84.429);
+  --checked: oklch(76.5% 0.177 163.223);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* ---------- Shell: the sidebar on the backdrop, the page as a card ---------- */
+.app {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  padding: 8px;
+}
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--accent-foreground);
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+.row:hover,
+.row:focus-visible {
+  background: var(--accent);
+}
+.row-active,
+.row-active:hover {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-weight: 500;
+}
+.row svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.count {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.binder-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--binder);
+}
+.status-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+.menu-button {
+  display: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.menu-button:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.scrim {
+  display: none;
+}
+
+/* Transcribing: a bar that moves, since Mistral says nothing until it is done. */
+.busy-bar {
+  position: relative;
+  overflow: hidden;
+  width: 120px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.busy-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--primary-fill);
+  animation: busy 1.6s ease-in-out infinite;
+}
+@keyframes busy {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-bar::after {
+    animation: none;
+    width: 60%;
+  }
+}
+
+/* A turn of the transcript: its words are a field that reads as text. */
+.turn-text {
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  line-height: 1.6;
+  outline: none;
+  field-sizing: content;
+}
+
+/* A narrow window: the sidebar slides in over the page. */
+@media (max-width: 860px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 40;
+    inset: 0 auto 0 0;
+    width: 272px;
+    padding: 8px;
+    background: var(--sidebar);
+    box-shadow: var(--pop-shadow);
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+  }
+  .nav-open .sidebar {
+    transform: none;
+  }
+  .nav-open .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: oklch(0 0 0 / 25%);
+  }
+  .menu-button {
+    display: grid;
+  }
+}
+
+/* New recording: wider than a confirmation. */
+.confirm.new-recording {
+  width: min(40rem, calc(100vw - 2rem));
+}

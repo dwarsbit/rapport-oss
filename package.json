@@ -1,0 +1,51 @@
+{
+  "name": "@scholarkit/rapport",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "vite --mode web",
+    "build": "vite build --mode web",
+    "build:web": "vite build --mode web",
+    "preview": "vite preview --mode web",
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "i18n": "scholarkit-i18n extract src node_modules/@scholarkit/editor/src node_modules/@scholarkit/updates/src node_modules/@scholarkit/account-menu/src node_modules/@scholarkit/settings/src src/locales",
+    "prepare": "pnpm --filter @scholarkit/i18n --filter @scholarkit/monitoring --filter @scholarkit/search --filter @scholarkit/words build"
+  },
+  "dependencies": {
+    "@scholarkit/account-menu": "workspace:*",
+    "@scholarkit/editor": "workspace:*",
+    "@scholarkit/i18n": "workspace:*",
+    "@scholarkit/monitoring": "workspace:*",
+    "@scholarkit/settings": "workspace:*",
+    "@scholarkit/updates": "workspace:*",
+    "fflate": "catalog:",
+    "lucide-react": "^1.71.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@sentry/vite-plugin": "catalog:",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "catalog:",
+    "happy-dom": "catalog:",
+    "tailwindcss": "^4.3.5",
+    "typescript": "catalog:",
+    "vite": "^8.3.7",
+    "vitest": "catalog:"
+  }
+}

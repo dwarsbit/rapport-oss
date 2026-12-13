@@ -1,0 +1,34 @@
+import type { ReactNode } from "react";
+
+/**
+ * What a view shows when it has nothing: an icon, a label of a few words and at most one
+ * button. The same in every app. `help` is for what the reader can't do without, such as why
+ * something failed.
+ */
+export function EmptyState({
+  icon,
+  title,
+  help,
+  children,
+}: {
+  icon?: ReactNode;
+  title: string;
+  help?: string;
+  /** The one action that fills the view. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-6 text-center">
+      <div className="flex max-w-sm flex-col items-center gap-2">
+        {icon && (
+          <span className="grid size-10 place-items-center rounded-full bg-tint-soft text-tint-foreground [&>svg]:size-5">
+            {icon}
+          </span>
+        )}
+        <p className="mt-1 text-sm font-medium">{title}</p>
+        {help && <p className="text-[13px] text-muted-foreground">{help}</p>}
+        {children && <div className="mt-2">{children}</div>}
+      </div>
+    </div>
+  );
+}

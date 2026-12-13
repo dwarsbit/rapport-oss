@@ -1,0 +1,51 @@
+{
+  "name": "@scholarkit/words",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Counting words as Cursive and Polemic count them, shared with the server, and the LaTeX reading it takes: suggestions (track changes), the document body, packages.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./markdown": {
+      "types": "./dist/markdown.d.ts",
+      "default": "./dist/markdown.js"
+    },
+    "./latex/changes": {
+      "types": "./dist/latex/changes.d.ts",
+      "default": "./dist/latex/changes.js"
+    },
+    "./latex/document-markers": {
+      "types": "./dist/latex/document-markers.d.ts",
+      "default": "./dist/latex/document-markers.js"
+    },
+    "./latex/packages": {
+      "types": "./dist/latex/packages.d.ts",
+      "default": "./dist/latex/packages.js"
+    },
+    "./latex/word-count": {
+      "types": "./dist/latex/word-count.d.ts",
+      "default": "./dist/latex/word-count.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

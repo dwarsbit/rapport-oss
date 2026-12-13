@@ -1,0 +1,42 @@
+# Rapport
+
+Rapport turns a recording into a checked transcript, and saves it as an interview in a binder. It
+runs in the browser only, at [rapport.scholarkit.app](https://rapport.scholarkit.app), with Plus and
+Pro.
+
+- **Recordings:** every recording with its length, language, binder and status: transcribing, to
+  check, checked. Drop audio or video up to 3 hours on the page, or record in the browser.
+- **New recording:** a name, the language (or have it found), the speakers' names, names and
+  terms to spell right, and the binder it goes to. The first recording makes a **Transcriptions**
+  binder, the default until Settings names another.
+- **Check:** rename the speakers, correct each turn, and mark it as checked. Every change is
+  written into the binder's document over the same live sync Binder uses, so Binder has it at
+  once. Download as Word, text, WebVTT, SubRip or the Markdown Binder keeps.
+
+Rapport keeps nothing of its own besides the list of recordings. The API transcribes each recording
+with Mistral's Voxtral in the EU, writes the interview's item and `<item>.transcript.md` into the
+binder ([Binder's format](https://github.com/dwarsbit/binder-oss/blob/main/docs/format.md)) and
+deletes the audio. The API's side is described in `docs/services.md` in the Scholarkit monorepo.
+
+## Develop
+
+```sh
+pnpm dev      # at http://localhost:1460, against the API on localhost:4000 (`pnpm dev` in apps/api)
+pnpm test     # the transcript, download and address helpers, and the language catalogs
+pnpm build    # dist-web/, which docker/web serves
+pnpm i18n     # brings src/locales up to date with the code
+```
+
+Set `RAPPORT_SERVER` to use another API. The image is `ghcr.io/dwarsbit/scholarkit-rapport-web`,
+built by the Rapport web image workflow and shipped with Promote.
+
+Rapport is developed in the Scholarkit monorepo, in `apps/rapport`, and mirrored to
+[dwarsbit/rapport-oss](https://github.com/dwarsbit/rapport-oss) with every change there. Pull requests are
+welcome there: an accepted one is applied in Scholarkit and comes back with the next update.
+
+- [Changelog](CHANGELOG.md): what changed in each version
+- [Releasing](docs/releasing.md): how a version is tagged and published
+
+## License
+
+[GPL-3.0](LICENSE)

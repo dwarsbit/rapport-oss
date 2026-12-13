@@ -1,0 +1,708 @@
+/* The settings dialog. The page's own tokens give the colors (--popover, --card, --muted,
+   --muted-foreground, --border, --input, --background, --tint, --tint-soft, --tint-foreground),
+   so each app shows it in its own tint and in dark mode. Plain CSS, so every app's Tailwind
+   setup takes it as it is. Dark mode is the `.dark` class the apps put on the root. */
+
+.sk-settings {
+  /* The well: the list's backdrop, and the light page behind the cards. */
+  --sk-settings-well: color-mix(in oklch, var(--muted) 45%, var(--popover));
+  --sk-settings-page: var(--sk-settings-well);
+  --sk-settings-card: var(--card);
+  --sk-settings-field: var(--background);
+  --sk-settings-switch-off: color-mix(
+    in oklch,
+    var(--muted-foreground) 40%,
+    var(--muted)
+  );
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--popover);
+  color: var(--popover-foreground, var(--foreground));
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+}
+:where(.dark) .sk-settings {
+  --sk-settings-well: color-mix(in oklch, var(--background) 70%, var(--popover));
+  --sk-settings-page: var(--popover);
+  --sk-settings-card: oklch(1 0 0 / 3%);
+  --sk-settings-field: oklch(1 0 0 / 4%);
+  --sk-settings-switch-off: var(--input);
+}
+.sk-settings-body {
+  display: grid;
+  height: 100%;
+  grid-template-columns: 212px minmax(0, 1fr);
+}
+.sk-settings p,
+.sk-settings h2,
+.sk-settings h3,
+.sk-settings h4 {
+  margin: 0;
+}
+.sk-settings svg {
+  flex: none;
+}
+
+/* The section list. */
+.sk-settings-nav {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  padding: 14px 8px 10px;
+  border-right: 1px solid var(--border);
+  background: var(--sk-settings-well);
+}
+.sk-settings-title {
+  margin: 0 8px 12px;
+}
+.sk-settings-title > * {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.sk-settings-search {
+  display: flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 0 8px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--sk-settings-field);
+  color: var(--muted-foreground);
+  cursor: text;
+}
+.sk-settings-search:focus-within {
+  border-color: var(--tint);
+  box-shadow: 0 0 0 3px var(--tint-soft);
+}
+.sk-settings-search input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.sk-settings-search input::placeholder {
+  color: var(--muted-foreground);
+}
+.sk-settings-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.sk-settings-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+}
+.sk-settings-item {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sk-settings-item > span:first-of-type {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-settings-item svg {
+  width: 14px;
+  height: 14px;
+}
+.sk-settings-item:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.sk-settings-item[aria-current="page"] {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-weight: 500;
+}
+.sk-settings-item-next {
+  display: none;
+  color: var(--muted-foreground);
+}
+.sk-settings-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 8px 4px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.sk-settings-group > svg,
+.sk-settings-group > img {
+  width: 14px;
+  height: 14px;
+}
+.sk-settings-footer {
+  flex: none;
+  padding: 8px 8px 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+/* The section. */
+.sk-settings-main {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 24px 24px;
+  background: var(--sk-settings-page);
+}
+.sk-settings-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding-right: 32px;
+}
+.sk-settings-heading h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.sk-settings-heading + .sk-settings-card,
+.sk-settings-heading + .sk-settings-empty {
+  margin-top: 12px;
+}
+.sk-settings-empty {
+  padding: 4px 0;
+  color: var(--muted-foreground);
+}
+.sk-settings-icon-button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.sk-settings-icon-button:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.sk-settings-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.sk-settings-back {
+  display: none;
+  margin-left: -8px;
+}
+
+/* Cards and rows. */
+.sk-settings-card {
+  margin-bottom: 12px;
+  padding: 4px 16px;
+  border-radius: 10px;
+  background: var(--sk-settings-card);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.sk-settings-card-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 10px 0 2px;
+}
+.sk-settings-card-title {
+  margin: 0 !important;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sk-settings-row {
+  padding: 10px 0;
+}
+.sk-settings-row + .sk-settings-row {
+  border-top: 1px solid var(--border);
+}
+.sk-settings-row-line {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 24px;
+}
+.sk-settings-row-text {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+.sk-settings-row-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sk-settings-row-label {
+  min-width: 0;
+  font-weight: 500;
+}
+/* What has to stay in view: a state, a warning, where the text goes. */
+.sk-settings-row-note {
+  margin-top: 1px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-wrap: pretty;
+}
+/* The explanation, one hover or tap away. */
+.sk-settings-info {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: help;
+  opacity: 0.6;
+}
+.sk-settings-info:hover,
+.sk-settings-info:focus-visible,
+.sk-settings-info[aria-expanded="true"] {
+  color: var(--foreground);
+  opacity: 1;
+}
+.sk-settings-info-text {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: min(320px, 100%);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--foreground);
+  box-shadow: 0 6px 20px oklch(0 0 0 / 18%);
+  color: var(--background);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.sk-settings-info-text[data-side="above"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.sk-settings-info-text a {
+  color: inherit;
+  text-decoration: underline;
+}
+.sk-settings-row-control {
+  display: flex;
+  max-width: 60%;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.sk-settings-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+}
+
+/* Controls. */
+.sk-settings-switch {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sk-settings-switch-off);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.sk-settings-switch::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 20%);
+  content: "";
+  transition: transform 0.15s;
+}
+.sk-settings-switch[aria-checked="true"] {
+  background: var(--tint);
+}
+.sk-settings-switch[aria-checked="true"]::after {
+  transform: translateX(14px);
+}
+:where(.dark) .sk-settings-switch[aria-checked="true"]::after {
+  background: var(--background);
+}
+.sk-settings-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.sk-settings-switch:focus-visible,
+.sk-settings-segmented button:focus-visible,
+.sk-settings-tile:focus-visible,
+.sk-settings-item:focus-visible,
+.sk-settings-icon-button:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.sk-settings-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--muted);
+}
+.sk-settings-segmented button {
+  display: flex;
+  height: 24px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sk-settings-segmented button:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.sk-settings-segmented button[aria-checked="true"] {
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 1px 2px oklch(0 0 0 / 6%);
+}
+:where(.dark) .sk-settings-segmented button[aria-checked="true"] {
+  background: oklch(1 0 0 / 12%);
+}
+.sk-settings-segmented button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.sk-settings-segmented svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sk-settings-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px 0 2px;
+}
+.sk-settings-tile {
+  display: block;
+  padding: 8px 8px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: 0 0 0 1px var(--border);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sk-settings-tile:hover {
+  background: var(--muted);
+}
+.sk-settings-tile[aria-checked="true"] {
+  background: none;
+  box-shadow: 0 0 0 2px var(--tint);
+}
+.sk-settings-tile-preview {
+  display: flex;
+  height: 62px;
+  overflow: hidden;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px oklch(0.5 0 0 / 14%);
+}
+.sk-settings-tile-preview i {
+  display: block;
+  flex: 1;
+  padding: 9px 8px;
+}
+.sk-settings-tile-preview i::before,
+.sk-settings-tile-preview i::after {
+  display: block;
+  height: 5px;
+  margin-bottom: 6px;
+  border-radius: 3px;
+  content: "";
+}
+.sk-settings-tile-preview i::after {
+  width: 60%;
+}
+.sk-settings-tile-preview [data-shade="light"] {
+  background: #fff;
+}
+.sk-settings-tile-preview [data-shade="light"]::before,
+.sk-settings-tile-preview [data-shade="light"]::after {
+  background: #e6e2e6;
+}
+.sk-settings-tile-preview [data-shade="dark"] {
+  background: #1b161b;
+}
+.sk-settings-tile-preview [data-shade="dark"]::before,
+.sk-settings-tile-preview [data-shade="dark"]::after {
+  background: #3a3039;
+}
+.sk-settings-tile-label {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.sk-settings-tile-label svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted-foreground);
+}
+.sk-settings-tile[aria-checked="true"] .sk-settings-tile-label,
+.sk-settings-tile[aria-checked="true"] .sk-settings-tile-label svg {
+  color: var(--tint-foreground);
+}
+
+/* Buttons, a menu and an inline confirmation, for cards such as Memory. */
+.sk-settings-button {
+  height: 28px;
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--sk-settings-field);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sk-settings-button:hover:not(:disabled) {
+  background: var(--muted);
+}
+.sk-settings-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sk-settings-button:focus-visible,
+.sk-settings-menu button:focus-visible {
+  outline: 2px solid var(--ring, var(--tint));
+  outline-offset: 1px;
+}
+.sk-settings-button[data-tone="danger"] {
+  color: var(--destructive);
+}
+.sk-settings-button[data-tone="destructive"] {
+  border-color: var(--destructive);
+  background: var(--destructive);
+  color: var(--destructive-foreground, #fff);
+}
+.sk-settings-button[data-tone="destructive"]:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--destructive) 88%, black);
+}
+.sk-settings-menu-anchor {
+  position: relative;
+}
+.sk-settings-menu {
+  position: absolute;
+  z-index: 10;
+  /* Up: the row is the card's last, near the bottom of the section. */
+  bottom: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  min-width: 240px;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow:
+    0 8px 24px oklch(0 0 0 / 14%),
+    0 0 0 1px var(--border);
+}
+.sk-settings-menu-title {
+  padding: 6px 8px 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.sk-settings-menu button {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sk-settings-menu button:hover {
+  background: var(--muted);
+}
+.sk-settings-menu button[data-tone="danger"] {
+  color: var(--destructive);
+}
+.sk-settings-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklch, var(--destructive) 30%, transparent);
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--destructive) 5%, transparent);
+}
+.sk-settings-confirm p {
+  margin-right: auto !important;
+}
+.sk-settings-status {
+  margin: 8px 0 0 !important;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.sk-settings-status[data-tone="error"] {
+  margin-bottom: 10px !important;
+  color: var(--destructive);
+}
+
+/* Narrow windows and phones: the list first, a section over it with a back arrow. */
+@container (max-width: 640px) {
+  .sk-settings-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .sk-settings-nav {
+    border-right: 0;
+  }
+  .sk-settings[data-view="list"] .sk-settings-nav {
+    grid-row: 1 / -1;
+  }
+  .sk-settings[data-view="list"] .sk-settings-main,
+  .sk-settings[data-view="section"] .sk-settings-nav {
+    display: none;
+  }
+  .sk-settings[data-view="section"] .sk-settings-main {
+    grid-row: 1 / -1;
+  }
+  .sk-settings[data-view="search"] .sk-settings-nav {
+    padding-bottom: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sk-settings[data-view="search"] .sk-settings-list,
+  .sk-settings[data-view="search"] .sk-settings-footer {
+    display: none;
+  }
+  .sk-settings-back {
+    display: grid;
+  }
+  .sk-settings-main {
+    padding: 12px 16px 16px;
+  }
+  .sk-settings-item {
+    height: 36px;
+    color: var(--foreground);
+  }
+  .sk-settings-item svg {
+    color: var(--muted-foreground);
+  }
+  .sk-settings-item[aria-current="page"] {
+    background: none;
+    color: var(--foreground);
+    font-weight: inherit;
+  }
+  .sk-settings-item-next {
+    display: block;
+  }
+  .sk-settings-row-line {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .sk-settings-row-text {
+    flex: 1 1 200px;
+  }
+  .sk-settings-row-control {
+    max-width: 100%;
+    margin-left: auto;
+  }
+  .sk-settings-tiles {
+    gap: 6px;
+  }
+}
+
+/* The modal for apps without a dialog of their own. */
+.sk-settings-modal {
+  width: min(880px, calc(100vw - 32px));
+  max-width: none;
+  height: min(608px, calc(100dvh - 32px));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--popover);
+  box-shadow:
+    0 24px 60px oklch(0 0 0 / 22%),
+    0 0 0 1px var(--border);
+  color: var(--popover-foreground, var(--foreground));
+}
+.sk-settings-modal::backdrop {
+  background: oklch(0 0 0 / 28%);
+}
+:where(.dark) .sk-settings-modal::backdrop {
+  background: oklch(0 0 0 / 42%);
+}

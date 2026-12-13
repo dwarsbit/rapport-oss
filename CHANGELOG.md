@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+- **Rapport** turns a recording into a checked transcript and saves it as an interview in a binder, in your browser at rapport.scholarkit.app. With Plus and Pro.
+- **Recordings** lists every recording with its length, language, binder and status. Drop audio or video up to 3 hours on the page, or record in the browser.
+- **New recording** asks for a name, the language (or finds it), the speakers' names, the names and terms to spell right, and the binder it goes to.
+- **Check** lets you rename the speakers, correct each turn and mark it as checked. Binder has every change at once. Download the transcript as Word, text, WebVTT, SubRip or Markdown.
+- **Open source**: Rapport's code is public at github.com/dwarsbit/rapport-oss, under the GPL-3.0 license.

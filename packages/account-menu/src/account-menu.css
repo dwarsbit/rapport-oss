@@ -1,0 +1,899 @@
+/* The account menu. The page's own tokens give the colors, so each app shows it in its own
+   color and in dark mode, and the Scholarkit home page in ink. The fallbacks cover pages
+   without the apps' popover, fill and warning tokens. Plain CSS, so every app's Tailwind
+   setup takes it as it is. */
+
+.account-menu {
+  position: relative;
+  flex: none;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.account-menu[data-place="row"] {
+  flex: auto;
+}
+.account-menu p {
+  margin: 0;
+}
+
+.account-menu-trigger {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.account-menu-trigger:focus-visible,
+.account-menu-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* At the foot of a list (Binder's binders on the desktop): a 28px row with the name. */
+.account-menu-row {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.account-menu-row:hover,
+.account-menu-row[aria-expanded="true"] {
+  background: var(--accent);
+}
+
+.account-menu-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+  font-weight: 600;
+  line-height: 1;
+  object-fit: cover;
+}
+.account-menu-avatar[data-empty] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.account-menu-avatar[data-size="xs"] {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+.account-menu-avatar[data-size="sm"] {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.account-menu-avatar[data-size="md"] {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.account-menu-avatar[data-size="lg"] {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
+.account-menu-avatar[data-size="xs"] svg {
+  width: 12px;
+  height: 12px;
+}
+.account-menu-avatar[data-size="sm"] svg,
+.account-menu-avatar[data-size="md"] svg {
+  width: 16px;
+  height: 16px;
+}
+.account-menu-avatar[data-size="lg"] svg {
+  width: 24px;
+  height: 24px;
+}
+
+.account-menu-card {
+  position: absolute;
+  z-index: 40;
+  width: 18rem;
+  max-width: calc(100vw - 1rem);
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--card-foreground));
+  box-shadow: var(--pop-shadow, 0 8px 24px oklch(0 0 0 / 12%), 0 0 0 1px var(--border));
+  text-align: left;
+}
+.account-menu[data-place="header"] .account-menu-card {
+  top: calc(100% + 6px);
+  right: 0;
+}
+.account-menu[data-place="row"] .account-menu-card {
+  bottom: calc(100% + 6px);
+  left: 0;
+}
+
+.account-menu-grow {
+  min-width: 0;
+  flex: 1;
+}
+.account-menu-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 12px;
+}
+.account-menu-name {
+  font-weight: 500;
+}
+.account-menu-email {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.account-menu-photo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.account-menu-photo-link:hover {
+  color: var(--foreground);
+}
+.account-menu-photo-link:focus-visible {
+  outline: 2px solid var(--ring, currentColor);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.account-menu-photo-link svg {
+  width: 12px;
+  height: 12px;
+}
+.account-menu-plan {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary-fill, var(--primary)) 10%, transparent);
+  color: var(--tint-foreground, var(--primary));
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.account-menu-sep {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.account-menu-sep[data-first] {
+  margin-top: 0;
+}
+
+.account-menu-usage {
+  display: grid;
+  gap: 10px;
+  padding: 8px 8px 10px;
+}
+.account-menu-meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.account-menu-meter-label,
+.account-menu-note,
+.account-menu-hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.account-menu-meter-value {
+  font-variant-numeric: tabular-nums;
+}
+.account-menu-meter[data-full] .account-menu-meter-value {
+  color: var(--warning, oklch(66.6% 0.179 58.318));
+}
+.account-menu-track {
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.account-menu-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary-fill, var(--primary));
+}
+.account-menu-meter[data-full] .account-menu-fill {
+  background: var(--warning, oklch(66.6% 0.179 58.318));
+}
+.account-menu-meter .account-menu-note {
+  margin-top: 4px;
+}
+.account-menu-hint {
+  padding: 4px 8px;
+}
+.account-menu-problem {
+  padding: 4px 8px;
+  color: var(--destructive);
+  font-size: 12px;
+}
+
+.account-menu-item {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.account-menu-item:hover,
+.account-menu-item:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+.account-menu-item:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.account-menu-item svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+/* In the settings, as a card's content: the same rows, laid out in the page. */
+.account-menu[data-place="settings"] {
+  flex: auto;
+  padding: 4px 0 8px;
+  margin: 0 -8px;
+}
+.account-menu[data-place="settings"] .account-menu-sep {
+  margin: 4px 8px;
+}
+
+/* The upgrade dialog: the feature, the plan's price, what it adds and Get Plus or Get Pro. */
+.upgrade-dialog {
+  width: 460px;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  /* Centered, also under resets that take every margin away. */
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: var(--background, var(--card));
+  color: var(--foreground, var(--card-foreground));
+  box-shadow:
+    0 16px 48px oklch(0 0 0 / 22%),
+    0 0 0 1px var(--border);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+.upgrade-dialog:focus {
+  outline: none;
+}
+.upgrade-dialog::backdrop {
+  background: oklch(0 0 0 / 28%);
+}
+.dark .upgrade-dialog::backdrop,
+[data-theme="dark"] .upgrade-dialog::backdrop {
+  background: oklch(0 0 0 / 55%);
+}
+.upgrade-dialog p,
+.upgrade-dialog h2,
+.upgrade-dialog ul {
+  margin: 0;
+}
+.upgrade-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.upgrade-dialog-close:hover {
+  background: var(--accent);
+  color: inherit;
+}
+.upgrade-dialog-head {
+  padding: 24px 24px 18px;
+}
+.upgrade-dialog-pill {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary-fill, var(--primary)) 12%, transparent);
+  color: var(--tint-foreground, var(--primary));
+  font-size: 12px;
+  font-weight: 600;
+}
+.upgrade-dialog-title {
+  padding-right: 24px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.upgrade-dialog .upgrade-dialog-sentence {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+}
+.upgrade-dialog-plan {
+  padding: 18px 24px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+.upgrade-dialog-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.upgrade-dialog-price {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.upgrade-dialog-period {
+  color: var(--muted-foreground);
+}
+.upgrade-dialog-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--muted);
+}
+.upgrade-dialog-seg button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.upgrade-dialog-seg button[aria-checked="true"] {
+  background: var(--background, var(--card));
+  color: var(--foreground, var(--card-foreground));
+  box-shadow: 0 1px 2px oklch(0 0 0 / 12%);
+}
+.upgrade-dialog-seg button:focus-visible,
+.upgrade-dialog-close:focus-visible,
+.upgrade-dialog-get:focus-visible,
+.upgrade-dialog-compare:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.upgrade-dialog-student {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.upgrade-dialog-student input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--primary-fill, var(--primary));
+}
+.upgrade-dialog .upgrade-dialog-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  margin-top: 16px;
+  list-style: none;
+}
+.upgrade-dialog-lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.upgrade-dialog-lines svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--tint-foreground, var(--primary));
+}
+.upgrade-dialog-lines li[data-highlight] {
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--primary-fill, var(--primary)) 12%, transparent);
+}
+.upgrade-dialog-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px 20px;
+}
+.upgrade-dialog-get {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--primary-edge, var(--primary-fill, var(--primary)));
+  border-radius: 7px;
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.upgrade-dialog-get:hover {
+  opacity: 0.9;
+}
+.upgrade-dialog-compare {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  color: var(--tint-foreground, var(--primary));
+  font-weight: 500;
+  text-decoration: none;
+}
+.upgrade-dialog-compare:hover {
+  text-decoration: underline;
+}
+
+/* The help button next to Settings, and its menu above it: the guide and Contact support. */
+.help-menu {
+  position: relative;
+  flex: none;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.help-menu-trigger {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.help-menu-trigger:hover,
+.help-menu-trigger[aria-expanded="true"] {
+  background: var(--accent);
+  color: inherit;
+}
+.help-menu-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.help-menu-pop {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: 15rem;
+  max-width: calc(100vw - 1rem);
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--card-foreground));
+  box-shadow: var(--pop-shadow, 0 8px 24px oklch(0 0 0 / 12%), 0 0 0 1px var(--border));
+  text-align: left;
+}
+.help-menu[data-align="end"] .help-menu-pop {
+  right: 0;
+  left: auto;
+}
+.help-menu[data-align="side"] .help-menu-pop {
+  bottom: 0;
+  left: calc(100% + 8px);
+}
+.help-menu[data-align="side"] .help-menu-trigger {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+/* Contact support: the upgrade dialog's frame, with a form. */
+.support-form {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+.support-head {
+  margin-bottom: 2px;
+}
+.support-field {
+  display: grid;
+  gap: 6px;
+}
+.support-field > span:first-child {
+  font-weight: 550;
+}
+.support-field input,
+.support-field select,
+.support-field textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.support-field textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.support-field input:focus-visible,
+.support-field select:focus-visible,
+.support-field textarea:focus-visible {
+  border-color: var(--primary-fill, var(--primary));
+  outline: 2px solid
+    color-mix(in oklab, var(--primary-fill, var(--primary)) 25%, transparent);
+  outline-offset: 0;
+}
+.support-select {
+  position: relative;
+  display: block;
+}
+.support-select select {
+  padding-right: 32px;
+  appearance: none;
+  cursor: pointer;
+}
+.support-select-icon {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.support-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.support-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--primary-fill, var(--primary));
+}
+.support-details {
+  display: grid;
+  gap: 6px;
+}
+.support-dialog .support-details-line {
+  padding: 6px 10px;
+  margin-left: 21px;
+  border-radius: 7px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.support-hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.support-dialog .support-problem {
+  color: var(--destructive, var(--warning));
+  font-weight: 500;
+}
+.support-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.support-foot .support-hint {
+  flex: 1;
+  min-width: 0;
+}
+.support-button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.support-button:hover {
+  background: var(--accent);
+}
+.support-button[data-primary] {
+  border-color: var(--primary-edge, var(--primary-fill, var(--primary)));
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+}
+.support-button[data-primary]:hover {
+  opacity: 0.9;
+}
+.support-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.support-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.support-sent {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 24px 24px;
+  text-align: center;
+}
+.support-sent p {
+  max-width: 22rem;
+  color: var(--muted-foreground);
+}
+.support-sent-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--success, oklch(0.6 0.13 160)) 16%, transparent);
+  color: var(--success, oklch(0.55 0.13 160));
+}
+.support-sent .support-button {
+  margin-top: 8px;
+}
+.support-sent .upgrade-dialog-title {
+  padding-right: 0;
+}
+
+/* Rate your experience: in the help menu's popover (by the help button) and in the card the
+   app shows on its own in the bottom-right corner. */
+.help-menu-pop.feedback-pop {
+  width: 21.5rem;
+  padding: 0;
+}
+.feedback-card {
+  position: fixed;
+  z-index: 45;
+  right: 20px;
+  /* An app with a status bar along the bottom (Polemic) raises it above the bar. */
+  bottom: var(--feedback-card-bottom, 20px);
+  width: 22rem;
+  max-width: calc(100vw - 2rem);
+  border-radius: 10px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--card-foreground));
+  box-shadow: var(
+    --pop-shadow,
+    0 12px 36px oklch(0 0 0 / 16%),
+    0 0 0 1px var(--border)
+  );
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  animation: feedback-in 180ms ease-out;
+}
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feedback-card {
+    animation: none;
+  }
+}
+.feedback-panel {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.feedback-panel p {
+  margin: 0;
+}
+.feedback-title {
+  margin: 0;
+  padding-right: 28px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.feedback-sentence {
+  margin-top: -8px !important;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+}
+.feedback-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.feedback-close:hover {
+  background: var(--accent);
+  color: inherit;
+}
+.feedback-close:focus-visible,
+.feedback-rating:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.feedback-ratings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.feedback-rating {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 8px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.feedback-rating svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.feedback-rating:hover {
+  background: var(--accent);
+}
+.feedback-rating[aria-checked="true"] {
+  border-color: var(--primary-fill, var(--primary));
+  background: color-mix(in oklab, var(--primary-fill, var(--primary)) 12%, transparent);
+  box-shadow: 0 0 0 1px var(--primary-fill, var(--primary));
+}
+.feedback-rating[aria-checked="true"] svg {
+  color: var(--primary-fill, var(--primary));
+}
+/* In the card, the faces sit above their names. */
+.feedback-panel[data-source="card"] .feedback-rating {
+  height: 64px;
+  flex-direction: column;
+  gap: 6px;
+}
+.feedback-panel[data-source="card"] .feedback-rating svg {
+  width: 22px;
+  height: 22px;
+}
+.feedback-field {
+  display: grid;
+  gap: 6px;
+}
+.feedback-field > span:first-child {
+  font-weight: 550;
+}
+.feedback-optional {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.feedback-field textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 6px 10px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.feedback-field textarea:focus-visible {
+  border-color: var(--primary-fill, var(--primary));
+  outline: 2px solid
+    color-mix(in oklab, var(--primary-fill, var(--primary)) 25%, transparent);
+  outline-offset: 0;
+}
+.feedback-hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.feedback-reply {
+  align-items: flex-start;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.feedback-reply input {
+  margin-top: 2px;
+  flex: none;
+}
+.feedback-problem {
+  color: var(--destructive, var(--warning));
+  font-weight: 500;
+}
+.feedback-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.support-button[data-quiet] {
+  border-color: transparent;
+  background: none;
+}
+.support-button[data-quiet]:hover {
+  background: var(--accent);
+}
+.feedback-thanks {
+  padding: 4px 0;
+  font-weight: 500;
+}
