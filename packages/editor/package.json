@@ -54,6 +54,7 @@
     "./editor/slash": "./src/editor/slash.ts",
     "./editor/toggle": "./src/editor/toggle.ts",
     "./lib/account": "./src/lib/account.ts",
+    "./lib/activation": "./src/lib/activation.ts",
     "./lib/cn": "./src/lib/cn.ts",
     "./lib/database": "./src/lib/database.ts",
     "./lib/database-templates": "./src/lib/database-templates.ts",

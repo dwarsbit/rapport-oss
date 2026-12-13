@@ -35,3 +35,32 @@ describe("AccountServer.usage", () => {
     );
   });
 });
+
+describe("AccountServer.reportActivation", () => {
+  const counting = (statuses: number[]) => {
+    const calls: string[] = [];
+    const send: Transport = async (method, path, body) => {
+      calls.push(`${method} ${path} ${JSON.stringify(body?.json)}`);
+      return { status: statuses.shift() ?? 202, body: "{}" };
+    };
+    return { send, calls };
+  };
+
+  it("tells the server once a session, with the app's name only", async () => {
+    const { send, calls } = counting([202]);
+    const client = new AccountServer(send, "binder");
+    await client.reportActivation();
+    await client.reportActivation();
+    await new AccountServer(send, "binder").reportActivation();
+    expect(calls).toEqual(['POST /api/activation {"app":"binder"}']);
+  });
+
+  it("tries again after a refusal while signed out, and never throws", async () => {
+    const { send, calls } = counting([401, 500, 202]);
+    const client = new AccountServer(send, "waypoint");
+    await client.reportActivation();
+    await client.reportActivation();
+    await client.reportActivation();
+    expect(calls).toHaveLength(2);
+  });
+});

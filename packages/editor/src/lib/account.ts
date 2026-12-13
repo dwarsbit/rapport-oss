@@ -178,6 +178,9 @@ export const browserTransport: Transport = async (method, path, body) => {
   return { status: response.status, body: await response.text() };
 };
 
+/** The apps that told the server of their first real step this session. */
+const reportedActivation = new Set<string>();
+
 export class AccountServer {
   constructor(
     protected readonly send: Transport,
@@ -219,6 +222,22 @@ export class AccountServer {
   /** Rate your experience (POST /api/feedback), signed in. Throws a ServerError to show. */
   async rateExperience(feedback: object): Promise<void> {
     await this.call("POST", "/api/feedback", { json: feedback });
+  }
+
+  /**
+   * Tells the server the account took this app's first real step (POST /api/activation), at
+   * most once a session; the server counts the first time only. Never throws: signed out, it
+   * tries again next time.
+   */
+  async reportActivation(): Promise<void> {
+    if (reportedActivation.has(this.app)) return;
+    reportedActivation.add(this.app);
+    try {
+      await this.call("POST", "/api/activation", { json: { app: this.app } });
+    } catch (error) {
+      if (error instanceof ServerError && error.status === 401)
+        reportedActivation.delete(this.app);
+    }
   }
 
   /** Whether the app shows its "How is … going?" card now (GET /api/feedback/prompt). */
