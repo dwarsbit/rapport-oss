@@ -40,7 +40,9 @@ describe("AccountServer.reportActivation", () => {
   const counting = (statuses: number[]) => {
     const calls: string[] = [];
     const send: Transport = async (method, path, body) => {
-      calls.push(`${method} ${path} ${JSON.stringify(body?.json)}`);
+      calls.push(
+        `${method} ${path} ${JSON.stringify(body && "json" in body ? body.json : undefined)}`,
+      );
       return { status: statuses.shift() ?? 202, body: "{}" };
     };
     return { send, calls };
