@@ -23,6 +23,7 @@
     "@scholarkit/account-menu": "workspace:*",
     "@scholarkit/editor": "workspace:*",
     "@scholarkit/i18n": "workspace:*",
+    "@scholarkit/illustrations": "workspace:*",
     "@scholarkit/monitoring": "workspace:*",
     "@scholarkit/settings": "workspace:*",
     "@scholarkit/updates": "workspace:*",

@@ -14,6 +14,7 @@ import { go, type View } from "@/lib/views";
 import { WaveIcon } from "./Mark";
 import { Header } from "./Header";
 import type { Start } from "./NewRecording";
+import { Illustration } from "@scholarkit/illustrations";
 
 /** What Rapport takes, as the file picker and the drop area say. */
 export const ACCEPT = "audio/*,video/*,.m4a,.mp3,.wav,.mp4,.ogg,.webm,.flac,.aac,.mov";
@@ -94,13 +95,19 @@ export function Recordings({
             </tbody>
           </table>
         ) : (
-          <p className="mt-10 text-center text-sm text-muted-foreground">
-            {view.kind === "to-check"
-              ? t(
-                  "Nothing to check. New transcripts wait here until you mark them as checked.",
-                )
-              : t("No recordings yet.")}
-          </p>
+          <div className="mt-10 flex flex-col items-center gap-3 text-center text-sm text-muted-foreground">
+            <Illustration
+              name={view.kind === "to-check" ? "plant" : "microphone"}
+              width={160}
+            />
+            <p>
+              {view.kind === "to-check"
+                ? t(
+                    "Nothing to check. New transcripts wait here until you mark them as checked.",
+                  )
+                : t("No recordings yet.")}
+            </p>
+          </div>
         )}
         {!free && list.on && view.kind === "all" && (
           <p className="mt-4 text-center text-xs text-muted-foreground">

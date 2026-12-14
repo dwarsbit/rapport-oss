@@ -7,3 +7,4 @@
 - **New recording** asks for a name, the language (or finds it), the speakers' names, the names and terms to spell right, and the binder it goes to.
 - **Check** lets you rename the speakers, correct each turn and mark it as checked. Binder has every change at once. Download the transcript as Word, text, WebVTT, SubRip or Markdown.
 - **Open source**: Rapport's code is public at github.com/dwarsbit/rapport-oss, under the GPL-3.0 license.
+- **Drawings**: an empty recordings list, and nothing left to check, show a drawing in Rapport's color, in light and dark mode.
