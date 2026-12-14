@@ -16,7 +16,7 @@
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "vitest run",
-    "i18n": "scholarkit-i18n extract src node_modules/@scholarkit/editor/src node_modules/@scholarkit/updates/src node_modules/@scholarkit/account-menu/src node_modules/@scholarkit/settings/src src/locales",
+    "i18n": "scholarkit-i18n extract src node_modules/@scholarkit/editor/src node_modules/@scholarkit/updates/src node_modules/@scholarkit/account-menu/src node_modules/@scholarkit/settings/src node_modules/@scholarkit/menu/src src/locales",
     "prepare": "pnpm --filter @scholarkit/i18n --filter @scholarkit/monitoring --filter @scholarkit/search --filter @scholarkit/words build"
   },
   "dependencies": {
@@ -24,6 +24,7 @@
     "@scholarkit/editor": "workspace:*",
     "@scholarkit/i18n": "workspace:*",
     "@scholarkit/illustrations": "workspace:*",
+    "@scholarkit/menu": "workspace:*",
     "@scholarkit/monitoring": "workspace:*",
     "@scholarkit/settings": "workspace:*",
     "@scholarkit/updates": "workspace:*",

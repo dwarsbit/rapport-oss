@@ -2,6 +2,7 @@
 @import "@scholarkit/editor/tokens.css";
 @import "@scholarkit/updates/updates.css";
 @import "@scholarkit/settings/settings.css";
+@import "@scholarkit/menu/menu.css";
 @import "@scholarkit/account-menu/account-menu.css";
 /* The classes of the editor package's loading screen, dialogs and dropdowns. */
 @source "../node_modules/@scholarkit/editor/src/components";

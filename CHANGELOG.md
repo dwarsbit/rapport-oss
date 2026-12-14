@@ -8,3 +8,5 @@
 - **Check** lets you rename the speakers, correct each turn and mark it as checked. Binder has every change at once. Download the transcript as Word, text, WebVTT, SubRip or Markdown.
 - **Open source**: Rapport's code is public at github.com/dwarsbit/rapport-oss, under the GPL-3.0 license.
 - **Drawings**: an empty recordings list, and nothing left to check, show a drawing in Rapport's color, in light and dark mode.
+- **Right-click in text**: fields and the transcript show our own menu, with Cut, Copy, Paste and Select all. Shift+right-click shows your browser's menu, with its spelling suggestions.
+- **Right-click menus**: right-click a recording to open it, open it in Binder, or remove a failed one.

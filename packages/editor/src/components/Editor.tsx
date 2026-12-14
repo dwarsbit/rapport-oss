@@ -61,6 +61,8 @@ import {
 } from "./TutorialBlockViews";
 import { AssignmentView, QuizView } from "./TutorialViews";
 import { t } from "@scholarkit/i18n";
+import { openContextMenu, showMenu, type MenuItem } from "@scholarkit/menu";
+import { BLOCKS, currentBlock } from "../editor/blocks";
 
 export interface EditorChange {
   markdown: string;
@@ -437,8 +439,7 @@ export function Editor({
   };
 
   /** The + on a block: a new line under it with the slash menu open. */
-  const addBelow = () => {
-    const target = hovered.current;
+  const addBelow = (target = hovered.current) => {
     if (!target) return;
     const at = target.pos + target.node.nodeSize;
     const empty =
@@ -457,6 +458,110 @@ export function Editor({
       .focus(at + 1)
       .insertContent("/")
       .run();
+  };
+
+  /** The grip's menu, on a click or a right-click: what can be done with the whole block. */
+  const blockMenu = (event: React.MouseEvent) => {
+    const target = hovered.current;
+    if (!target) return;
+    const { node, pos } = target;
+    const view = editor.view;
+    // The menu acts on this block only while it is still where it was.
+    const still = () => view.state.doc.nodeAt(pos) === node;
+    const doc = view.state.doc;
+    let before: number | null = null;
+    let after: number | null = null;
+    for (let index = 0, at = 0; index < doc.childCount; index++) {
+      const size = doc.child(index).nodeSize;
+      if (at === pos) {
+        after =
+          index + 1 < doc.childCount ? at + size + doc.child(index + 1).nodeSize : null;
+        break;
+      }
+      before = at;
+      at += size;
+    }
+    const textual = node.isTextblock || Boolean(node.firstChild?.isTextblock);
+    if (textual) {
+      editor.commands.setTextSelection(Selection.near(doc.resolve(pos + 1)).from);
+    }
+    const current = textual ? currentBlock(editor) : null;
+    const entries: MenuItem[] = [];
+    if (current) {
+      entries.push(
+        {
+          label: t("Turn into"),
+          items: BLOCKS.filter((item) => item.turnInto).map((item) => ({
+            label: item.title,
+            checked: item.id === current.id,
+            onSelect: () => {
+              if (still()) item.run(editor.chain().focus()).run();
+            },
+          })),
+        },
+        "separator",
+      );
+    }
+    entries.push(
+      {
+        label: t("Add block below"),
+        onSelect: () => {
+          if (still()) addBelow(target);
+        },
+      },
+      {
+        label: t("Duplicate"),
+        onSelect: () => {
+          if (!still()) return;
+          view.dispatch(
+            view.state.tr.insert(pos + node.nodeSize, node.copy(node.content)),
+          );
+          view.focus();
+        },
+      },
+      {
+        label: t("Copy"),
+        onSelect: () => {
+          if (!still()) return;
+          view.dispatch(
+            view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)),
+          );
+          view.focus();
+          document.execCommand("copy");
+        },
+      },
+      "separator",
+      {
+        label: t("Move up"),
+        disabled: before === null,
+        onSelect: () => {
+          if (still() && before !== null) moveBlock(view, pos, before);
+        },
+      },
+      {
+        label: t("Move down"),
+        disabled: after === null,
+        onSelect: () => {
+          if (still() && after !== null) moveBlock(view, pos, after);
+        },
+      },
+      "separator",
+      {
+        label: t("Delete"),
+        destructive: true,
+        onSelect: () => {
+          if (!still()) return;
+          view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize));
+          view.focus();
+        },
+      },
+    );
+    if (event.type === "contextmenu") {
+      openContextMenu(event, entries, { text: true });
+    } else {
+      const box = event.currentTarget.getBoundingClientRect();
+      showMenu({ x: box.left, y: box.bottom + 4, entries });
+    }
   };
 
   const menus = (
@@ -535,16 +640,19 @@ export function Editor({
           type="button"
           aria-label={t("Add block below")}
           title={t("Add block below")}
-          onClick={addBelow}
+          onClick={() => addBelow()}
         >
           <Plus aria-hidden />
         </button>
         <span
           className="grip"
-          role="img"
-          aria-label={t("Drag to move")}
-          title={t("Drag to move")}
+          role="button"
+          aria-haspopup="menu"
+          aria-label={t("Drag to move, click for more")}
+          title={t("Drag to move, click for more")}
           onPointerDown={pressGrip}
+          onClick={blockMenu}
+          onContextMenu={blockMenu}
         >
           <GripVertical aria-hidden />
         </span>

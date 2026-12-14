@@ -116,6 +116,7 @@
     "@scholarkit/collab": "workspace:*",
     "@scholarkit/i18n": "workspace:*",
     "@scholarkit/illustrations": "workspace:*",
+    "@scholarkit/menu": "workspace:*",
     "@scholarkit/search": "workspace:*",
     "@scholarkit/settings": "workspace:*",
     "@scholarkit/words": "workspace:*",

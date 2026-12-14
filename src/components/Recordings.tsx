@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ExternalLink, Upload } from "lucide-react";
 import { currentLanguage, t, tn } from "@scholarkit/i18n";
+import { openContextMenu } from "@scholarkit/menu";
 import {
   BUTTON,
   PRIMARY_BUTTON,
@@ -145,7 +146,39 @@ function Row({
     .filter(Boolean)
     .join(" · ");
   return (
-    <tr className="border-b">
+    <tr
+      className="border-b"
+      onContextMenu={(event) =>
+        openContextMenu(event, [
+          ...(ready ? [{ label: t("Open"), onSelect: open }] : []),
+          ...(recording.status === "checked" && recording.binder
+            ? [
+                {
+                  label: t("Open in Binder"),
+                  onSelect: () =>
+                    window.open(
+                      projectPage("binder", recording.binder!.id),
+                      "_blank",
+                      "noopener",
+                    ),
+                },
+              ]
+            : []),
+          ...(recording.status === "failed"
+            ? [
+                {
+                  label: t("Remove"),
+                  destructive: true,
+                  onSelect: () =>
+                    void onRemove(recording).catch((error: unknown) =>
+                      setProblem(messageOf(error)),
+                    ),
+                },
+              ]
+            : []),
+        ])
+      }
+    >
       <td className="py-2.5 pr-3 pl-2">
         <span className="flex min-w-0 items-center gap-2.5">
           <WaveIcon className="size-4 flex-none text-muted-foreground" />
