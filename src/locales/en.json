@@ -804,6 +804,8 @@
   "Your latest changes aren’t saved yet. Try again in a moment.": "Your latest changes aren’t saved yet. Try again in a moment.",
   "Load it to get the latest changes and fixes. Your work is saved first.": "Load it to get the latest changes and fixes. Your work is saved first.",
   "Load new version": "Load new version",
+  "{app} couldn’t open": "{app} couldn’t open",
+  "Some of its files didn’t load. Check your internet connection and try again.": "Some of its files didn’t load. Check your internet connection and try again.",
   "Storage": "Storage",
   "Cloud compile today": "Cloud compile today",
   "{percent}% used": "{percent}% used",

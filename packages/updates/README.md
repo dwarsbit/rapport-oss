@@ -108,3 +108,17 @@ itself.
 During a deploy the halves App A and App B are updated one after the other,
 and the `sk_server` cookie keeps a browser on one half, so `version.json`
 comes from the half that serves the page and the reload gets that version.
+
+## Missing files at start
+
+A page that was open before a deploy, or that loaded during one, can ask for
+a code file only the other version has. `web/start-up.ts` handles that for
+every app's browser build: `guardStartUp({ app })` at the top of `main.tsx`,
+and `start().catch(startUp.failed)`.
+
+- The first missing file (Vite's `vite:preloadError`) reloads the page once.
+  The other files that fail with it are let go quietly: the page is already
+  reloading, so they are not reported.
+- Not again within 10 seconds. If the app still can't start, it shows
+  **<App> couldn't open** with **Try again** instead of a blank page, and
+  throws a `StartFailed` error, which the error reports send once.

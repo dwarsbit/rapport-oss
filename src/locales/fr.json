@@ -826,6 +826,8 @@
   "Your latest changes aren’t saved yet. Try again in a moment.": "Vos dernières modifications ne sont pas encore enregistrées. Réessayez dans un instant.",
   "Load it to get the latest changes and fixes. Your work is saved first.": "Chargez-la pour obtenir les dernières modifications et corrections. Votre travail est enregistré avant.",
   "Load new version": "Charger la nouvelle version",
+  "{app} couldn’t open": "Impossible d’ouvrir {app}",
+  "Some of its files didn’t load. Check your internet connection and try again.": "Certains fichiers ne se sont pas chargés. Vérifiez votre connexion internet et réessayez.",
   "Storage": "Stockage",
   "Cloud compile today": "Compilation en ligne aujourd’hui",
   "{percent}% used": "{percent} % utilisé",

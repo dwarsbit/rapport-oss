@@ -19,6 +19,7 @@
     "./components/UpdateIcon": "./src/components/UpdateIcon.tsx",
     "./web/new-version": "./src/web/new-version.ts",
     "./web/NewVersionCard": "./src/web/NewVersionCard.tsx",
+    "./web/start-up": "./src/web/start-up.ts",
     "./vite": "./src/vite.ts"
   },
   "scripts": {

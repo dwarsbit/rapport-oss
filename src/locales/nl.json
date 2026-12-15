@@ -804,6 +804,8 @@
   "Your latest changes aren’t saved yet. Try again in a moment.": "Je laatste wijzigingen zijn nog niet opgeslagen. Probeer het zo opnieuw.",
   "Load it to get the latest changes and fixes. Your work is saved first.": "Laad deze voor de nieuwste wijzigingen en verbeteringen. Je werk wordt eerst opgeslagen.",
   "Load new version": "Nieuwe versie laden",
+  "{app} couldn’t open": "{app} kon niet openen",
+  "Some of its files didn’t load. Check your internet connection and try again.": "Een deel van de bestanden is niet geladen. Controleer je internetverbinding en probeer het opnieuw.",
   "Storage": "Opslag",
   "Cloud compile today": "Cloudcompilatie vandaag",
   "{percent}% used": "{percent}% gebruikt",
