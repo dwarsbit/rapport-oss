@@ -10,6 +10,7 @@
   ],
   "exports": {
     "./components/AppShell": "./src/components/AppShell.tsx",
+    "./components/ArgumentMap": "./src/components/ArgumentMap.tsx",
     "./components/AudioPlayer": "./src/components/AudioPlayer.tsx",
     "./components/BinderSources": "./src/components/BinderSources.tsx",
     "./components/CiteMenu": "./src/components/CiteMenu.tsx",
@@ -113,6 +114,7 @@
     "@hocuspocus/provider": "4.10.0",
     "@lezer/highlight": "^1.2.5",
     "@scholarkit/account-menu": "workspace:*",
+    "@scholarkit/argdown": "workspace:*",
     "@scholarkit/collab": "workspace:*",
     "@scholarkit/i18n": "workspace:*",
     "@scholarkit/illustrations": "workspace:*",

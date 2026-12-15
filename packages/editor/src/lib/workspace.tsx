@@ -43,6 +43,27 @@ export interface DatabaseHost {
 }
 
 /**
+ * What an argument map block can ask of the app. Every part is
+ * optional: without them a source is typed as a link or a citation.
+ */
+export interface ArgumentHost {
+  /**
+   * Lets you pick the words a claim comes from, such as by selecting them in the
+   * source. `label` is the claim's number, as "(3)"; `signal` aborts when you cancel.
+   * Gives the link or citation to write, or null. Without it the map asks for one in a field.
+   */
+  pickSource?(claim: { label: string; signal: AbortSignal }): Promise<string | null>;
+  /** What to do while the map waits for `pickSource`, as "Select the words in the text…". */
+  pickHint?(label: string): string;
+  /** Opens the words a source names. */
+  openSource?(source: string): void;
+  /** A source as its chip shows it, such as "Mill 1859, ch. 2". */
+  sourceLabel?(source: string): string;
+  /** Asks the assistant to check a map, given its Argdown. Absent without an assistant. */
+  check?(argdown: string): void;
+}
+
+/**
  * What a page's blocks need from the project around it: the other
  * pages, to link to and open, and the project's files, to show.
  */
@@ -68,6 +89,7 @@ export interface Workspace {
   /** Whether files can be added here. */
   canAddFiles: boolean;
   databases?: DatabaseHost;
+  arguments?: ArgumentHost;
 }
 
 const empty: Workspace = {

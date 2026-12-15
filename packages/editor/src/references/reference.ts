@@ -316,10 +316,14 @@ export const writeCitation = (items: CiteItem[]): string =>
     .map((item) => (item.locator ? `@${item.key}, ${item.locator}` : `@${item.key}`))
     .join("; ")}]`;
 
-/** The keys a page's Markdown cites, outside code. */
+/** The keys a page's Markdown cites, outside code: argument maps cite too. */
 export function citedKeys(markdown: string): Set<string> {
   const keys = new Set<string>();
-  const outside = markdown.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[ \t]*$/gm, "");
+  const outside = markdown.replace(
+    /^(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)\n\1[ \t]*$/gm,
+    (_whole, _fence: string, info: string, body: string) =>
+      info.trim().split(/\s+/)[0] === "argdown" ? body : "",
+  );
   for (const match of outside.matchAll(/\[@[^\]\n]+\]/g)) {
     for (const item of matchCitation(match[0])?.items ?? []) keys.add(item.key);
   }

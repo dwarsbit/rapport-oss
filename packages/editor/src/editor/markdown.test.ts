@@ -49,6 +49,8 @@ describe("Markdown round trip", () => {
     "closed toggle": "<details>\n<summary>More</summary>\n\nHidden text.\n\n</details>",
     code: "```r\nscore <- function(df) {\n  rowMeans(df, na.rm = TRUE)\n}\n```",
     "database view": "```database\nsource: Reading list\nview: To read\n```",
+    "argument map":
+      "```argdown\n# Why silencing is wrong\n\n[Never silence]: We should never silence an opinion. [@mill1859, ch. 2]\n  <+ [May be true]: The silenced opinion may be true.\n    <- [Public authority]: Forbidding error is like any act of authority.\n  <+ [Possible truth]: Losing a possible truth is a wrong. #unstated\n```",
     equation: "$$\ns_i = \\frac{1}{k_i} \\sum_j x_{ij}\n$$",
     "inline math": "The mean $\\bar{x}$ of the items.",
     divider: "Above\n\n---\n\nBelow",

@@ -204,11 +204,17 @@ export function Editor({
   useEffect(() => {
     workspaceRef.current = workspace;
   });
-  // The Database block only where the app has databases.
+  // The Database block only where the app has databases, the Argument map where it maps arguments.
   const hasDatabases = Boolean(workspace.databases);
+  const hasArguments = Boolean(workspace.arguments);
   useEffect(
-    () => controller.setOffers((item) => !item.needsDatabases || hasDatabases),
-    [controller, hasDatabases],
+    () =>
+      controller.setOffers(
+        (item) =>
+          (!item.needsDatabases || hasDatabases) &&
+          (!item.needsArguments || hasArguments),
+      ),
+    [controller, hasDatabases, hasArguments],
   );
   const fileInput = useRef<HTMLInputElement>(null);
   const fileKind = useRef<"image" | "file">("image");

@@ -2527,3 +2527,542 @@ tr:hover .db-select-button > svg,
   color: var(--muted-foreground);
   font-size: 12px;
 }
+
+/* Argument maps: a code block in the language `argdown`, drawn as a map. */
+.argument-map {
+  --arg-reason: oklch(58% 0.13 155);
+  --arg-objection: oklch(56% 0.17 25);
+  --arg-reply: oklch(62% 0.13 70);
+  --arg-edge: oklch(78% 0.01 326);
+  --arg-canvas: color-mix(in oklch, var(--muted) 35%, var(--card));
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.4;
+  user-select: none;
+}
+.dark .argument-map {
+  --arg-reason: oklch(74% 0.14 155);
+  --arg-objection: oklch(72% 0.15 25);
+  --arg-reply: oklch(80% 0.12 75);
+  --arg-edge: oklch(1 0 0 / 22%);
+  --arg-canvas: color-mix(in oklch, var(--muted) 30%, var(--card));
+}
+.argument-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.argument-title {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  outline: none;
+}
+.argument-title::placeholder {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.argument-views {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.argument-views button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+.argument-views button.on {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 500;
+}
+.argument-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+  font-size: 13px;
+}
+.argument-button:hover {
+  background: var(--accent);
+}
+.argument-empty {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  color: var(--muted-foreground);
+  background: var(--arg-canvas);
+}
+.argument-canvas {
+  overflow: auto;
+  max-height: 720px;
+  background: var(--arg-canvas);
+  outline: none;
+}
+.argument-boxes {
+  position: relative;
+  margin: 0 auto;
+}
+.argument-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.argument-edge path {
+  fill: none;
+  stroke: var(--arg-reason);
+  stroke-width: 1.6;
+}
+.argument-edge path.head {
+  fill: var(--arg-reason);
+  stroke: none;
+}
+.argument-edge.objection path {
+  stroke: var(--arg-objection);
+}
+.argument-edge.objection path.head {
+  fill: var(--arg-objection);
+}
+.argument-edge.unstated path {
+  stroke: var(--arg-edge);
+  stroke-dasharray: 4 4;
+}
+.argument-edge.unstated path.head {
+  fill: var(--arg-edge);
+  stroke-dasharray: none;
+}
+.argument-edge .badge circle {
+  fill: var(--card);
+  stroke: var(--arg-reason);
+  stroke-width: 1.2;
+}
+.argument-edge.objection .badge circle {
+  stroke: var(--arg-objection);
+}
+.argument-edge .badge text {
+  fill: var(--arg-reason);
+  font-size: 13px;
+  font-weight: 700;
+}
+.argument-edge.objection .badge text {
+  fill: var(--arg-objection);
+}
+.argument-box {
+  --role: var(--arg-reason);
+  position: absolute;
+  padding: 8px 10px 9px;
+  border-top: 3px solid var(--role);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow:
+    0 1px 2px oklch(0 0 0 / 6%),
+    0 0 0 1px var(--border);
+  cursor: default;
+}
+.argument-box.conclusion {
+  --role: var(--tint);
+  background: color-mix(in oklch, var(--tint) 5%, var(--card));
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.argument-box.objection {
+  --role: var(--arg-objection);
+}
+.argument-box.reply {
+  --role: var(--arg-reply);
+}
+.argument-box.unstated {
+  --role: var(--muted-foreground);
+  border-top: 0;
+  background: var(--arg-canvas);
+  box-shadow: none;
+  outline: 1.5px dashed var(--arg-edge);
+  outline-offset: -1.5px;
+}
+.argument-box.selected {
+  box-shadow:
+    0 0 0 2px var(--tint),
+    0 4px 14px oklch(0 0 0 / 10%);
+}
+.argument-box.drop {
+  box-shadow:
+    0 0 0 2px var(--tint),
+    0 0 0 6px var(--tint-soft);
+}
+.argument-box-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--role);
+}
+.argument-number {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.argument-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.argument-text.empty {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.argument-field {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  margin: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--tint-edge);
+  border-radius: 5px;
+  background: var(--card);
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+  outline: none;
+  field-sizing: content;
+}
+.argument-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-size: 11.5px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.argument-source:not(:disabled):hover {
+  text-decoration: underline;
+}
+.argument-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.argument-float {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.argument-tools,
+.argument-source-field {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--popover, var(--card));
+  box-shadow:
+    0 4px 16px oklch(0 0 0 / 12%),
+    0 0 0 1px var(--border);
+  white-space: nowrap;
+}
+.argument-tools button,
+.argument-source-field button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.argument-tools button:hover,
+.argument-tools button.on,
+.argument-source-field button:hover {
+  background: var(--muted);
+}
+.argument-tools .sep {
+  align-self: stretch;
+  margin: 3px 2px;
+  border-left: 1px solid var(--border);
+}
+.argument-source-field input {
+  width: 280px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.argument-form {
+  padding: 16px 22px 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  user-select: text;
+}
+.argument-form section + section {
+  margin-top: 14px;
+}
+.argument-form h4 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.argument-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 2px 0;
+}
+.argument-line-label {
+  flex: none;
+  width: 30px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.argument-line.objection .argument-line-label {
+  color: var(--arg-objection);
+  font-weight: 600;
+}
+.argument-line.reply .argument-line-label {
+  color: var(--arg-reply);
+  font-weight: 600;
+}
+.argument-line-text {
+  flex: 1;
+}
+.argument-line .argument-source {
+  flex: none;
+  margin-top: 0;
+}
+.argument-unstated {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px dashed var(--arg-edge);
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+.argument-rule {
+  width: 62%;
+  margin: 5px 0 5px 42px;
+  border-top: 1.5px solid var(--foreground);
+}
+.argument-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.argument-key::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: middle;
+  background: var(--arg-reason);
+}
+.argument-key.objection::before {
+  background: var(--arg-objection);
+}
+.argument-key.reply::before {
+  background: var(--arg-reply);
+}
+.argument-key.unstated::before {
+  height: 0;
+  border-top: 1.5px dashed var(--arg-edge);
+  background: none;
+}
+.argument-count {
+  margin-left: auto;
+}
+.argument-source-field {
+  flex-direction: column;
+  align-items: stretch;
+}
+.argument-source-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.argument-source-works {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 320px;
+  padding: 2px 0 0;
+  border-top: 1px solid var(--border);
+}
+.argument-source-works button {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.argument-picking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklch, var(--tint, var(--primary)) 8%, var(--card));
+  font-size: 12.5px;
+}
+.argument-picking span {
+  flex: 1;
+}
+.argument-picking button {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-weight: 500;
+}
+.argument-picking button:hover {
+  background: var(--muted);
+}
+.argument-tools {
+  flex-wrap: wrap;
+}
+/* A map as its standard form alone: on paper, and in the assistant's card. */
+.argument-map.print {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+.argument-map.print .argument-form {
+  padding: 0;
+}
+.argument-print-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.argument-map.print .argument-source {
+  pointer-events: none;
+}
+/* In a narrow place, such as the assistant's card, a claim's source goes under it. */
+.assistant-argument .argument-line {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.assistant-argument .argument-line-text {
+  flex-basis: calc(100% - 42px);
+}
+.assistant-argument .argument-line .argument-source {
+  margin-left: 42px;
+}
+/* A narrow map, such as in the notes next to a source: the title gets its own row. */
+.argument-head {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.argument-title {
+  flex-basis: 140px;
+}
+.assistant-argument .argument-form {
+  font-size: 13px;
+}
+.assistant-argument > p {
+  margin: 8px 0 0;
+}
+
+/* The argument map at full size, over the page */
+.argument-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+.argument-icon:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.argument-away {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  color: var(--muted-foreground);
+}
+.argument-away span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.argument-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  padding: 32px;
+  background: oklch(0 0 0 / 35%);
+}
+.argument-overlay > .argument-map {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  box-shadow: 0 16px 48px oklch(0 0 0 / 25%);
+}
+.argument-overlay .argument-canvas,
+.argument-overlay .argument-form,
+.argument-overlay .argument-empty {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+@media (max-width: 640px) {
+  .argument-overlay {
+    padding: 0;
+  }
+  .argument-overlay > .argument-map {
+    border-radius: 0;
+  }
+}

@@ -142,8 +142,11 @@ describe("References in Markdown", () => {
       "- key: a",
       "  title: A",
       "```",
+      "```argdown",
+      "[Claim]: A claim. [@d, ch. 2]",
+      "```",
     ].join("\n");
-    expect([...citedKeys(markdown)]).toEqual(["a", "b"]);
+    expect([...citedKeys(markdown)]).toEqual(["a", "b", "d"]);
     expect(pageReferences(markdown).map((r) => r.key)).toEqual(["a"]);
     const added = addToFence(markdown, ref({ key: "b", title: "B" }));
     expect(pageReferences(added ?? "").map((r) => r.key)).toEqual(["a", "b"]);

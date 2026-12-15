@@ -8,6 +8,7 @@ import { useState } from "react";
 import { lowlight } from "../editor/extensions";
 import { readDatabaseBlock, writeDatabaseBlock } from "../lib/database";
 import { useWorkspace } from "../lib/workspace";
+import { ArgumentMap } from "./ArgumentMap";
 import { DatabaseBlock } from "./DatabaseBlock";
 import { Select } from "./Select";
 import { t } from "@scholarkit/i18n";
@@ -57,9 +58,10 @@ const LANGUAGES = lowlight
   .map((id) => ({ id, name: LANGUAGE_NAMES[id] ?? id }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** Events inside a database block are the block's own, not the editor's. */
+/** Events inside a database block or an argument map are the block's own, not the editor's. */
 export const inDatabaseBlock = (target: EventTarget | null) =>
-  target instanceof Element && target.closest(".database-block") !== null;
+  target instanceof Element &&
+  target.closest(".database-block, .argument-block") !== null;
 
 /**
  * A code block with its language and a Copy button above the code. A
@@ -73,23 +75,42 @@ export function CodeBlockView({
   getPos,
 }: ReactNodeViewProps) {
   const [copied, setCopied] = useState(false);
-  const { databases } = useWorkspace();
+  const { databases, arguments: argumentHost } = useWorkspace();
   const raw = (node.attrs.language as string | null) ?? "";
+
+  /** Puts new text in the block, as one change the editor can undo. */
+  const replaceText = (text: string) => {
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    editor.view.dispatch(
+      editor.state.tr.replaceWith(
+        pos + 1,
+        pos + node.nodeSize - 1,
+        text ? editor.schema.text(text) : Fragment.empty,
+      ),
+    );
+  };
+
+  if (raw === "argdown") {
+    return (
+      <NodeViewWrapper className="argument-block">
+        <ArgumentMap
+          source={node.textContent}
+          readOnly={!editor.isEditable}
+          host={argumentHost}
+          onChange={replaceText}
+        />
+        <pre hidden>
+          <NodeViewContent<"code"> as="code" />
+        </pre>
+      </NodeViewWrapper>
+    );
+  }
 
   if (raw === "database" && databases) {
     const block = readDatabaseBlock(node.textContent);
-    const write = (next: { source: string; view?: string }) => {
-      const pos = getPos();
-      if (typeof pos !== "number") return;
-      const text = writeDatabaseBlock(next);
-      editor.view.dispatch(
-        editor.state.tr.replaceWith(
-          pos + 1,
-          pos + node.nodeSize - 1,
-          text ? editor.schema.text(text) : Fragment.empty,
-        ),
-      );
-    };
+    const write = (next: { source: string; view?: string }) =>
+      replaceText(writeDatabaseBlock(next));
     return (
       <NodeViewWrapper className="database-block">
         <div contentEditable={false}>

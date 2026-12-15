@@ -21,6 +21,7 @@ import {
   List,
   ListOrdered,
   Minus,
+  Network,
   PenLine,
   Play,
   Quote,
@@ -57,6 +58,8 @@ export interface BlockItem {
   turnInto: boolean;
   /** The block only works in an app with databases. */
   needsDatabases?: boolean;
+  /** The block only works in an app that maps arguments. */
+  needsArguments?: boolean;
   isActive?: (editor: Editor) => boolean;
   run: (chain: ChainedCommands) => ChainedCommands;
 }
@@ -306,6 +309,31 @@ export const BLOCKS: BlockItem[] = [
     needsDatabases: true,
     run: (chain) =>
       chain.insertContent({ type: "codeBlock", attrs: { language: "database" } }),
+  },
+  {
+    id: "argument",
+    title: t("Argument map"),
+    description: t("A conclusion with its reasons and objections"),
+    keywords: [
+      "argument",
+      "argdown",
+      "premise",
+      "conclusion",
+      "objection",
+      "reason",
+      "claim",
+    ],
+    group: msg("More blocks"),
+    glyph: Network,
+    needsArguments: true,
+    opensField: true,
+    turnInto: false,
+    run: (chain) =>
+      chain.insertContent({
+        type: "codeBlock",
+        attrs: { language: "argdown" },
+        content: [{ type: "text", text: "[Claim]:" }],
+      }),
   },
   {
     id: "table-caption",
