@@ -8,33 +8,33 @@ catalog:
   "@dnd-kit/sortable": ^10.0.0
   "@dnd-kit/utilities": ^3.2.2
   "@eslint/js": ^10.0.1
-  "@next/eslint-plugin-next": ^16.4.6
-  "@playwright/test": ^1.65.1
+  "@next/eslint-plugin-next": ^16.5.1
+  "@playwright/test": ^1.66.0
   "@sentry/cli": ^3.8.2
-  "@sentry/vite-plugin": ^11.16.0
-  "@types/chrome": ^0.3.7
+  "@sentry/vite-plugin": ^11.27.0
+  "@types/chrome": ^0.3.10
   "@types/d3-force": ^3.0.10
-  "@types/node": ^22.20.5
-  "@vitest/coverage-v8": ^5.1.0
+  "@types/node": ^26.6.12
+  "@vitest/coverage-v8": ^5.1.2
   altcha-lib: ^2.10.0
-  d3-force: ^3.0.0
-  eslint: ^10.15.0
-  eslint-config-prettier: ^10.1.8
+  d3-force: ^3.0.1
+  eslint: ^10.17.0
+  eslint-config-prettier: ^10.2.0
   eslint-plugin-react-hooks: ^7.1.1
-  fflate: 0.8.3
-  globals: ^17.14.0
+  fflate: 0.8.4
+  globals: ^17.15.0
   happy-dom: ^21.0.4
-  lefthook: ^2.2.2
+  lefthook: ^2.3.3
   mathlive: ^0.111.4
   mermaid: ^12.4.1
   perfect-freehand: ^1.2.3
-  prettier: ^3.10.1
+  prettier: ^3.10.3
   ts-fsrs: ^6.0.1
-  turbo: ^2.11.11
+  turbo: ^2.11.14
   typescript: ~6.0.3
-  typescript-eslint: ^8.72.2
+  typescript-eslint: ^8.75.0
   uqr: ^0.1.3
-  vitest: ^5.1.0
+  vitest: ^5.1.2
 
 # Install scripts that don't run. The "prepare" script installs the Git hooks, so
 # lefthook's own script isn't needed, esbuild and sentry-cli ship their binaries as packages, and

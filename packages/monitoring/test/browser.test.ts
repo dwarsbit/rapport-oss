@@ -52,18 +52,22 @@ it("sends reports through the tunnel, without console output or a person", async
   expect(body).not.toContain("review-token");
 });
 
+// Only events count: Sentry also sends a client report, which says how many events it held
+// back and nothing else.
+const events = () => sent.filter((s) => s.body.includes('"type":"event"'));
+
 it("sends nothing while reports aren't allowed", async () => {
-  const before = sent.length;
+  const before = events().length;
   allowReports(false);
   reportError(new Error("held back"));
   await Sentry.flush(2000);
-  expect(sent.length).toBe(before);
   allowReports(true);
+  expect(events()).toHaveLength(before);
 });
 
 it("stops after the most events a page may send", async () => {
   for (let i = 0; i < 5; i++) reportError(new Error(`failure ${i}`));
   await Sentry.flush(2000);
   // One from the test above, one more here: maxEvents is 2.
-  expect(sent.filter((s) => s.body.includes('"type":"event"'))).toHaveLength(2);
+  expect(events()).toHaveLength(2);
 });
