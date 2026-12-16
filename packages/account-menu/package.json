@@ -12,7 +12,8 @@
     ".": "./src/index.ts",
     "./plans": "./src/plans.ts",
     "./addresses": "./src/addresses.ts",
-    "./account-menu.css": "./src/account-menu.css"
+    "./account-menu.css": "./src/account-menu.css",
+    "./own-domain.css": "./src/own-domain.css"
   },
   "scripts": {
     "lint": "eslint .",

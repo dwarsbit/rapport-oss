@@ -1,0 +1,265 @@
+/* "Your own domain" (OwnDomain.tsx), in Cursive's Publish dialog and on the account page. The
+   page's own tokens give the colors, as in account-menu.css. Plain CSS, so every app's Tailwind
+   setup takes it as it is. */
+
+.own-domain {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.own-domain p {
+  margin: 4px 0 0;
+}
+.own-domain-label {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.own-domain-title {
+  font-weight: 600;
+}
+.own-domain-muted,
+.own-domain small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.own-domain-pro {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--tint-edge, var(--border));
+  border-radius: 4px;
+  color: var(--tint-foreground, var(--primary));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.own-domain-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 6px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.own-domain-input:focus {
+  border-color: var(--ring);
+}
+.own-domain-button,
+.own-domain-link {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.own-domain-button:disabled,
+.own-domain-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.own-domain-button:not(:disabled):hover {
+  background: var(--muted);
+}
+.own-domain > .own-domain-button {
+  margin-top: 8px;
+}
+.own-domain-primary {
+  border-color: var(--primary-edge, var(--primary-fill, var(--primary)));
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+}
+.own-domain-primary:not(:disabled):hover {
+  background: var(--primary-fill, var(--primary));
+  filter: brightness(1.05);
+}
+.own-domain-link {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.own-domain-danger {
+  color: var(--destructive, var(--warning));
+  text-decoration: none;
+}
+.own-domain-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.own-domain-buttons > :first-child {
+  flex: 1;
+}
+.own-domain-start > :first-child {
+  flex: none;
+}
+.own-domain-choice {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.own-domain-choice legend {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.own-domain-choice label {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  align-items: flex-start;
+}
+.own-domain-choice input {
+  margin-top: 3px;
+  accent-color: var(--primary-fill, var(--primary));
+}
+.own-domain-choice small {
+  display: block;
+}
+.own-domain-records {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.own-domain-records th {
+  padding: 4px 6px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  text-align: left;
+}
+.own-domain-records td {
+  padding: 6px;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+.own-domain-records td:not(:first-child) {
+  word-break: break-all;
+}
+.own-domain-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.own-domain-copy {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background, var(--card));
+  color: var(--muted-foreground);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.own-domain-checks {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.own-domain-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+.own-domain-check > span:first-child {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.own-domain-check b {
+  font-weight: 500;
+}
+.own-domain-check-ok > span:first-child {
+  color: var(--success, oklch(0.55 0.13 160));
+}
+.own-domain-check-wait > span:first-child {
+  color: var(--warning, oklch(66.6% 0.179 58.318));
+}
+.own-domain-check-bad > span:first-child {
+  color: var(--destructive, var(--warning));
+}
+.own-domain-check-next {
+  color: var(--muted-foreground);
+}
+.own-domain-alert {
+  margin-top: 8px !important;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--destructive, #c0392b) 10%, transparent);
+  font-size: 12px;
+}
+.own-domain-alert b {
+  color: var(--destructive, var(--warning));
+}
+.own-domain-card {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.own-domain-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 !important;
+}
+.own-domain-head a {
+  flex: 1;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+.own-domain-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+}
+.own-domain-badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.own-domain-live .own-domain-dot {
+  background: var(--success, oklch(0.6 0.13 160));
+}
+.own-domain-live .own-domain-badge {
+  background: color-mix(in oklab, var(--success, oklch(0.6 0.13 160)) 14%, transparent);
+  color: var(--success, oklch(0.55 0.13 160));
+}
+.own-domain-broken .own-domain-dot {
+  background: var(--destructive, var(--warning));
+}
+.own-domain-broken .own-domain-badge {
+  background: color-mix(in oklab, var(--destructive, #c0392b) 12%, transparent);
+  color: var(--destructive, var(--warning));
+}
+.own-domain-parked .own-domain-dot {
+  background: var(--warning, oklch(66.6% 0.179 58.318));
+}

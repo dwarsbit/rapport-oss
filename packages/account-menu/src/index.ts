@@ -81,3 +81,12 @@ export {
   type FeedbackSubmission,
   type RateExperienceProps,
 } from "./Feedback";
+export {
+  OwnDomain,
+  ownDomainHint,
+  type OwnDomainClient,
+  type OwnDomainInfo,
+  type OwnDomainProps,
+  type OwnDomainRecord,
+  type OwnDomainState,
+} from "./OwnDomain";
