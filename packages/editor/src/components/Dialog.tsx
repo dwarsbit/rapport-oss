@@ -1,20 +1,24 @@
 import { t } from "@scholarkit/i18n";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 /**
  * A dialog over the app, closed with the X in its corner, Escape or a click outside it. A
  * dialog that only shows or changes things in place needs no button row; one with an action
- * ends in Cancel and that action.
+ * ends in Cancel and that action. A page inside a dialog passes `onBack`: a back arrow before
+ * the title, and Escape goes back instead of closing.
  */
 export function Dialog({
   title,
   onClose,
+  onBack,
   children,
   className,
 }: {
   title: string;
   onClose: () => void;
+  /** Back to the dialog's first page. */
+  onBack?: () => void;
   children: React.ReactNode;
   /** Added to the dialog's own, such as a wider width. */
   className?: string;
@@ -32,16 +36,30 @@ export function Dialog({
       aria-labelledby="dialog-title"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        (onBack ?? onClose)();
       }}
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
     >
       <div className="p-4">
-        <h2 id="dialog-title" className="pr-7 text-sm font-semibold">
-          {title}
-        </h2>
+        <div className="flex items-center gap-1 pr-7">
+          {onBack && (
+            <button
+              type="button"
+              data-dialog-back
+              className="-my-1 -ml-1.5 grid size-7 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={t("Go back")}
+              title={t("Go back")}
+              onClick={onBack}
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+            </button>
+          )}
+          <h2 id="dialog-title" className="text-sm font-semibold">
+            {title}
+          </h2>
+        </div>
         {children}
       </div>
       {/* Last in the dialog, so the first field keeps the focus when it opens. */}
