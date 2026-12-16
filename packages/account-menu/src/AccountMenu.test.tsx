@@ -96,6 +96,56 @@ describe("AccountMenu", () => {
     expect(text()).toContain("More from midnight UTC");
   });
 
+  it("names the plan's compile period and hides what is unlimited", async () => {
+    await render({
+      loadUsage: async () => ({
+        ...free,
+        compile: {
+          usedPercent: 100,
+          period: "month",
+          resetsAt: "2027-01-01T00:00:00.000Z",
+        },
+      }),
+    });
+    await open();
+    expect(text()).toContain("Cloud compile this month");
+    expect(text()).toContain("Starts again on January 1");
+    expect(text()).toContain("1 of 1 active review link");
+
+    act(() => root?.unmount());
+    await render({
+      plan: "plus",
+      loadUsage: async () => ({
+        ...free,
+        plan: "plus",
+        compile: {
+          usedPercent: 100,
+          period: "week",
+          resetsAt: "2026-12-21T00:00:00.000Z",
+        },
+        reviewLinks: { count: 4, limit: null },
+      }),
+    });
+    await open();
+    expect(text()).toContain("Cloud compile this week");
+    expect(text()).toContain("Starts again on Monday, December 21");
+    expect(text()).not.toContain("review link");
+
+    act(() => root?.unmount());
+    await render({
+      plan: "pro",
+      loadUsage: async () => ({
+        ...free,
+        plan: "pro",
+        compile: { usedPercent: 3, period: "day", unlimited: true },
+        reviewLinks: { count: 9, limit: null },
+      }),
+    });
+    await open();
+    expect(text()).not.toContain("Cloud compile");
+    expect(text()).not.toContain("review link");
+  });
+
   it("shows the month's assistant on Plus and Pro only", async () => {
     await render({ loadUsage: async () => free });
     await open();
@@ -146,7 +196,7 @@ describe("AccountMenu", () => {
       }),
     });
     await open();
-    expect(text()).toContain("Unlimited review links");
+    expect(text()).not.toContain("review link");
     expect(text()).not.toContain("Upgrade");
     expect(host!.querySelector(".account-menu-plan")?.textContent).toBe("Pro");
   });

@@ -1,4 +1,9 @@
-import { formatNumber, t as activeT, tn as activeTn } from "@scholarkit/i18n";
+import {
+  formatDate as activeFormatDate,
+  formatNumber,
+  t as activeT,
+  tn as activeTn,
+} from "@scholarkit/i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   formatBytes,
@@ -13,7 +18,12 @@ import { CREDITS_PATH, planPath } from "./plans";
 import { SupportIcon, useContactSupport } from "./ContactSupport";
 import { UpgradeDialog } from "./UpgradeDialog";
 
-const ACTIVE: MenuTranslator = { t: activeT, tn: activeTn, formatNumber };
+const ACTIVE: MenuTranslator = {
+  t: activeT,
+  tn: activeTn,
+  formatNumber,
+  formatDate: activeFormatDate,
+};
 
 /** Who is signed in, as the menu shows them. */
 export interface MenuAccount {
@@ -184,9 +194,37 @@ function Meter({
   );
 }
 
+/** The cloud compile meter's label for the plan's period; a server without periods counts per day. */
+function compileLabel(
+  period: AccountUsage["compile"]["period"],
+  { t }: MenuTranslator,
+): string {
+  if (period === "month") return t("Cloud compile this month");
+  if (period === "week") return t("Cloud compile this week");
+  return t("Cloud compile today");
+}
+
+/** When cloud compile starts again: the date for a month or a week, midnight UTC for a day. */
+function compileNote(
+  compile: AccountUsage["compile"],
+  translator: MenuTranslator,
+): string {
+  const { t, formatDate = activeFormatDate } = translator;
+  if ((compile.period === "month" || compile.period === "week") && compile.resetsAt) {
+    const date = formatDate(new Date(compile.resetsAt), {
+      ...(compile.period === "week" ? { weekday: "long" } : {}),
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    return t("Starts again on {date}", { date });
+  }
+  return t("More from midnight UTC");
+}
+
 /**
- * Storage against the plan, the share of today's cloud compile and of this month's assistant
- * used, and the active review links.
+ * Storage against the plan, the share of this period's cloud compile and of this month's
+ * assistant used, and the active review links. What is unlimited on the plan shows no row.
  */
 export function UsageMeters({
   usage,
@@ -208,13 +246,15 @@ export function UsageMeters({
         share={storage.limitBytes > 0 ? storage.usedBytes / storage.limitBytes : 1}
         full={storage.usedBytes >= storage.limitBytes}
       />
-      <Meter
-        label={t("Cloud compile today")}
-        value={t("{percent}% used", { percent: compile.usedPercent })}
-        share={compile.usedPercent / 100}
-        full={compile.usedPercent >= 100}
-        note={t("More from midnight UTC")}
-      />
+      {!compile.unlimited && (
+        <Meter
+          label={compileLabel(compile.period, translator)}
+          value={t("{percent}% used", { percent: compile.usedPercent })}
+          share={compile.usedPercent / 100}
+          full={compile.usedPercent >= 100}
+          note={compileNote(compile, translator)}
+        />
+      )}
       {assistant?.credits ? (
         <>
           <Meter
@@ -262,16 +302,16 @@ export function UsageMeters({
           />
         )
       )}
-      <p className="account-menu-note">
-        {reviewLinks.limit === null
-          ? t("Unlimited review links")
-          : tn(
-              reviewLinks.limit,
-              "{active} of {count} active review link",
-              "{active} of {count} active review links",
-              { active: reviewLinks.count },
-            )}
-      </p>
+      {reviewLinks.limit !== null && (
+        <p className="account-menu-note">
+          {tn(
+            reviewLinks.limit,
+            "{active} of {count} active review link",
+            "{active} of {count} active review links",
+            { active: reviewLinks.count },
+          )}
+        </p>
+      )}
     </div>
   );
 }

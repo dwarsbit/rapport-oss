@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- **Account menu**: shows this month's cloud compile on Free and this week's on Plus, with the date it starts again. What's unlimited on your plan, such as cloud compile on Pro and review links on Plus and Pro, has no row.
 - **Rapport** turns a recording into a checked transcript and saves it as an interview in a binder, in your browser at rapport.scholarkit.app. With Plus and Pro.
 - **Recordings** lists every recording with its length, language, binder and status. Drop audio or video up to 3 hours on the page, or record in the browser.
 - **New recording** asks for a name, the language (or finds it), the speakers' names, the names and terms to spell right, and the binder it goes to.

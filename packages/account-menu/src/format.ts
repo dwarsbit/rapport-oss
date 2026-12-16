@@ -1,15 +1,25 @@
 import type { Translator } from "@scholarkit/i18n";
 
 /** What the menu needs of a translator: the apps pass none and get the active one. */
-export type MenuTranslator = Pick<Translator, "t" | "tn" | "formatNumber">;
+export type MenuTranslator = Pick<Translator, "t" | "tn" | "formatNumber"> &
+  Partial<Pick<Translator, "formatDate">>;
 
 /** GET /api/usage: what the signed-in account uses of its plan. */
 export interface AccountUsage {
   /** The plan; a server from before plans in the usage answer leaves it out. */
   plan?: string;
   storage: { usedBytes: number; limitBytes: number };
-  /** The share of today's compile time used, 0 to 100. */
-  compile: { usedPercent: number; resetsAt?: string };
+  /**
+   * The share of this period's cloud compile used, 0 to 100, and when the next period starts.
+   * period is left out by servers from before compile periods (they count per day); unlimited
+   * (Pro) shows no meter.
+   */
+  compile: {
+    usedPercent: number;
+    resetsAt?: string;
+    period?: "month" | "week" | "day";
+    unlimited?: boolean;
+  };
   /** limit is null: unlimited. */
   reviewLinks: { count: number; limit: number | null };
   /**
