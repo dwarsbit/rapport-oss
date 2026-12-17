@@ -22,6 +22,11 @@ export interface Recording {
   item: string | null;
   /** Whether the recording stays in the binder, next to the interview. */
   kept: boolean;
+  /**
+   * Whether Remove from list can delete the interview in its binder too. Older servers leave it
+   * out.
+   */
+  interviewDeletable?: boolean;
   createdAt: string;
   finishedAt: string | null;
 }
@@ -42,6 +47,14 @@ export interface RecordingList {
   defaultBinder: string | null;
   /** Whether this server transcribes at all. */
   on: boolean;
+}
+
+/** GET /api/rapport/binders/:id/last: what New recording fills in for that binder. */
+export interface LastRecording {
+  language: string | null;
+  terms: string[];
+  /** The first speaker of the last recording, the interviewer. */
+  interviewer: string | null;
 }
 
 export interface NewRecording {
@@ -85,8 +98,20 @@ export class RapportServer extends AccountServer {
     });
   }
 
-  async remove(id: string): Promise<void> {
-    await this.call("DELETE", `/api/rapport/recordings/${encodeURIComponent(id)}`);
+  /**
+   * Removes a recording: a failed one for good, a finished one from the list only, and with
+   * `interview`, its interview in the binder too.
+   */
+  async remove(id: string, { interview = false } = {}): Promise<void> {
+    await this.call(
+      "DELETE",
+      `/api/rapport/recordings/${encodeURIComponent(id)}${interview ? "?interview=delete" : ""}`,
+    );
+  }
+
+  /** What the last recording sent to a binder had: its language, terms and interviewer. */
+  lastIn(binder: string): Promise<LastRecording> {
+    return this.call("GET", `/api/rapport/binders/${encodeURIComponent(binder)}/last`);
   }
 
   async setDefaultBinder(binder: string | null): Promise<void> {

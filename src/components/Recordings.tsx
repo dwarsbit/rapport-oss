@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { ExternalLink, Upload } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ExternalLink, MoreHorizontal, Upload } from "lucide-react";
 import { currentLanguage, t, tn } from "@scholarkit/i18n";
-import { openContextMenu } from "@scholarkit/menu";
+import { openContextMenu, showMenu, type MenuItem } from "@scholarkit/menu";
 import {
   BUTTON,
+  Dialog,
   PRIMARY_BUTTON,
+  QUIET_BUTTON,
   messageOf,
 } from "@scholarkit/editor/components/Dialog";
 import { cn } from "@scholarkit/editor/lib/cn";
@@ -39,7 +42,7 @@ export function Recordings({
   menu: ReactNode;
   account: ReactNode;
   onStart: (start: Start) => void;
-  onRemove: (recording: Recording) => Promise<void>;
+  onRemove: (recording: Recording, interview?: boolean) => Promise<void>;
 }) {
   const shown = list.recordings.filter((recording) =>
     view.kind === "to-check"
@@ -134,50 +137,52 @@ function Row({
   onRemove,
 }: {
   recording: Recording;
-  onRemove: (recording: Recording) => Promise<void>;
+  onRemove: (recording: Recording, interview?: boolean) => Promise<void>;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const open = () => go({ kind: "recording", id: recording.id });
   const ready = recording.status === "done" || recording.status === "checked";
+  const remove = () =>
+    void onRemove(recording).catch((error: unknown) => setProblem(messageOf(error)));
   const length = [
     lengthOf(recording.seconds),
     recording.language ? languageName(recording.language, currentLanguage()) : null,
   ]
     .filter(Boolean)
     .join(" · ");
+  const entries = (): MenuItem[] => [
+    ...(ready ? [{ label: t("Open"), onSelect: open }] : []),
+    ...(recording.status === "checked" && recording.binder
+      ? [
+          {
+            label: t("Open in Binder"),
+            onSelect: () =>
+              window.open(
+                projectPage("binder", recording.binder!.id),
+                "_blank",
+                "noopener",
+              ),
+          },
+        ]
+      : []),
+    ...(recording.status === "failed"
+      ? [{ label: t("Remove"), destructive: true, onSelect: remove }]
+      : ready
+        ? [
+            "separator" as const,
+            {
+              label: t("Remove from list…"),
+              destructive: true,
+              onSelect: () => setAsking(true),
+            },
+          ]
+        : []),
+  ];
   return (
     <tr
       className="border-b"
-      onContextMenu={(event) =>
-        openContextMenu(event, [
-          ...(ready ? [{ label: t("Open"), onSelect: open }] : []),
-          ...(recording.status === "checked" && recording.binder
-            ? [
-                {
-                  label: t("Open in Binder"),
-                  onSelect: () =>
-                    window.open(
-                      projectPage("binder", recording.binder!.id),
-                      "_blank",
-                      "noopener",
-                    ),
-                },
-              ]
-            : []),
-          ...(recording.status === "failed"
-            ? [
-                {
-                  label: t("Remove"),
-                  destructive: true,
-                  onSelect: () =>
-                    void onRemove(recording).catch((error: unknown) =>
-                      setProblem(messageOf(error)),
-                    ),
-                },
-              ]
-            : []),
-        ])
-      }
+      onContextMenu={(event) => openContextMenu(event, entries())}
     >
       <td className="py-2.5 pr-3 pl-2">
         <span className="flex min-w-0 items-center gap-2.5">
@@ -205,6 +210,9 @@ function Row({
         {length}
       </td>
       <td className="hidden py-2.5 pr-3 lg:table-cell">
+        {!recording.binder && ready && (
+          <span className="text-muted-foreground">{t("Binder deleted")}</span>
+        )}
         {recording.binder && (
           <span className="flex min-w-0 items-center gap-2">
             <span className="binder-dot" aria-hidden />
@@ -245,6 +253,39 @@ function Row({
             {t("Remove")}
           </button>
         )}
+        {ready && !recording.binder && (
+          <button type="button" className={BUTTON} onClick={() => setAsking(true)}>
+            {t("Remove from list")}
+          </button>
+        )}
+        {entries().length > 0 && (
+          <button
+            type="button"
+            aria-label={t("More")}
+            title={t("More")}
+            className="ml-1 inline-grid size-8 place-items-center rounded-md align-middle text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              showMenu({ x: box.right - 180, y: box.bottom + 4, entries: entries() });
+            }}
+          >
+            <MoreHorizontal className="size-4" aria-hidden />
+          </button>
+        )}
+        {asking &&
+          createPortal(
+            <RemoveDialog
+              recording={recording}
+              onCancel={() => setAsking(false)}
+              onConfirm={(interview) => {
+                setAsking(false);
+                void onRemove(recording, interview).catch((error: unknown) =>
+                  setProblem(messageOf(error)),
+                );
+              }}
+            />,
+            document.body,
+          )}
       </td>
     </tr>
   );
@@ -301,8 +342,8 @@ function DropArea({ onStart }: { onStart: (start: Start) => void }) {
       onDrop={(event) => {
         event.preventDefault();
         setOver(false);
-        const file = event.dataTransfer.files[0];
-        if (file) onStart({ mode: "upload", file });
+        const files = [...event.dataTransfer.files];
+        if (files.length) onStart({ mode: "upload", files });
       }}
     >
       <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
@@ -312,15 +353,16 @@ function DropArea({ onStart }: { onStart: (start: Start) => void }) {
       <p className="mt-1 text-xs text-muted-foreground">
         {t("Audio or video up to 3 hours: .m4a, .mp3, .wav, .mp4.")}{" "}
         <label className="cursor-pointer text-tint-foreground hover:underline">
-          {t("Choose a file")}
+          {t("Choose files")}
           <input
             type="file"
             accept={ACCEPT}
             className="sr-only"
+            multiple
             onChange={(event) => {
-              const file = event.target.files?.[0];
+              const files = [...(event.target.files ?? [])];
               event.target.value = "";
-              if (file) onStart({ mode: "upload", file });
+              if (files.length) onStart({ mode: "upload", files });
             }}
           />
         </label>{" "}
@@ -365,5 +407,69 @@ function PlusNeeded() {
         {t("See the plans")}
       </a>
     </div>
+  );
+}
+
+/** Remove from list, and with the box ticked, the interview from its binder too. */
+function RemoveDialog({
+  recording,
+  onCancel,
+  onConfirm,
+}: {
+  recording: Recording;
+  onCancel: () => void;
+  onConfirm: (interview: boolean) => void;
+}) {
+  const [interview, setInterview] = useState(false);
+  const binder = recording.binder;
+  const deletable = Boolean(binder && recording.interviewDeletable);
+  return (
+    <Dialog
+      title={t("Remove {name} from the list?", { name: recording.name })}
+      onClose={onCancel}
+    >
+      <p className="mt-1.5 text-[13px] text-muted-foreground">
+        {binder
+          ? interview && deletable
+            ? t(
+                "The interview, its transcript and the kept recording are deleted from {binder}. This can't be undone.",
+                { binder: binder.name },
+              )
+            : t(
+                "The interview stays in {binder}, where you can still open it. The minutes it used still count this month.",
+                { binder: binder.name },
+              )
+          : t("Its binder was deleted. The minutes it used still count this month.")}
+      </p>
+      {deletable && (
+        <label className="mt-3 flex items-center gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            className="size-3.5 accent-destructive"
+            checked={interview}
+            onChange={(event) => setInterview(event.target.checked)}
+          />
+          {t("Also delete the interview in Binder")}
+        </label>
+      )}
+      <div className="mt-4 flex justify-end gap-2">
+        <button type="button" className={QUIET_BUTTON} onClick={onCancel}>
+          {t("Cancel")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onConfirm(interview && deletable)}
+          className={
+            interview && deletable
+              ? "h-8 rounded-md bg-destructive px-3 text-[13px] font-medium text-white hover:bg-destructive/90"
+              : "h-8 rounded-md bg-destructive/10 px-3 text-[13px] font-medium text-destructive hover:bg-destructive/20"
+          }
+        >
+          {interview && deletable
+            ? t("Remove and delete interview")
+            : t("Remove from list")}
+        </button>
+      </div>
+    </Dialog>
   );
 }

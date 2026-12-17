@@ -12,6 +12,8 @@ import {
   formatCredits,
   HelpMenu,
   planName,
+  SupportProvider,
+  systemDetails,
 } from "@scholarkit/account-menu";
 import { CREDITS_PATH } from "@scholarkit/account-menu/plans";
 import {
@@ -159,83 +161,132 @@ export function App() {
   };
 
   return (
-    <FeedbackProvider
+    <SupportProvider
       app="rapport"
       account={account}
-      version={__APP_VERSION__}
-      send={(feedback) => server.rateExperience(feedback)}
-      shouldAsk={() => server.shouldAskRating("rapport")}
+      plan={account.plan}
+      details={systemDetails(__APP_VERSION__, "web")}
+      send={(message) => server.contactSupport(message)}
     >
-      <div className={cn("app", navOpen && "nav-open")}>
-        <div className="scrim" onClick={() => setNavOpen(false)} />
-        <aside className="sidebar">
-          <div className="flex h-11 flex-none items-center gap-1 px-2 text-sm font-semibold">
-            <HomeMark href={dashboardPage()} label={t("Scholarkit home")}>
-              <Mark className="size-[22px]" />
-            </HomeMark>
-            <span>{APP_NAME}</span>
-          </div>
-          <div className="px-1 pt-1 pb-3">
-            <button
-              type="button"
-              className={cn(BUTTON, "flex w-full items-center gap-2 text-left")}
-              disabled={list.minutes.limit <= 0 || !list.on}
-              onClick={() => setStart({ mode: "upload" })}
-            >
-              <Plus className="size-4" aria-hidden />
-              {t("New recording")}
-            </button>
-          </div>
-          <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
-            {row({ kind: "all" }, t("All recordings"), <WaveIcon />, recordings.length)}
-            {row(
-              { kind: "to-check" },
-              t("To check"),
-              <Pencil aria-hidden />,
-              recordings.filter(toCheck).length,
-            )}
-            {shownBinders.length > 0 && (
-              <>
-                <h2 className="px-2 pt-4 pb-1 text-xs text-muted-foreground">
-                  {t("Saved in binders")}
-                </h2>
-                {shownBinders.map((binder) =>
-                  row(
-                    { kind: "binder", id: binder.id },
-                    binder.name,
-                    <span className="binder-dot" aria-hidden />,
-                    binder.count,
-                  ),
-                )}
-              </>
-            )}
-            <Usage list={list} plan={account.plan} />
-          </nav>
-          <div className="flex h-10 flex-none items-center gap-1 border-t px-1">
-            <button
-              type="button"
-              className="row min-w-0 flex-1"
-              onClick={() => setSettings(true)}
-            >
-              <SettingsIcon aria-hidden />
-              {t("Settings")}
-            </button>
-            <HelpMenu
-              start="https://scholarkit.app/docs/rapport/getting-started/"
-              guide={{
-                label: t("Rapport documentation"),
-                url: "https://scholarkit.app/docs/rapport/",
-              }}
-            />
-          </div>
-        </aside>
+      <FeedbackProvider
+        app="rapport"
+        account={account}
+        version={__APP_VERSION__}
+        send={(feedback) => server.rateExperience(feedback)}
+        shouldAsk={() => server.shouldAskRating("rapport")}
+      >
+        <div className={cn("app", navOpen && "nav-open")}>
+          <div className="scrim" onClick={() => setNavOpen(false)} />
+          <aside className="sidebar">
+            <div className="flex h-11 flex-none items-center gap-1 px-2 text-sm font-semibold">
+              <HomeMark href={dashboardPage()} label={t("Scholarkit home")}>
+                <Mark className="size-[22px]" />
+              </HomeMark>
+              <span>{APP_NAME}</span>
+            </div>
+            <div className="px-1 pt-1 pb-3">
+              <button
+                type="button"
+                className={cn(BUTTON, "flex w-full items-center gap-2 text-left")}
+                disabled={list.minutes.limit <= 0 || !list.on}
+                onClick={() => setStart({ mode: "upload" })}
+              >
+                <Plus className="size-4" aria-hidden />
+                {t("New recording")}
+              </button>
+            </div>
+            <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
+              {row(
+                { kind: "all" },
+                t("All recordings"),
+                <WaveIcon />,
+                recordings.length,
+              )}
+              {row(
+                { kind: "to-check" },
+                t("To check"),
+                <Pencil aria-hidden />,
+                recordings.filter(toCheck).length,
+              )}
+              {shownBinders.length > 0 && (
+                <>
+                  <h2 className="px-2 pt-4 pb-1 text-xs text-muted-foreground">
+                    {t("Saved in binders")}
+                  </h2>
+                  {shownBinders.map((binder) =>
+                    row(
+                      { kind: "binder", id: binder.id },
+                      binder.name,
+                      <span className="binder-dot" aria-hidden />,
+                      binder.count,
+                    ),
+                  )}
+                </>
+              )}
+              <Usage list={list} plan={account.plan} />
+            </nav>
+            <div className="flex h-10 flex-none items-center gap-1 border-t px-1">
+              <button
+                type="button"
+                className="row min-w-0 flex-1"
+                onClick={() => setSettings(true)}
+              >
+                <SettingsIcon aria-hidden />
+                {t("Settings")}
+              </button>
+              <HelpMenu
+                start="https://scholarkit.app/docs/rapport/getting-started/"
+                guide={{
+                  label: t("Rapport documentation"),
+                  url: "https://scholarkit.app/docs/rapport/",
+                }}
+              />
+            </div>
+          </aside>
 
-        <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-card shadow-[0_1px_2px_oklch(14.5%_0.008_326/5%),0_0_0_1px_var(--border)]">
-          {view.kind === "recording" ? (
-            open ? (
-              <Check
-                key={open.id}
-                recording={open}
+          <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-card shadow-[0_1px_2px_oklch(14.5%_0.008_326/5%),0_0_0_1px_var(--border)]">
+            {view.kind === "recording" ? (
+              open ? (
+                <Check
+                  key={open.id}
+                  recording={open}
+                  menu={
+                    <button
+                      type="button"
+                      className="menu-button"
+                      aria-label={t("Menu")}
+                      onClick={() => setNavOpen(true)}
+                    >
+                      <Menu className="size-4" aria-hidden />
+                    </button>
+                  }
+                  account={avatar}
+                  onChange={(next) =>
+                    setList(
+                      (current) =>
+                        current && {
+                          ...current,
+                          recordings: current.recordings.map((r) =>
+                            r.id === next.id ? next : r,
+                          ),
+                        },
+                    )
+                  }
+                />
+              ) : (
+                <div className="grid flex-1 place-items-center p-6 text-sm text-muted-foreground">
+                  {t("There's no such recording.")}
+                </div>
+              )
+            ) : (
+              <Recordings
+                view={view}
+                list={list}
+                defaultBinder={defaultBinder?.name ?? null}
+                binderName={
+                  shownBinders.find((b) => view.kind === "binder" && b.id === view.id)
+                    ?.name
+                }
                 menu={
                   <button
                     type="button"
@@ -247,93 +298,61 @@ export function App() {
                   </button>
                 }
                 account={avatar}
-                onChange={(next) =>
-                  setList(
-                    (current) =>
-                      current && {
-                        ...current,
-                        recordings: current.recordings.map((r) =>
-                          r.id === next.id ? next : r,
-                        ),
-                      },
-                  )
-                }
+                onStart={setStart}
+                onRemove={async (recording, interview) => {
+                  await server.remove(recording.id, { interview });
+                  await refresh();
+                }}
               />
-            ) : (
-              <div className="grid flex-1 place-items-center p-6 text-sm text-muted-foreground">
-                {t("There's no such recording.")}
-              </div>
-            )
-          ) : (
-            <Recordings
-              view={view}
+            )}
+          </main>
+
+          {start && (
+            <NewRecording
+              start={start}
               list={list}
-              defaultBinder={defaultBinder?.name ?? null}
-              binderName={
-                shownBinders.find((b) => view.kind === "binder" && b.id === view.id)
-                  ?.name
-              }
-              menu={
-                <button
-                  type="button"
-                  className="menu-button"
-                  aria-label={t("Menu")}
-                  onClick={() => setNavOpen(true)}
-                >
-                  <Menu className="size-4" aria-hidden />
-                </button>
-              }
-              account={avatar}
-              onStart={setStart}
-              onRemove={async (recording) => {
-                await server.remove(recording.id);
-                await refresh();
+              binders={binders}
+              plan={account.plan}
+              onClose={() => {
+                setStart(null);
+                // Some may have been sent before it closed.
+                void refresh();
+              }}
+              onSent={async () => {
+                setStart(null);
+                await Promise.all([refresh(), refreshBinders()]);
+                go({ kind: "all" });
               }}
             />
           )}
-        </main>
-
-        {start && (
-          <NewRecording
-            start={start}
-            list={list}
-            binders={binders}
-            plan={account.plan}
-            onClose={() => setStart(null)}
-            onSent={async () => {
-              setStart(null);
-              await Promise.all([refresh(), refreshBinders()]);
-              go({ kind: "all" });
-            }}
-          />
-        )}
-        {settings && (
-          <SettingsDialog
-            onClose={() => setSettings(false)}
-            binders={binders}
-            defaultBinder={list.defaultBinder}
-            onDefaultBinder={async (binder) => {
-              await server.setDefaultBinder(binder);
-              await refresh();
-            }}
-            accountCard={
-              <AccountCard
-                account={{ ...account, photo: account.image }}
-                plan={account.plan}
-                loadUsage={() => server.usage()}
-                onManage={() => window.location.assign(accountPage("/account"))}
-                onUpgrade={(next) => window.location.assign(accountPage(next))}
-                external={false}
-                onSignOut={async () => {
-                  await server.signOut();
-                  window.location.assign(signInPage());
-                }}
-              />
-            }
-          />
-        )}
-      </div>
-    </FeedbackProvider>
+          {settings && (
+            <SettingsDialog
+              onClose={() => setSettings(false)}
+              binders={binders}
+              defaultBinder={list.defaultBinder}
+              onDefaultBinder={async (binder) => {
+                await server.setDefaultBinder(binder);
+                await refresh();
+              }}
+              accountCard={
+                <AccountCard
+                  account={{ ...account, photo: account.image }}
+                  plan={account.plan}
+                  loadUsage={() => server.usage()}
+                  onManage={() => window.location.assign(accountPage("/account"))}
+                  onUpgrade={(next) => window.location.assign(accountPage(next))}
+                  external={false}
+                  onSignOut={async () => {
+                    await server.signOut();
+                    window.location.assign(signInPage());
+                  }}
+                />
+              }
+            />
+          )}
+        </div>
+      </FeedbackProvider>
+    </SupportProvider>
   );
 }
 

@@ -19,7 +19,7 @@ export const SUPPORT_MESSAGE_MAX = 5000;
 
 /** Where a message is sent from: the app, the account pages or the website. */
 export type SupportApp =
-  "polemic" | "cursive" | "binder" | "waypoint" | "account" | "website";
+  "polemic" | "cursive" | "binder" | "waypoint" | "rapport" | "account" | "website";
 
 /** What the app knows about itself, for "Include details about the app". */
 export interface SupportDetails {
@@ -56,6 +56,7 @@ const APP_NAMES: Record<SupportApp, string> = {
   cursive: "Cursive",
   binder: "Binder",
   waypoint: "Waypoint",
+  rapport: "Rapport",
   account: "Scholarkit",
   website: "Scholarkit",
 };

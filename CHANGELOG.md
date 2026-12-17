@@ -10,5 +10,9 @@
 - **Open source**: Rapport's code is public at github.com/dwarsbit/rapport-oss, under the GPL-3.0 license.
 - **Drawings**: an empty recordings list, and nothing left to check, show a drawing in Rapport's color, in light and dark mode.
 - **Right-click in text**: fields and the transcript show our own menu, with Cut, Copy, Paste and Select all. Shift+right-click shows your browser's menu, with its spelling suggestions.
-- **Right-click menus**: right-click a recording to open it, open it in Binder, or remove a failed one.
+- **Right-click menus**: right-click a recording, or click its ⋯ button, to open it, open it in Binder, or remove it.
+- **Remove from list**: take a transcribed recording off the list. The interview stays in its binder unless you also tick Also delete the interview in Binder. The minutes it used still count. A recording whose binder was deleted says so, with Remove from list next to it.
+- **Several recordings at once**: drop or choose up to 20 files. New recording lists them with a name for each, and the language, speakers, names and terms and binder apply to all of them. Rapport sends them one after another.
+- **Remembered per binder**: picking a binder fills in the language, the names and terms, and the interviewer from your last recording in it. Clear empties them.
+- **Contact support** is in Rapport's Help menu, as in the other apps.
 - **Subtitles**: the WebVTT and SubRip downloads show a sentence at a time, on two lines at most, also when one person talks for a long time, as in a lecture. A long stretch by one speaker becomes a new turn about every half minute, so the transcript keeps its times.
