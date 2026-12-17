@@ -455,3 +455,127 @@ export async function checkZoteroKey(
     return null;
   }
 }
+
+/** A file attached to a Zotero item: a PDF or an EPUB, kept by Zotero or linked. */
+export interface ZoteroAttachment {
+  key: string;
+  contentType: string;
+  /** `imported_file` and `imported_url` are in Zotero's storage; `linked_file` only on the computer. */
+  linkMode: string;
+  filename: string;
+}
+
+/** The files Binder can read, PDFs before EPUBs. */
+const READABLE = ["application/pdf", "application/epub+zip"];
+
+/** The most a file from Zotero may hold. */
+const FILE_LIMIT = 256 * 1024 * 1024;
+
+/**
+ * An item's attached files Binder can read and this library can give:
+ * zotero.org gives only files in Zotero's storage, the app any file on
+ * this computer. PDFs come first, then files Zotero keeps before linked ones.
+ */
+export async function zoteroAttachments(
+  library: ZoteroLibrary,
+  itemKey: string,
+): Promise<ZoteroAttachment[]> {
+  if (!/^[A-Z0-9]+$/i.test(itemKey)) return [];
+  const payload = await get(
+    library,
+    `items/${itemKey}/children`,
+    new URLSearchParams({ format: "json" }),
+  );
+  if (!Array.isArray(payload)) return [];
+  const stored = (mode: string) => mode === "imported_file" || mode === "imported_url";
+  return payload
+    .map((entry) => (entry as { data?: Record<string, unknown> } | null)?.data)
+    .filter((data): data is Record<string, unknown> => !!data)
+    .map((data) => ({
+      key: String(data.key ?? ""),
+      itemType: String(data.itemType ?? ""),
+      contentType: String(data.contentType ?? ""),
+      linkMode: String(data.linkMode ?? ""),
+      filename: String(data.filename ?? ""),
+    }))
+    .filter(
+      (file) =>
+        file.itemType === "attachment" &&
+        /^[A-Z0-9]+$/i.test(file.key) &&
+        READABLE.includes(file.contentType) &&
+        (stored(file.linkMode) ||
+          (library.source.kind === "app" && file.linkMode === "linked_file")),
+    )
+    .sort(
+      (a, b) =>
+        READABLE.indexOf(a.contentType) - READABLE.indexOf(b.contentType) ||
+        Number(stored(b.linkMode)) - Number(stored(a.linkMode)),
+    )
+    .map(({ key, contentType, linkMode, filename }) => ({
+      key,
+      contentType,
+      linkMode,
+      filename,
+    }));
+}
+
+/**
+ * The bytes of an attached file. The Zotero app's files are read by the
+ * desktop app, from where Zotero says they are; zotero.org's come from
+ * Zotero's storage, through the desktop app when the key is kept there.
+ * Null when there is no file to get.
+ */
+export async function zoteroFile(
+  library: ZoteroLibrary,
+  attachment: ZoteroAttachment,
+): Promise<ArrayBuffer | null> {
+  const { source } = library;
+  if (!/^[A-Z0-9]+$/i.test(attachment.key)) return null;
+  if (source.kind === "app") {
+    if (!isDesktop) return null;
+    return invoke<ArrayBuffer>("zotero_local_file", {
+      library: library.path,
+      key: attachment.key,
+    }).catch(() => null);
+  }
+  const path = `${library.path}/items/${attachment.key}/file`;
+  if (isDesktop && source.apiKey === KEPT_KEY)
+    return invoke<ArrayBuffer>("zotero_cloud_file", { id: source.id, path }).catch(
+      () => null,
+    );
+  // The key goes in the address, not a header: zotero.org sends the file
+  // from its storage elsewhere, which wouldn't take the header.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  try {
+    const response = await fetch(
+      `${WEB}/${path}?${new URLSearchParams({ key: source.apiKey })}`,
+      { signal: controller.signal },
+    );
+    if (!response.ok) return null;
+    const bytes = await response.arrayBuffer();
+    return bytes.byteLength > 0 && bytes.byteLength <= FILE_LIMIT ? bytes : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The first file of an item Binder can read, with its name, or null when Zotero has none to give. */
+export async function zoteroItemFile(
+  library: ZoteroLibrary,
+  itemKey: string,
+): Promise<{ name: string; bytes: ArrayBuffer } | null> {
+  for (const attachment of await zoteroAttachments(library, itemKey)) {
+    const bytes = await zoteroFile(library, attachment);
+    if (bytes) {
+      const extension = attachment.contentType === "application/pdf" ? ".pdf" : ".epub";
+      const name = attachment.filename.toLowerCase().endsWith(extension)
+        ? attachment.filename
+        : `${attachment.filename || attachment.key}${extension}`;
+      return { name, bytes };
+    }
+  }
+  return null;
+}

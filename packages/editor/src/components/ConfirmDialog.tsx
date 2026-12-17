@@ -7,6 +7,7 @@ export function ConfirmDialog({
   title,
   body,
   confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
   tone = "danger",
@@ -14,6 +15,8 @@ export function ConfirmDialog({
   title: string;
   body: string;
   confirmLabel: string;
+  /** The no, when it does something too, such as "Add as a new item". Cancel otherwise. */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   /** Whether the yes undoes nothing for good, and asks to go ahead instead of warning. */
@@ -50,7 +53,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             className="h-8 rounded-md border bg-background px-3 text-[13px] font-medium hover:bg-muted"
           >
-            {t("Cancel")}
+            {cancelLabel ?? t("Cancel")}
           </button>
           <button
             type="button"
