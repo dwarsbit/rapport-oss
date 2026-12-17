@@ -119,7 +119,12 @@ export function Check({
             {recording.binder.name}
           </span>
         )}
-        <DownloadMenu name={recording.name} source={page.source} turns={turns} />
+        <DownloadMenu
+          name={recording.name}
+          seconds={recording.seconds}
+          source={page.source}
+          turns={turns}
+        />
         {recording.binder && (
           <a
             href={projectPage("binder", recording.binder.id)}
@@ -394,10 +399,13 @@ function save(name: string, data: BlobPart, type: string) {
 /** Download as Word, text, subtitles or the Markdown Binder keeps. */
 function DownloadMenu({
   name,
+  seconds,
   source,
   turns,
 }: {
   name: string;
+  /** How long the recording lasts: the last subtitle ends there at most. */
+  seconds: number;
   source: string | null;
   turns: Turn[];
 }) {
@@ -423,10 +431,13 @@ function DownloadMenu({
         ),
     ],
     [t("Text (.txt)"), () => save(`${file}.txt`, asText(turns), "text/plain")],
-    [t("Subtitles (.vtt)"), () => save(`${file}.vtt`, asVtt(turns), "text/vtt")],
+    [
+      t("Subtitles (.vtt)"),
+      () => save(`${file}.vtt`, asVtt(turns, seconds), "text/vtt"),
+    ],
     [
       t("Subtitles (.srt)"),
-      () => save(`${file}.srt`, asSrt(turns), "application/x-subrip"),
+      () => save(`${file}.srt`, asSrt(turns, seconds), "application/x-subrip"),
     ],
     [t("Markdown (.md)"), () => save(`${file}.md`, source ?? "", "text/markdown")],
   ];

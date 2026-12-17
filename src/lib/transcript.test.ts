@@ -55,10 +55,10 @@ describe("transcripts", () => {
       "[09:40] You: How many of the readings have you done?\n\n[09:44] P07: Maybe half?\n\n[1:02:05] You: Thanks.\n",
     );
     expect(asVtt(turns)).toBe(
-      "WEBVTT\n\n00:09:40.000 --> 00:09:44.000\n<v You>How many of the readings have you done?\n\n00:09:44.000 --> 01:02:05.000\n<v P07>Maybe half?\n\n01:02:05.000 --> 01:02:15.000\n<v You>Thanks.\n",
+      "WEBVTT\n\n00:09:40.000 --> 00:09:44.000\n<v You>How many of the readings have you done?\n\n00:09:44.000 --> 00:09:46.000\n<v P07>Maybe half?\n\n01:02:05.000 --> 01:02:07.000\n<v You>Thanks.\n",
     );
     expect(asSrt(turns).split("\n\n")[1]).toBe(
-      "2\n00:09:44,000 --> 01:02:05,000\nP07: Maybe half?",
+      "2\n00:09:44,000 --> 00:09:46,000\nP07: Maybe half?",
     );
     const files = unzipSync(asDocx("Interview with P07 & co", turns));
     expect(Object.keys(files).sort()).toEqual([
@@ -69,5 +69,35 @@ describe("transcripts", () => {
     const document = strFromU8(files["word/document.xml"]!);
     expect(document).toContain("Interview with P07 &amp; co");
     expect(document).toContain('<w:t xml:space="preserve">P07: </w:t>');
+  });
+
+  it("subtitles a long turn a sentence at a time, two lines at most", () => {
+    const { turns } = readTranscript(
+      "[00:00] **Speaker 1:** Good morning, everyone. Today we look at how scholars in the early modern period read their books, and what the marks they left in the margins tell us about it. Let's start.\n\n[00:15] **Speaker 1:** So what did they write?\n",
+    );
+    const vtt = asVtt(turns, 20);
+    expect(vtt).toBe(
+      "WEBVTT\n\n" +
+        "00:00:00.000 --> 00:00:02.029\n<v Speaker 1>Good morning, everyone.\n\n" +
+        "00:00:02.029 --> 00:00:08.559\n<v Speaker 1>Today we look at how scholars in the\nearly modern period read their books,\n\n" +
+        "00:00:08.559 --> 00:00:13.941\n<v Speaker 1>and what the marks they left in\nthe margins tell us about it.\n\n" +
+        "00:00:13.941 --> 00:00:15.000\n<v Speaker 1>Let's start.\n\n" +
+        "00:00:15.000 --> 00:00:17.875\n<v Speaker 1>So what did they write?\n",
+    );
+    for (const cue of vtt.split("\n\n").slice(1)) {
+      const [, ...words] = cue.split("\n");
+      expect(words.length).toBeLessThanOrEqual(2);
+      for (const line of words)
+        expect(line.replace(/^<v [^>]*>/, "").length).toBeLessThanOrEqual(42);
+    }
+    // One speaker: no names in SubRip.
+    expect(asSrt(turns)).not.toContain("Speaker 1");
+  });
+
+  it("keeps a cue to a few seconds, and the last within the recording", () => {
+    const { turns } = readTranscript("[00:00] **A:** Yes.\n\n[01:00] **B:** No.\n");
+    expect(asVtt(turns, 61)).toBe(
+      "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n<v A>Yes.\n\n00:01:00.000 --> 00:01:01.000\n<v B>No.\n",
+    );
   });
 });

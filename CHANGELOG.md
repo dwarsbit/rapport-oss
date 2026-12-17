@@ -11,3 +11,4 @@
 - **Drawings**: an empty recordings list, and nothing left to check, show a drawing in Rapport's color, in light and dark mode.
 - **Right-click in text**: fields and the transcript show our own menu, with Cut, Copy, Paste and Select all. Shift+right-click shows your browser's menu, with its spelling suggestions.
 - **Right-click menus**: right-click a recording to open it, open it in Binder, or remove a failed one.
+- **Subtitles**: the WebVTT and SubRip downloads show a sentence at a time, on two lines at most, also when one person talks for a long time, as in a lecture. A long stretch by one speaker becomes a new turn about every half minute, so the transcript keeps its times.

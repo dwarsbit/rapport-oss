@@ -99,16 +99,6 @@ export function speakersIn(turns: Turn[]): string[] {
   return found;
 }
 
-/** How long a turn lasts, for subtitles: until the next one, the last 10 seconds. */
-function spans(turns: Turn[]): Array<{ turn: Turn; start: number; end: number }> {
-  const timed = turns.filter((turn) => turn.time !== null);
-  return timed.map((turn, index) => {
-    const start = turn.time!;
-    const next = timed[index + 1]?.time ?? null;
-    return { turn, start, end: next !== null && next > start ? next : start + 10 };
-  });
-}
-
 function stamp(seconds: number, comma: boolean): string {
   const ms = Math.round(seconds * 1000);
   const two = (n: number) => String(n).padStart(2, "0");
@@ -130,25 +120,142 @@ export function asText(turns: Turn[]): string {
     .join("\n\n")}\n`;
 }
 
-/** WebVTT subtitles, each speaker as a voice. */
-export function asVtt(turns: Turn[]): string {
-  const cues = spans(turns).map(
-    ({ turn, start, end }) =>
-      `${stamp(start, false)} --> ${stamp(end, false)}\n${
-        turn.speaker ? `<v ${turn.speaker.replace(/>/g, "")}>` : ""
-      }${turn.text}`,
-  );
-  return `WEBVTT\n\n${cues.join("\n\n")}\n`;
+/** At most this many characters on a subtitle line, and two lines to a cue. */
+const LINE = 42;
+/** A cue holds at most this many characters, so its two lines rarely need to be uneven. */
+const CUE = LINE * 2 - 8;
+/** A cue shows at most this many seconds. */
+const CUE_SECONDS = 7;
+/** Words are read out at least this fast, in characters a second: a turn's words take no longer. */
+const SLOWEST = 8;
+
+interface Cue {
+  start: number;
+  end: number;
+  speaker: string;
+  /** The first cue of a turn by another speaker than the one before. */
+  newSpeaker: boolean;
+  text: string;
 }
 
-/** SubRip subtitles, the speaker before the words. */
-export function asSrt(turns: Turn[]): string {
-  return `${spans(turns)
+/** The sentences in a turn's words. */
+function sentences(text: string): string[] {
+  const words = oneLine(text);
+  if (!words) return [];
+  const found = [
+    ...new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(words),
+  ]
+    .map((part) => part.segment.trim())
+    .filter(Boolean);
+  return found.length ? found : [words];
+}
+
+/**
+ * Where to break text into two, near `target`: at a space the `fits` test accepts, after a comma
+ * or a dash where there is one, so a clause stays whole. -1 when nowhere fits.
+ */
+function breakAt(text: string, target: number, fits: (at: number) => boolean): number {
+  let space = -1;
+  let clause = -1;
+  const nearer = (at: number, than: number) =>
+    than < 0 || Math.abs(at - target) < Math.abs(than - target);
+  for (let at = 1; at < text.length; at++) {
+    if (text[at] !== " " || !fits(at)) continue;
+    if (nearer(at, space)) space = at;
+    if (/[,;:–—]$/.test(text.slice(0, at)) && at >= target / 2 && nearer(at, clause))
+      clause = at;
+  }
+  return clause >= 0 ? clause : space;
+}
+
+/** A sentence in parts that each fit on two lines, about as long as each other. */
+function pieces(sentence: string): string[] {
+  if (sentence.length <= CUE) return [sentence];
+  const count = Math.ceil(sentence.length / CUE);
+  const at = breakAt(sentence, sentence.length / count, (at) => at <= CUE);
+  if (at < 0) return [sentence];
+  return [sentence.slice(0, at), ...pieces(sentence.slice(at + 1))];
+}
+
+/** A cue's words on one line, or two of about the same length. */
+function lines(text: string): string {
+  if (text.length <= LINE) return text;
+  const half = text.length / 2;
+  let at = breakAt(text, half, (at) => at <= LINE && text.length - at - 1 <= LINE);
+  if (at < 0) at = breakAt(text, half, () => true);
+  return at < 0 ? text : `${text.slice(0, at)}\n${text.slice(at + 1)}`;
+}
+
+/**
+ * The turns as subtitle cues: a sentence each, or part of a long one, at most two lines and a
+ * few seconds. A transcript keeps only when each turn starts, so the cues share out a turn's time
+ * by the length of their words.
+ */
+function cues(turns: Turn[], seconds?: number): Cue[] {
+  const timed = turns.filter((turn) => turn.time !== null && oneLine(turn.text));
+  const found: Cue[] = [];
+  timed.forEach((turn, index) => {
+    const start = turn.time!;
+    const text = oneLine(turn.text);
+    const next =
+      timed[index + 1]?.time ?? (seconds && seconds > start ? seconds : null);
+    const end = Math.min(
+      next !== null && next > start ? next : Infinity,
+      start + Math.max(2, text.length / SLOWEST),
+    );
+    // Short sentences share a cue while they fit on one line.
+    const parts: string[] = [];
+    for (const piece of sentences(text).flatMap(pieces)) {
+      const last = parts[parts.length - 1];
+      if (last !== undefined && last.length + 1 + piece.length <= LINE)
+        parts[parts.length - 1] = `${last} ${piece}`;
+      else parts.push(piece);
+    }
+    const total = parts.reduce((sum, part) => sum + part.length, 0) || 1;
+    let at = start;
+    parts.forEach((part, place) => {
+      const share = ((end - start) * part.length) / total;
+      found.push({
+        start: at,
+        end: Math.min(at + share, at + CUE_SECONDS),
+        speaker: turn.speaker,
+        newSpeaker: place === 0 && timed[index - 1]?.speaker !== turn.speaker,
+        text: part,
+      });
+      at += share;
+    });
+  });
+  return found;
+}
+
+/**
+ * WebVTT subtitles, each speaker as a voice. `seconds` is how long the recording lasts: the last
+ * turn ends there at most.
+ */
+export function asVtt(turns: Turn[], seconds?: number): string {
+  const all = cues(turns, seconds).map(
+    (cue) =>
+      `${stamp(cue.start, false)} --> ${stamp(cue.end, false)}\n${
+        cue.speaker ? `<v ${cue.speaker.replace(/>/g, "")}>` : ""
+      }${lines(cue.text)}`,
+  );
+  return `WEBVTT\n\n${all.join("\n\n")}\n`;
+}
+
+/**
+ * SubRip subtitles. With more than one speaker, the speaker's name starts the first cue each
+ * time another speaker takes over.
+ */
+export function asSrt(turns: Turn[], seconds?: number): string {
+  const named = speakersIn(turns).length > 1;
+  return `${cues(turns, seconds)
     .map(
-      ({ turn, start, end }, index) =>
-        `${index + 1}\n${stamp(start, true)} --> ${stamp(end, true)}\n${
-          turn.speaker ? `${turn.speaker}: ` : ""
-        }${turn.text}`,
+      (cue, index) =>
+        `${index + 1}\n${stamp(cue.start, true)} --> ${stamp(cue.end, true)}\n${lines(
+          named && cue.newSpeaker && cue.speaker
+            ? `${cue.speaker}: ${cue.text}`
+            : cue.text,
+        )}`,
     )
     .join("\n\n")}\n`;
 }
