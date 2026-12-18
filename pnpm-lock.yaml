@@ -1346,6 +1346,9 @@ packages:
   '@chevrotain/utils@13.2.0':
     resolution: {integrity: sha512-SzKYY68rseOrb9KILVzPsl6SjkQtdWw01SRGB5aCVI5kFcHltQsOYV3JB0Ffst72DgkvHCyDQ0NLwxtmCCf97Q==}
 
+  '@choochmeque/tauri-plugin-iap-api@0.9.1':
+    resolution: {integrity: sha512-ifn8OutdYxWYJ5uPF0cBgyPVLXJgci/6Ycr3VTfPoR63UXPp6KlHb1LW008h6rAYq+64dkKj9i3wLtkZ3xWumQ==}
+
   '@codemirror/autocomplete@6.20.4':
     resolution: {integrity: sha512-yF8RhOf2SXlg00+qtupzLhrglcas61boqaONiNcbPIebHCpJocpqTBA6dyrtUrQO47hqyTdeob/3XnYilT7TaQ==}
 
@@ -9340,6 +9343,10 @@ snapshots:
   '@chevrotain/types@13.2.0': {}
 
   '@chevrotain/utils@13.2.0': {}
+
+  '@choochmeque/tauri-plugin-iap-api@0.9.1':
+    dependencies:
+      '@tauri-apps/api': 2.13.0
 
   '@codemirror/autocomplete@6.20.4':
     dependencies:
