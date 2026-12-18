@@ -34,6 +34,7 @@ Rapport is developed in the Scholarkit monorepo, in `apps/rapport`, and mirrored
 [dwarsbit/rapport-oss](https://github.com/dwarsbit/rapport-oss) with every change there. Pull requests are
 welcome there: an accepted one is applied in Scholarkit and comes back with the next update.
 
+- [Documentation](https://scholarkit.app/docs/rapport/): how to use Rapport
 - [Changelog](CHANGELOG.md): what changed in each version
 - [Releasing](docs/releasing.md): how a version is tagged and published
 
