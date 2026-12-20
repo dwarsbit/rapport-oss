@@ -128,3 +128,14 @@ export function pageAddress(page: string, from?: string | URL): string {
 /** Sign-in, coming back to `back` (an address on one of our hosts) afterwards. */
 export const signInPage = (back?: string, from?: string | URL): string =>
   accountPage(back ? `/sign-in?next=${encodeURIComponent(back)}` : "/sign-in", from);
+
+/**
+ * The account's page for a project that won't open, because it was deleted or isn't shared with
+ * the account signed in: account.<domain>/unavailable?app=…&id=…. It offers to switch accounts
+ * and come back to the project.
+ */
+export const unavailablePage = (
+  app: "polemic" | "cursive" | "binder" | "waypoint",
+  id: string,
+  from?: string | URL,
+): string => accountPage(`/unavailable?app=${app}&id=${encodeURIComponent(id)}`, from);

@@ -4,6 +4,7 @@ import {
   dashboardPage,
   projectPage,
   signInPage,
+  unavailablePage,
   webAddress,
   webDomain,
   webOrigin,
@@ -59,6 +60,12 @@ describe("web addresses", () => {
     ).toBe(
       "https://account.scholarkit.app/sign-in?next=https%3A%2F%2Fbinder.scholarkit.app%2Fprojects%2Fa",
     );
+  });
+
+  it("sends a project that won't open to the account's page for it", () => {
+    expect(
+      unavailablePage("binder", "a b", "https://binder.scholarkit.app/projects/a%20b"),
+    ).toBe("https://account.scholarkit.app/unavailable?app=binder&id=a%20b");
   });
 
   it("stays on the page's own origin off our hosts", () => {
