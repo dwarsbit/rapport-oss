@@ -329,4 +329,77 @@ describe("ShareDialog", () => {
     expect(buttons.some((b) => b.textContent?.trim() === "Close")).toBe(false);
     expect(buttons.some((b) => b.getAttribute("aria-label") === "Close")).toBe(true);
   });
+  it("shares with a team the owner is in, and stops sharing", async () => {
+    let teams: NonNullable<People["teams"]> = [];
+    const server = {
+      ...fakeServer({ members: [], invites: [] }),
+      people: vi.fn(async () => ({
+        members: [],
+        invites: [],
+        teams,
+        shareTeams: [{ id: "t1", name: "Bakker lab" }],
+      })),
+      shareWithTeam: vi.fn(async (_id: string, teamId: string, role: string) => {
+        teams = [
+          { id: teamId, name: "Bakker lab", role: role as "editor", memberCount: 4 },
+        ];
+        return teams[0];
+      }),
+      unshareTeam: vi.fn(async () => {
+        teams = [];
+      }),
+    };
+    await show(
+      <ShareDialog
+        shared="project"
+        server={server as unknown as ShareServer}
+        project={project("owner")}
+        me={owner}
+        onLeft={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(text()).toContain("Teams");
+    await act(async () => button("Share").click());
+    expect(server.shareWithTeam).toHaveBeenCalledWith("p1", "t1", "editor");
+    expect(text()).toContain("Shared with Bakker lab.");
+    expect(text()).toContain("Team · 4 people");
+    await act(async () =>
+      host!
+        .querySelector<HTMLButtonElement>(
+          '[aria-label="Stop sharing with Bakker lab"]',
+        )!
+        .click(),
+    );
+    expect(server.unshareTeam).toHaveBeenCalledWith("p1", "t1");
+  });
+
+  it("shows a member the teams without changing them", async () => {
+    const server = {
+      ...fakeServer({ members: [], invites: [] }),
+      people: vi.fn(async () => ({
+        members: [],
+        invites: [],
+        teams: [
+          { id: "t1", name: "Bakker lab", role: "viewer" as const, memberCount: 3 },
+        ],
+      })),
+    };
+    await show(
+      <ShareDialog
+        shared="binder"
+        server={server as unknown as ShareServer}
+        project={project("viewer")}
+        me={sara}
+        onLeft={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(text()).toContain("Bakker lab");
+    expect(text()).toContain("Team · 3 people");
+    expect(text()).toContain("Can read");
+    expect(
+      host!.querySelector('[aria-label="Stop sharing with Bakker lab"]'),
+    ).toBeNull();
+  });
 });

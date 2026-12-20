@@ -87,6 +87,23 @@ export interface ServerProject {
   owner: { id: string; name: string; photo?: string | null };
   writable: boolean;
   updatedAt: string;
+  /** The team the caller has the project through, when it isn't theirs and they weren't invited. */
+  team?: { id: string; name: string };
+  /**
+   * What the teams the project is shared with allow, the strictest of each. Missing for a project
+   * no team shares, and from older servers.
+   */
+  policies?: ProjectPolicies;
+}
+
+/** What a team asks of the projects shared with it. */
+export interface ProjectPolicies {
+  /** "ours": any AI; "own": the person's own key or their computer; "local": their computer only. */
+  ai: "ours" | "own" | "local" | "off";
+  reviewLinks: "allowed" | "off";
+  reviewLinkDays: number | null;
+  publishing: boolean;
+  outsideSharing: "allowed" | "read_only" | "off";
 }
 
 /** What someone invited can do: Polemic's projects use commenter, Cursive's and Binder's viewer. */
@@ -113,10 +130,22 @@ export interface Invite {
   expiresAt: string;
 }
 
+/** A team a project is shared with: everyone in it gets the role. */
+export interface ProjectTeam {
+  id: string;
+  name: string;
+  role: ShareRole;
+  memberCount: number;
+}
+
 /** Who is in a project besides its owner; invites only for the owner. */
 export interface People {
   members: Member[];
   invites: Invite[];
+  /** The teams the project is shared with; missing from older servers. */
+  teams?: ProjectTeam[];
+  /** For the owner: the teams they are in that the project can be shared with now. */
+  shareTeams?: { id: string; name: string }[];
   /** For the owner: whether their plan lets them invite someone else. Missing: yes. */
   canInvite?: boolean;
   /**
@@ -132,9 +161,26 @@ export class ServerError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** The rest of the server's answer, such as the team of a 403 "two_step_required". */
+    readonly detail: Record<string, unknown> = {},
   ) {
     super(message);
   }
+}
+
+/**
+ * Where the account explains a 403 "two_step_required": a team the project is shared with asks
+ * for two-step verification, and this sign-in didn't use it. Null for any other answer.
+ */
+export function twoStepAddress(error: unknown): string | null {
+  if (!(error instanceof ServerError) || error.code !== "two_step_required")
+    return null;
+  const team = error.detail.team as { name?: unknown } | undefined;
+  const query = new URLSearchParams();
+  if (typeof team?.name === "string") query.set("team", team.name);
+  if (error.detail.providersCount === true) query.set("providers", "1");
+  const search = query.toString();
+  return `/two-step-required${search ? `?${search}` : ""}`;
 }
 
 export interface Answer {
@@ -204,11 +250,16 @@ export class AccountServer {
       answer.status === 401
         ? this.signInFirst
         : t("The server answered {status}.", { status: answer.status });
-    throw new ServerError(
+    const failure = new ServerError(
       answer.status,
       error?.error ?? error?.code ?? "error",
       typeof error?.message === "string" && error.message ? error.message : fallback,
+      parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {},
     );
+    // In the browser the account's page explains what to do; the desktop app shows the message.
+    const address = this.send === browserTransport ? twoStepAddress(failure) : null;
+    if (address && typeof window !== "undefined") window.location.assign(address);
+    throw failure;
   }
 
   /**
@@ -503,6 +554,21 @@ export class AccountServer {
     return this.call(
       "DELETE",
       `/api/projects/${encodeURIComponent(id)}/invites/${encodeURIComponent(inviteId)}`,
+    );
+  }
+
+  /** Shares the project with a team the owner is in, or gives the team another role. */
+  shareWithTeam(id: string, teamId: string, role: ShareRole): Promise<ProjectTeam> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(id)}/teams`, {
+      json: { teamId, role },
+    });
+  }
+
+  /** Stops sharing the project with a team. */
+  unshareTeam(id: string, teamId: string): Promise<void> {
+    return this.call(
+      "DELETE",
+      `/api/projects/${encodeURIComponent(id)}/teams/${encodeURIComponent(teamId)}`,
     );
   }
 

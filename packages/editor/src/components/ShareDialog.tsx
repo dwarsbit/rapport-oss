@@ -1,4 +1,4 @@
-import { Mail, Sparkles, X } from "lucide-react";
+import { Mail, Sparkles, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BUTTON, Dialog, messageOf, PRIMARY_BUTTON, QUIET_BUTTON } from "./Dialog";
 import { Select } from "./Select";
@@ -18,7 +18,8 @@ import { t } from "@scholarkit/i18n";
 export type ShareServer = Pick<
   AccountServer,
   "people" | "invite" | "cancelInvite" | "setRole" | "removeMember"
->;
+> &
+  Partial<Pick<AccountServer, "shareWithTeam" | "unshareTeam">>;
 
 /** What is shared: a Cursive project, or a binder. Each has its own words. */
 export type Shared = "project" | "binder";
@@ -101,6 +102,45 @@ function Person({
   );
 }
 
+/** A team the project is shared with: its initials, its name and how many people it has. */
+function TeamRow({
+  name,
+  memberCount,
+  children,
+}: {
+  name: string;
+  memberCount: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-2.5">
+      <span
+        className="grid size-6 flex-none place-items-center rounded-md bg-foreground text-[10px] font-semibold text-background"
+        aria-hidden
+      >
+        {initials(name)}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-medium">{name}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {memberCount === 1
+            ? t("Team · 1 person")
+            : t("Team · {count} people", { count: memberCount })}
+        </span>
+      </span>
+      {children}
+    </li>
+  );
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => [...word][0]?.toUpperCase() ?? "")
+    .join("");
+
 /** What a member reads first: whose it is, and what they can do in it. */
 function standing(shared: Shared, project: ServerProject): string {
   const owner = project.owner.name;
@@ -163,6 +203,8 @@ export function ShareDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [teamId, setTeamId] = useState("");
+  const [teamRole, setTeamRole] = useState<ShareRole>("editor");
 
   useEffect(() => {
     let current = true;
@@ -198,6 +240,22 @@ export function ShareDialog({
     if (await run("invite", () => server.invite(project.id, to, role))) {
       setEmail("");
       setNote(t("Invite sent to {email}.", { email: to.toLowerCase() }));
+    }
+  };
+
+  const teams = people?.teams ?? [];
+  const canShareTeams = owner && !!server.shareWithTeam;
+  const shareable = (people?.shareTeams ?? []).filter(
+    (team) => !teams.some((shared) => shared.id === team.id),
+  );
+  const chosenTeam = shareable.find((team) => team.id === teamId) ?? shareable[0];
+
+  const shareWithTeam = async () => {
+    if (!chosenTeam || !server.shareWithTeam) return;
+    const share = server.shareWithTeam;
+    if (await run("team", () => share(project.id, chosenTeam.id, teamRole))) {
+      setTeamId("");
+      setNote(t("Shared with {team}.", { team: chosenTeam.name }));
     }
   };
 
@@ -239,6 +297,8 @@ export function ShareDialog({
       {!owner && (
         <p className="mt-1.5 text-[13px] text-muted-foreground">
           {standing(shared, project)}
+          {project.team &&
+            ` ${t("You have it through the team {team}.", { team: project.team.name })}`}
         </p>
       )}
 
@@ -451,7 +511,99 @@ export function ShareDialog({
           ))}
         </ul>
       )}
-      {!owner && (
+      {people && (teams.length > 0 || (canShareTeams && shareable.length > 0)) && (
+        <>
+          <h3 className="mt-4 text-xs font-medium">{t("Teams")}</h3>
+          {teams.length > 0 && (
+            <ul className="mt-2 space-y-2.5">
+              {teams.map((team) => (
+                <TeamRow key={team.id} name={team.name} memberCount={team.memberCount}>
+                  {canShareTeams ? (
+                    <>
+                      <RoleSelect
+                        value={team.role}
+                        label={t("{name}'s role", { name: team.name })}
+                        disabled={busy !== null}
+                        onChange={(next) =>
+                          void run(`team:${team.id}`, () =>
+                            server.shareWithTeam!(project.id, team.id, next),
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="grid size-7 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                        aria-label={t("Stop sharing with {name}", { name: team.name })}
+                        title={t("Stop sharing with {name}", { name: team.name })}
+                        disabled={busy !== null || !server.unshareTeam}
+                        onClick={() =>
+                          void run(`unshare:${team.id}`, () =>
+                            server.unshareTeam!(project.id, team.id),
+                          )
+                        }
+                      >
+                        <X className="size-3.5" aria-hidden />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      {ROLE_LABELS[team.role]}
+                    </span>
+                  )}
+                </TeamRow>
+              ))}
+            </ul>
+          )}
+          {canShareTeams && chosenTeam && (
+            <form
+              className="mt-2.5 flex gap-1.5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void shareWithTeam();
+              }}
+            >
+              <span className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md border bg-background pl-2">
+                <Users
+                  className="size-3.5 flex-none text-muted-foreground"
+                  aria-hidden
+                />
+                <Select<string>
+                  className="h-full min-w-0 flex-1 bg-transparent pr-1.5 text-[13px] outline-none"
+                  value={chosenTeam.id}
+                  aria-label={t("Team to share with")}
+                  options={shareable.map((team) => ({
+                    value: team.id,
+                    label: team.name,
+                  }))}
+                  onChange={setTeamId}
+                />
+              </span>
+              <RoleSelect
+                value={teamRole}
+                label={t("Role everyone in the team gets")}
+                className="h-8"
+                onChange={setTeamRole}
+              />
+              <button type="submit" className={BUTTON} disabled={busy !== null}>
+                {busy === "team" ? t("Sharing…") : t("Share")}
+              </button>
+            </form>
+          )}
+          {canShareTeams && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {shared === "binder"
+                ? t(
+                    "Everyone in the team opens the binder, and people who join later too.",
+                  )
+                : t(
+                    "Everyone in the team opens the project, and people who join later too.",
+                  )}
+            </p>
+          )}
+        </>
+      )}
+      {/* Through a team, you leave the team on your account page, not the project. */}
+      {!owner && !project.team && (
         <div className="mt-4 flex justify-end">
           <button
             type="button"
