@@ -62,7 +62,7 @@ import {
 import { AssignmentView, QuizView } from "./TutorialViews";
 import { t } from "@scholarkit/i18n";
 import { openContextMenu, showMenu, type MenuItem } from "@scholarkit/menu";
-import { BLOCKS, currentBlock } from "../editor/blocks";
+import { BLOCKS, currentBlock, type BlockItem } from "../editor/blocks";
 
 export interface EditorChange {
   markdown: string;
@@ -159,6 +159,7 @@ export function Editor({
   onSelection,
   onAsk,
   readOnly = false,
+  offers,
 }: {
   /**
    * The page when the editor opens; later edits live in the editor. When
@@ -190,6 +191,11 @@ export function Editor({
   onAsk?: (editor: TiptapEditor) => void;
   /** The page can be read, selected and copied, but not changed. */
   readOnly?: boolean;
+  /**
+   * Which blocks the slash menu offers, of those the app has: a phone offers the ones that
+   * fit it. Every one when left out.
+   */
+  offers?: (item: BlockItem) => boolean;
 }) {
   const [math, setMath] = useState<MathTarget | null>(null);
   const [note, setNote] = useState<number | null>(null);
@@ -212,9 +218,10 @@ export function Editor({
       controller.setOffers(
         (item) =>
           (!item.needsDatabases || hasDatabases) &&
-          (!item.needsArguments || hasArguments),
+          (!item.needsArguments || hasArguments) &&
+          (!offers || offers(item)),
       ),
-    [controller, hasDatabases, hasArguments],
+    [controller, hasDatabases, hasArguments, offers],
   );
   const fileInput = useRef<HTMLInputElement>(null);
   const fileKind = useRef<"image" | "file">("image");

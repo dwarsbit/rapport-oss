@@ -193,6 +193,35 @@ export type Body = { json: unknown } | { bytes: Uint8Array; type?: string } | un
 /** Sends one request to the server's API and returns its status and body. */
 export type Transport = (method: string, path: string, body?: Body) => Promise<Answer>;
 
+/**
+ * A fetch on a transport, for code that speaks fetch, such as the assistant's turns: the phone
+ * apps reach the server through the app, which adds the account's token. The answer comes
+ * whole, not streamed.
+ */
+export function transportFetch(
+  send: Transport,
+  contentType = "text/event-stream",
+): typeof fetch {
+  return async (input, init) => {
+    const path =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.pathname + input.search
+          : input.url;
+    const text = typeof init?.body === "string" ? init.body : null;
+    const answer = await send(
+      init?.method ?? "GET",
+      path,
+      text === null ? undefined : { json: JSON.parse(text) as unknown },
+    );
+    return new Response(answer.body || null, {
+      status: answer.status,
+      headers: { "content-type": contentType },
+    });
+  };
+}
+
 /** The browser's transport: same origin, signed in by the session cookie. */
 export const browserTransport: Transport = async (method, path, body) => {
   let response: Response;
