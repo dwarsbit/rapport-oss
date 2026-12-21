@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createNewVersion } from "./new-version";
-import { NewVersionCard, SAVE_WAIT_MS } from "./NewVersionCard";
+import { NewVersionCard, SAVE_WAIT_MS, SAVING_SHOWN_AFTER_MS } from "./NewVersionCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,6 +62,35 @@ describe("NewVersionCard", () => {
     expect(order).toEqual(["save", "reload"]);
   });
 
+  it("says Loading…, not Saving…, when there is nothing to save", async () => {
+    const reload = vi.fn();
+    render(<NewVersionCard watcher={await newVersionServed()} reload={reload} />);
+    await act(async () => button("Load new version")!.click());
+    expect(reload).toHaveBeenCalled();
+    expect(button("Loading…")?.disabled).toBe(true);
+    expect(button("Saving…")).toBeUndefined();
+  });
+
+  it("says Saving… only while a save takes a moment, then Loading…", async () => {
+    vi.useFakeTimers();
+    let finish = () => {};
+    const reload = vi.fn();
+    render(
+      <NewVersionCard
+        watcher={await newVersionServed()}
+        save={() => new Promise<void>((resolve) => (finish = resolve))}
+        reload={reload}
+      />,
+    );
+    await act(async () => button("Load new version")!.click());
+    expect(button("Loading…")?.disabled).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(SAVING_SHOWN_AFTER_MS));
+    expect(button("Saving…")?.disabled).toBe(true);
+    await act(async () => finish());
+    expect(reload).toHaveBeenCalled();
+    expect(button("Loading…")?.disabled).toBe(true);
+  });
+
   it("doesn't reload when the work can't be saved", async () => {
     const reload = vi.fn();
     const page = render(
@@ -91,8 +120,9 @@ describe("NewVersionCard", () => {
       />,
     );
     await act(async () => button("Load new version")!.click());
+    await act(() => vi.advanceTimersByTimeAsync(SAVING_SHOWN_AFTER_MS));
     expect(button("Saving…")?.disabled).toBe(true);
-    await act(() => vi.advanceTimersByTimeAsync(SAVE_WAIT_MS));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_WAIT_MS - SAVING_SHOWN_AFTER_MS));
     expect(reload).not.toHaveBeenCalled();
     expect(page.textContent).toContain("Your latest changes aren’t saved yet.");
   });

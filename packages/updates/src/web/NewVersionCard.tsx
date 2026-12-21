@@ -5,6 +5,11 @@ import type { NewVersion } from "./new-version";
 
 /** How long Load new version waits for the work to be saved before it gives up. */
 export const SAVE_WAIT_MS = 10_000;
+/**
+ * How long saving may take before the button says "Saving…". Nothing to save, or a save that's
+ * done at once, goes straight to "Loading…", so the button never claims a save that isn't there.
+ */
+export const SAVING_SHOWN_AFTER_MS = 500;
 
 export interface NewVersionCardProps {
   watcher: NewVersion;
@@ -22,7 +27,8 @@ export interface NewVersionCardProps {
 /**
  * "A new version is available" at the bottom left of the page, as the desktop apps' "Update
  * ready". Load new version saves first and reloads only once everything is saved; Later hides
- * the card until yet another version comes.
+ * the card until yet another version comes. The button says "Loading…" while the new version
+ * loads, and "Saving…" only while a save takes a moment.
  */
 export function NewVersionCard({
   watcher,
@@ -35,13 +41,21 @@ export function NewVersionCard({
     watcher.available,
     () => false,
   );
-  const [phase, setPhase] = useState<"idle" | "saving" | "not-saved">("idle");
+  const [phase, setPhase] = useState<"idle" | "saving" | "loading" | "not-saved">(
+    "idle",
+  );
   if (!available) return null;
 
+  const busy = phase === "saving" || phase === "loading";
   const load = async () => {
-    setPhase("saving");
-    if (await savedWithin(save, SAVE_WAIT_MS)) reload();
-    else setPhase("not-saved");
+    setPhase("loading");
+    const slow = setTimeout(() => setPhase("saving"), SAVING_SHOWN_AFTER_MS);
+    const saved = await savedWithin(save, SAVE_WAIT_MS);
+    clearTimeout(slow);
+    if (!saved) return setPhase("not-saved");
+    // The page stays up until the new version's page arrives, which can take a few seconds.
+    setPhase("loading");
+    reload();
   };
 
   return (
@@ -63,15 +77,19 @@ export function NewVersionCard({
         <button
           type="button"
           className="update-button update-button-primary"
-          disabled={phase === "saving"}
+          disabled={busy}
           onClick={() => void load()}
         >
-          {phase === "saving" ? t("Saving…") : t("Load new version")}
+          {phase === "saving"
+            ? t("Saving…")
+            : phase === "loading"
+              ? t("Loading…")
+              : t("Load new version")}
         </button>
         <button
           type="button"
           className="update-button update-button-quiet"
-          disabled={phase === "saving"}
+          disabled={busy}
           onClick={() => {
             setPhase("idle");
             watcher.later();
