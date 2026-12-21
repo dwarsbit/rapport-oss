@@ -439,6 +439,12 @@ const KeysIcon = () => (
     <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M7 16h10" />
   </svg>
 );
+const CodeIcon = () => (
+  <svg {...ICON} width={14} height={14} strokeWidth={2}>
+    <path d="m16 18 6-6-6-6" />
+    <path d="m8 6-6 6 6 6" />
+  </svg>
+);
 const InfoIcon = () => (
   <svg {...ICON} width={14} height={14} strokeWidth={2}>
     <circle cx="12" cy="12" r="10" />
@@ -460,6 +466,8 @@ export interface HelpMenuProps {
   start?: string;
   /** Opens the app's list of keyboard shortcuts; there is no row without it. */
   onShortcuts?: () => void;
+  /** The app's public repository on GitHub, for "Source code on GitHub"; no row without it. */
+  source?: string;
   /** "About Polemic" at the foot of the menu, where the app has an About dialog. */
   about?: { label: string; onSelect: () => void };
   /**
@@ -478,13 +486,14 @@ export interface HelpMenuProps {
 
 /**
  * The help button next to Settings at the foot of the sidebar, the same in every app: the app's
- * guide on the website, its keyboard shortcuts, Rate your experience (inside a FeedbackProvider)
+ * guide on the website, its keyboard shortcuts, its source code, Rate your experience (inside a FeedbackProvider)
  * and Contact support (inside a SupportProvider).
  */
 export function HelpMenu({
   guide,
   start,
   onShortcuts,
+  source,
   about,
   openLink: own,
   translator = ACTIVE,
@@ -600,6 +609,25 @@ export function HelpMenu({
               <KeysIcon />
               <span className="account-menu-grow">{t("Keyboard shortcuts")}</span>
             </button>
+          )}
+          {source && (
+            <a
+              role="menuitem"
+              className="account-menu-item"
+              href={source}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => {
+                setOpen(false);
+                if (!openLink) return;
+                event.preventDefault();
+                openLink(source);
+              }}
+            >
+              <CodeIcon />
+              <span className="account-menu-grow">{t("Source code on GitHub")}</span>
+              <ExternalIcon />
+            </a>
           )}
           {(feedback || contact) && <div className="account-menu-sep" />}
           {feedback && (

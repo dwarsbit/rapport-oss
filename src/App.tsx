@@ -240,6 +240,7 @@ export function App() {
                   label: t("Rapport documentation"),
                   url: "https://scholarkit.app/docs/rapport/",
                 }}
+                source="https://github.com/dwarsbit/rapport-oss"
               />
             </div>
           </aside>

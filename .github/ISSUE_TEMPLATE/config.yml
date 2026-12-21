@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://scholarkit.app/docs/rapport/
+    about: How to use Rapport, with guides and an FAQ.
+  - name: Contact support
+    url: https://scholarkit.app/contact
+    about: Questions about your account or plan, answered in private.

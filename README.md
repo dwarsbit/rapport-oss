@@ -18,6 +18,20 @@ with Mistral's Voxtral in the EU, writes the interview's item and `<item>.transc
 binder ([Binder's format](https://github.com/dwarsbit/binder-oss/blob/main/docs/format.md)) and
 deletes the audio. The API's side is described in `docs/services.md` in the Scholarkit monorepo.
 
+## The Scholarkit apps
+
+Rapport is one of six open-source apps for students and academics. One free
+Scholarkit account works in all of them.
+
+| App                                         | What it's for                                            | Source code                                              |
+| ------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| [Binder](https://scholarkit.app/binder)     | Collect, read and understand your sources                | [binder-oss](https://github.com/dwarsbit/binder-oss)     |
+| [Polemic](https://scholarkit.app/polemic)   | Write, compile and revise your paper in LaTeX            | [polemic-oss](https://github.com/dwarsbit/polemic-oss)   |
+| [Cursive](https://scholarkit.app/cursive)   | Turn your notes into talks, tutorials and sites          | [cursive-oss](https://github.com/dwarsbit/cursive-oss)   |
+| [Waypoint](https://scholarkit.app/waypoint) | Plan your courses, keep up and know what to review       | [waypoint-oss](https://github.com/dwarsbit/waypoint-oss) |
+| [Primer](https://scholarkit.app/primer)     | Practice for your exams and keep what you learn on cards | [primer-oss](https://github.com/dwarsbit/primer-oss)     |
+| [Rapport](https://scholarkit.app/rapport)   | Turn an interview recording into a checked transcript    | [rapport-oss](https://github.com/dwarsbit/rapport-oss)   |
+
 ## Develop
 
 ```sh
@@ -33,6 +47,7 @@ built by the Rapport web image workflow and shipped with Promote.
 Rapport is developed in the Scholarkit monorepo, in `apps/rapport`, and mirrored to
 [dwarsbit/rapport-oss](https://github.com/dwarsbit/rapport-oss) with every change there. Pull requests are
 welcome there: an accepted one is applied in Scholarkit and comes back with the next update.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how.
 
 - [Documentation](https://scholarkit.app/docs/rapport/): how to use Rapport
 - [Changelog](CHANGELOG.md): what changed in each version

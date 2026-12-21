@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- **Help**: **Source code on GitHub** in the Help menu opens the app's public repository, where you can report a bug, suggest an idea or read the code.
 - **Speakers**: give two speakers the same name and they become one speaker in the binder, listed once.
 - **Account menu**: shows this month's cloud compile on Free and this week's on Plus, with the date it starts again. What's unlimited on your plan, such as cloud compile on Pro and review links on Plus and Pro, has no row.
 - **Rapport** turns a recording into a checked transcript and saves it as an interview in a binder, in your browser at rapport.scholarkit.app. With Plus and Pro.
