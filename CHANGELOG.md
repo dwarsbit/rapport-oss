@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (unreleased)
+## 0.1.2 (2026-12-22)
 
 - **Phone app**: the switch that lets Rapport send recordings to Mistral is now called **Enable AI transcription**.
 - **Phone app**: **Settings** has one row to buy AI credits, **Buy AI credits**. **Buy credits** above it did the same.
