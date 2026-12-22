@@ -2,7 +2,8 @@ name: Phone builds
 
 # Builds the iPhone and Android apps. The Release workflow runs it with upload on: the iPhone
 # build goes to TestFlight and the Android build to Google Play's internal testing. Test build
-# runs it with upload off. See docs/releasing.md.
+# runs it with upload off. Run it by hand, on a version's tag, for a build that never reached the
+# store. See docs/releasing.md.
 #
 # Until the store secrets exist, each job still builds, unsigned (the iPhone one
 # for the Simulator), and skips the upload, so a release never waits on the stores. Each store
@@ -11,6 +12,12 @@ name: Phone builds
 
 on:
   workflow_call:
+    inputs:
+      upload:
+        description: Upload to TestFlight and Google Play's internal testing
+        type: boolean
+        default: false
+  workflow_dispatch:
     inputs:
       upload:
         description: Upload to TestFlight and Google Play's internal testing
@@ -27,7 +34,6 @@ jobs:
     timeout-minutes: 60
     env:
       HAS_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
-      HAS_CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE != '' }}
       # Error reports from the app (src/lib/monitoring.ts); unset, it sends none.
       VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
     steps:
@@ -56,10 +62,7 @@ jobs:
       - name: Xcode
         run: xcodebuild -version
 
-      # Xcode makes the provisioning profiles itself with the App Store Connect API key, and signs
-      # with the Apple Distribution certificate from the secrets, in a keychain of this run. Without
-      # that certificate Apple signs in the cloud, which only a key with the Admin role may ask for.
-      # altool reads the key from ~/private_keys.
+      # altool reads the App Store Connect API key from ~/private_keys.
       - name: Set up signing
         if: env.HAS_KEY == 'true'
         env:
@@ -84,31 +87,20 @@ jobs:
             echo "APPLE_DEVELOPMENT_TEAM=$APPLE_DEVELOPMENT_TEAM"
           } >> "$GITHUB_ENV"
 
-      - name: Import the distribution certificate
-        if: env.HAS_KEY == 'true' && env.HAS_CERTIFICATE == 'true'
+      # The profiles go with the Apple Distribution certificate: Xcode can only sign without them
+      # with a key that has the Admin role.
+      - name: Get the provisioning profiles
+        if: env.HAS_KEY == 'true'
         env:
-          CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-        run: |
-          file="$RUNNER_TEMP/distribution.p12"
-          keychain="$RUNNER_TEMP/distribution.keychain-db"
-          password=$(uuidgen)
-          printf '%s' "$CERTIFICATE" | base64 --decode > "$file"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$file" -k "$keychain" -P "$CERTIFICATE_PASSWORD" \
-            -T /usr/bin/codesign -T /usr/bin/security
-          rm "$file"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" login.keychain-db
-          if ! security find-identity -v -p codesigning "$keychain" | grep -q "Apple Distribution"; then
-            echo "::error::APPLE_DISTRIBUTION_CERTIFICATE holds no valid Apple Distribution certificate with its key"
-            exit 1
-          fi
+          IOS_CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+        run: node packages/mobile/scripts/ios-profiles.mjs com.dwarsbit.rapport com.dwarsbit.rapport.RecordingWidget
 
       - name: Build for the App Store
         if: env.HAS_KEY == 'true'
+        env:
+          IOS_CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
         run: pnpm tauri ios build --export-method app-store-connect
 
       - name: Build for the Simulator (no signing key yet)

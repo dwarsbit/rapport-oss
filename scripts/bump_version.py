@@ -2,10 +2,10 @@
 
 Usage: python scripts/bump_version.py X.Y.Z
 
-Updates package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml
-and src-tauri/Cargo.lock, and dates the "## X.Y.Z (unreleased)" heading
-in CHANGELOG.md (which must exist). The phone apps take their build
-number from the version.
+Updates package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml,
+src-tauri/Cargo.lock and the iPhone project, and dates the
+"## X.Y.Z (unreleased)" heading in CHANGELOG.md (which must exist).
+The phone apps take their build number from the version.
 """
 
 import datetime
@@ -17,12 +17,12 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
 
-def replace(path, pattern, repl):
+def replace(path, pattern, repl, count=1):
     file = ROOT / path
     text = file.read_text()
-    new, n = re.subn(pattern, repl, text, count=1, flags=re.MULTILINE)
-    if n != 1:
-        sys.exit(f"Expected 1 match for {pattern!r} in {path}, found {n}")
+    new, n = re.subn(pattern, repl, text, count=count, flags=re.MULTILINE)
+    if n != count:
+        sys.exit(f"Expected {count} match(es) for {pattern!r} in {path}, found {n}")
     file.write_text(new)
 
 
@@ -49,6 +49,20 @@ def main(version):
         "src-tauri/Cargo.lock",
         r'^(name = "rapport"\nversion = )".*"$',
         rf'\g<1>"{version}"',
+    )
+    # Tauri sets the iPhone app's version while it builds, but not its extension's, and Apple
+    # wants the two to match.
+    replace(
+        "src-tauri/ios/RecordingWidget/Info.plist",
+        r"(<key>CFBundle(?:ShortVersionString|Version)</key>\n\t<string>)[^<]*",
+        rf"\g<1>{version}",
+        count=2,
+    )
+    replace(
+        "src-tauri/gen/apple/project.yml",
+        r'^( +CFBundle(?:ShortVersionString|Version): )"?[\d.]+"?$',
+        rf'\g<1>"{version}"',
+        count=4,
     )
     print(f"Version set to {version}")
 
