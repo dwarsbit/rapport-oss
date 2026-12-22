@@ -1,0 +1,16 @@
+[package]
+name = "tauri-plugin-recorder"
+version = "0.1.0"
+description = "Rapport's recorder: records the microphone in the background on iOS and Android"
+authors = ["Leon"]
+edition = "2021"
+license = "GPL-3.0-only"
+links = "tauri-plugin-recorder"
+publish = false
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = "1"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

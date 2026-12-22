@@ -1,0 +1,616 @@
+/*
+ * Rapport on the phone (components/Mobile.tsx and components/phone), on the phone shell's parts
+ * in @scholarkit/mobile. The mocks are in the plan: Record, Recording, Recordings, Settings.
+ */
+:root {
+  /* Recording's red, the one other color besides the tint. */
+  --rapport-record: #dc2626;
+  --rapport-transcribing: #7c3aed;
+}
+.dark {
+  --rapport-record: #f87171;
+  --rapport-transcribing: #a78bfa;
+}
+
+/* The dots before a recording's status, as in the browser's list */
+.rapport-dot-transcribing {
+  background: var(--rapport-transcribing);
+}
+.rapport-dot-check {
+  background: var(--to-check);
+}
+.rapport-dot-checked {
+  background: var(--checked);
+}
+.rapport-dot-failed {
+  background: var(--destructive);
+}
+
+/* Record: the binder, the button, the tips */
+.rapport-record {
+  display: flex;
+  flex-direction: column;
+}
+.rapport-record-goes {
+  display: flex;
+  justify-content: center;
+  margin-top: 26px;
+}
+.rapport-pill {
+  display: inline-flex;
+  height: 36px;
+  max-width: calc(100% - 40px);
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+}
+.rapport-pill > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rapport-pill-key {
+  flex: none;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.rapport-pill svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.rapport-record-button {
+  display: grid;
+  width: 132px;
+  height: 132px;
+  flex: none;
+  place-items: center;
+  margin: 42px auto 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rapport-record);
+  box-shadow:
+    0 0 0 10px color-mix(in srgb, var(--rapport-record) 14%, transparent),
+    0 10px 30px color-mix(in srgb, var(--rapport-record) 30%, transparent);
+  color: #fff;
+}
+.rapport-record-button:active {
+  transform: scale(0.97);
+}
+.rapport-record-button:disabled {
+  opacity: 0.5;
+}
+.rapport-record-button svg {
+  width: 50px;
+  height: 50px;
+  stroke-width: 2;
+}
+.rapport-record-tap {
+  margin: 22px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+.rapport-record-room {
+  margin: 4px 20px 0;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  text-align: center;
+}
+.rapport-tips {
+  margin: 22px 20px 0;
+  padding: 0;
+  list-style: none;
+}
+.rapport-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.rapport-tips svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--tint-foreground);
+}
+
+/* Settings: the account card on a card */
+.rapport-phone-account {
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.rapport-phone-plan {
+  margin-top: 12px;
+}
+
+/* Recording: the timer, the sound coming in, the controls, the marks */
+.rapport-recording {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.rapport-live {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 22px 0 0;
+  color: var(--rapport-record);
+  font-size: 15px;
+  font-weight: 600;
+}
+.rapport-live i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--rapport-record);
+  animation: rapport-blink 1.6s ease-in-out infinite;
+}
+.rapport-live[data-paused] {
+  color: var(--muted-foreground);
+}
+.rapport-live[data-paused] i {
+  background: var(--muted-foreground);
+  animation: none;
+}
+@keyframes rapport-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rapport-live i {
+    animation: none;
+  }
+}
+.rapport-recording-name {
+  margin: 6px 20px 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rapport-timer {
+  margin: 6px 0 0;
+  font-size: 64px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.rapport-recording-part {
+  margin: 0 20px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  text-align: center;
+}
+.rapport-wave {
+  display: flex;
+  height: 96px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin: 14px 20px;
+}
+.rapport-wave span {
+  width: 4px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--tint);
+  transition: height 0.2s ease-out;
+}
+.rapport-wave span[data-old] {
+  background: color-mix(in srgb, var(--tint) 35%, transparent);
+}
+.rapport-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  padding: 0 30px;
+  margin-top: 6px;
+}
+.rapport-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.rapport-control:disabled {
+  opacity: 0.6;
+}
+.rapport-control-round {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--foreground);
+}
+.rapport-control-round[data-tint] {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+}
+.rapport-control-round svg {
+  width: 26px;
+  height: 26px;
+}
+.rapport-control-stop {
+  display: grid;
+  width: 84px;
+  height: 84px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--rapport-record);
+}
+.rapport-control-stop b {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #fff;
+}
+.rapport-marks {
+  margin: 18px 16px 0;
+}
+.rapport-marks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rapport-mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.rapport-mark-at {
+  width: 48px;
+  flex: none;
+  color: var(--tint-foreground);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.rapport-mark input {
+  min-width: 0;
+  height: 44px;
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+/* A recording on the phone, in the Recordings tab */
+.rapport-local-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  white-space: normal;
+}
+.rapport-local-status .phone-dot {
+  margin-top: 6px;
+}
+.rapport-dot-waiting {
+  background: var(--tint);
+}
+.rapport-dot-recorded {
+  background: var(--rapport-record);
+}
+.rapport-progress {
+  position: relative;
+  display: block;
+  width: 180px;
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.rapport-progress i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--tint);
+}
+.rapport-dot-sending {
+  background: var(--primary);
+}
+
+/* Bringing a recording in from Files, on the Record tab */
+.rapport-import {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px auto 0;
+  color: var(--tint-foreground);
+  font-size: 15px;
+  font-weight: 500;
+}
+.rapport-import svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Send for transcription (mock 4) */
+.rapport-send-sub {
+  margin: -6px 0 14px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.rapport-send-name {
+  height: 52px;
+}
+.rapport-send-card {
+  margin: 12px 0 0;
+}
+.rapport-send-row {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+.rapport-send-row + .rapport-send-row {
+  border-top: 1px solid var(--border);
+}
+.rapport-send-row > span:first-child {
+  flex: none;
+}
+.rapport-send-value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+.rapport-send-value svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.rapport-send-input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 16px;
+  text-align: right;
+  outline: none;
+}
+.rapport-send-input:focus {
+  color: var(--foreground);
+}
+.rapport-send-cost {
+  margin: 10px 4px 4px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  text-align: left;
+}
+.rapport-send-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.rapport-send-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Check on the phone (mock 6) */
+.rapport-check {
+  background: var(--background);
+}
+.rapport-check-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  padding: calc(env(safe-area-inset-top) + 6px) 8px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.rapport-check-head h1 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rapport-check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+}
+.rapport-check-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.rapport-check-icon:disabled {
+  opacity: 0.4;
+}
+.rapport-check-body {
+  padding: 12px 16px 24px;
+}
+.rapport-check-player {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -12px -16px 8px;
+  padding: 12px 16px 8px;
+  background: var(--background);
+}
+.rapport-speakers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.rapport-speakers-label {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.rapport-speaker {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 15px;
+}
+.rapport-speaker svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted-foreground);
+}
+.rapport-speaker-input {
+  width: 9rem;
+  border-color: var(--primary);
+  outline: none;
+  font-size: 16px;
+}
+.rapport-turns {
+  margin: 0 -16px;
+  padding: 0;
+  list-style: none;
+}
+.rapport-turn {
+  padding: 12px 16px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+.rapport-turn[data-playing] {
+  background: var(--tint-soft);
+}
+.rapport-turn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.rapport-turn-time {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+button.rapport-turn-time {
+  color: var(--tint-foreground);
+}
+.rapport-turn-mark {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rapport-turn-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.rapport-turn-text {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+}
+.rapport-turn-text:focus {
+  border-color: var(--primary);
+  outline: none;
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--tint-soft);
+}
+.rapport-check-foot {
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px);
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.rapport-check-foot .phone-button {
+  margin-top: 0;
+}
+.rapport-check-done {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--checked);
+  font-weight: 600;
+}
+.rapport-check-done svg {
+  width: 20px;
+  height: 20px;
+}

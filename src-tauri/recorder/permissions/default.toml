@@ -1,0 +1,22 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Everything the recorder does: the microphone, recording, marks and the recordings kept on the phone."
+permissions = [
+  "allow-check-permissions",
+  "allow-request-permissions",
+  "allow-register-listener",
+  "allow-remove-listener",
+  "allow-start",
+  "allow-pause",
+  "allow-resume",
+  "allow-stop",
+  "allow-mark",
+  "allow-label",
+  "allow-status",
+  "allow-list",
+  "allow-remove",
+  "allow-room",
+  "allow-network",
+  "allow-share",
+]

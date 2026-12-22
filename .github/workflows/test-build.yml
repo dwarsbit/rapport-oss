@@ -1,0 +1,22 @@
+name: Test build
+
+# Builds the phone apps of a branch (phone.yml) and keeps them for 7 days as downloads on the
+# run's page, never uploaded to a store: use it to try a version before it is released. Run it
+# from the Actions tab: Test build, Run workflow, then pick the branch.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    uses: ./.github/workflows/phone.yml
+    with:
+      upload: false
+    secrets: inherit

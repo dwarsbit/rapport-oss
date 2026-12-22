@@ -1,0 +1,50 @@
+{
+  "name": "@scholarkit/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What every phone app shares: the tab bar, sheets and safe areas, the offline copy of a project, sign-in, reminders and the minimum version.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./phone": "./src/phone.ts",
+    "./offline-store": "./src/offline-store.ts",
+    "./mobile.css": "./src/mobile.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@choochmeque/tauri-plugin-iap-api": "0.9.1",
+    "@scholarkit/account-menu": "workspace:*",
+    "@scholarkit/contracts": "workspace:*",
+    "@scholarkit/editor": "workspace:*",
+    "@scholarkit/i18n": "workspace:*",
+    "lucide-react": "^1.91.0",
+    "yjs": "13.6.33"
+  },
+  "peerDependencies": {
+    "@tauri-apps/api": "^2.12.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@tauri-apps/api": "^2.13.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "catalog:",
+    "happy-dom": "catalog:",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "catalog:",
+    "vite": "^8.4.2",
+    "vitest": "catalog:"
+  }
+}

@@ -130,8 +130,10 @@ const closing = new WeakMap<OpenBinder, ReturnType<typeof setTimeout>>();
 export function useBinderPage(
   binderId: string,
   path: string | ((binder: OpenBinder) => string),
+  /** How the binder opens: the session's live sync, or the phone's own (Mobile.tsx). */
+  connect: Connect = connectToServer,
 ) {
-  const binder = useMemo(() => new OpenBinder(binderId), [binderId]);
+  const binder = useMemo(() => new OpenBinder(binderId, connect), [binderId, connect]);
   useEffect(() => {
     clearTimeout(closing.get(binder));
     return () => {

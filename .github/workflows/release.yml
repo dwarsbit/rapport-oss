@@ -4,8 +4,9 @@ name: Release
 # the version, mirrors the release commit here with the tag vX.Y.Z, and runs this on that tag.
 # See docs/releasing.md.
 #
-# Rapport runs in the browser, so there is nothing to build here: the release is the tag with the
-# version's changelog section as notes. The browser app goes live with Scholarkit's Promote.
+# The browser app goes live with Scholarkit's Promote, so the release itself is the tag with the
+# version's changelog section as notes. The same run builds the iPhone and Android apps of the
+# version and uploads them to TestFlight and Google Play's internal testing (phone.yml).
 
 on:
   workflow_dispatch:
@@ -60,3 +61,11 @@ jobs:
             exit 0
           fi
           gh release create "$TAG" --verify-tag --title "Rapport $TAG" --notes-file notes.md --latest
+
+  # The iPhone and Android apps of the same version (phone.yml). The release doesn't wait for
+  # them: until the store secrets exist they only build.
+  phone:
+    uses: ./.github/workflows/phone.yml
+    with:
+      upload: true
+    secrets: inherit

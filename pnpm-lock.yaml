@@ -319,6 +319,9 @@ importers:
       '@scholarkit/account-menu':
         specifier: workspace:*
         version: link:packages/account-menu
+      '@scholarkit/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@scholarkit/editor':
         specifier: workspace:*
         version: link:packages/editor
@@ -331,6 +334,9 @@ importers:
       '@scholarkit/menu':
         specifier: workspace:*
         version: link:packages/menu
+      '@scholarkit/mobile':
+        specifier: workspace:*
+        version: link:packages/mobile
       '@scholarkit/monitoring':
         specifier: workspace:*
         version: link:packages/monitoring
@@ -340,6 +346,9 @@ importers:
       '@scholarkit/updates':
         specifier: workspace:*
         version: link:packages/updates
+      '@tauri-apps/api':
+        specifier: ^2.13.0
+        version: 2.13.0
       fflate:
         specifier: 'catalog:'
         version: 0.8.4
@@ -368,6 +377,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@tauri-apps/cli':
+        specifier: ^2.13.1
+        version: 2.13.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -511,6 +523,31 @@ importers:
       vite:
         specifier: ^8.4.2
         version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@scholarkit/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@scholarkit/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)(supports-color@8.1.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -808,6 +845,67 @@ importers:
       '@scholarkit/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)(supports-color@8.1.1)
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/mobile:
+    dependencies:
+      '@choochmeque/tauri-plugin-iap-api':
+        specifier: 0.9.1
+        version: 0.9.1
+      '@scholarkit/account-menu':
+        specifier: workspace:*
+        version: link:../account-menu
+      '@scholarkit/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@scholarkit/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@scholarkit/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      lucide-react:
+        specifier: ^1.91.0
+        version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
+      yjs:
+        specifier: 13.6.33
+        version: 13.6.33
+    devDependencies:
+      '@scholarkit/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@scholarkit/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@tauri-apps/api':
+        specifier: ^2.13.0
+        version: 2.13.0
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3

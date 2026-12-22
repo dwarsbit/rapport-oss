@@ -4,6 +4,10 @@
 @import "@scholarkit/settings/settings.css";
 @import "@scholarkit/menu/menu.css";
 @import "@scholarkit/account-menu/account-menu.css";
+@import "@scholarkit/mobile/mobile.css";
+@import "./phone.css";
+/* The phone shell's own layout classes. */
+@source "../node_modules/@scholarkit/mobile/src";
 /* The classes of the editor package's loading screen, dialogs and dropdowns. */
 @source "../node_modules/@scholarkit/editor/src/components";
 

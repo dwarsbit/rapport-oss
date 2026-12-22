@@ -8,6 +8,7 @@ import "./index.css";
 // Light, Dark or the system's, from Settings, before the first paint.
 import "./lib/theme";
 import { ContextMenuHost } from "@scholarkit/menu";
+import { isPhone } from "@scholarkit/mobile/phone";
 
 // After a deploy, an open page can ask for a code file that only the other version has. Reload
 // once to get the version now served, and say so if the app still can't start, instead of
@@ -20,6 +21,16 @@ void start().catch(startUp.failed);
 async function start() {
   void startMonitoring();
   await startLanguage({ loaders: catalogs, dev: import.meta.env.DEV });
+  // The phone app records and sends; the browser app is the full one.
+  if (isPhone) {
+    const { Mobile } = await import("./components/Mobile");
+    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+      <React.StrictMode>
+        <Mobile />
+      </React.StrictMode>,
+    );
+    return;
+  }
   const [{ App }, { NewVersionCard }, { watchNewVersion }] = await Promise.all([
     import("./App"),
     import("@scholarkit/updates/web/NewVersionCard"),

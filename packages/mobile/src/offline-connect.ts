@@ -1,0 +1,175 @@
+import * as Y from "yjs";
+import type { Connect, Connection, Presence } from "@scholarkit/editor/lib/sync";
+import { t } from "@scholarkit/i18n";
+import type { DocCache } from "./offline-store";
+
+/**
+ * A project's document on the phone, for an app whose store takes a `Connect` (Binder's and
+ * Cursive's server stores): the document opens from the phone's copy, every change lands in the
+ * copy first, and while the phone is online the live connection keeps it in step with the server.
+ * The connection it hands back counts a change as saved once the copy has it.
+ */
+export interface OfflineConnection extends Connection {
+  /** Whether the live connection to the server is up. */
+  online(): boolean;
+  /** Called when the connection comes up or goes down. Returns a function that stops it. */
+  onOnline(listener: () => void): () => void;
+  /** Tries the server again now, such as when a push says something changed there. */
+  wake(): void;
+}
+
+export interface OfflineOptions {
+  /** How long after a failed connection it tries again. */
+  retryMs?: number;
+  /** How long after a change the copy is written. */
+  saveMs?: number;
+  /** Why a project never opened on this phone doesn't open offline, in the app's words. */
+  firstOpen?: string;
+}
+
+/** The origin of updates read from the phone's copy, which need no writing back. */
+const CACHE = "cache";
+
+export function openOffline(
+  id: string,
+  doc: Y.Doc,
+  connect: Connect,
+  cache: DocCache,
+  {
+    retryMs = 15_000,
+    saveMs = 300,
+    firstOpen = t("Connect to the internet to open this for the first time."),
+  }: OfflineOptions = {},
+): Promise<OfflineConnection> {
+  const savedListeners = new Set<() => void>();
+  const onlineListeners = new Set<() => void>();
+  const presenceListeners = new Set<() => void>();
+  let live: Connection | null = null;
+  let connecting = false;
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let writing: Promise<void> = Promise.resolve();
+  let unwritten = false;
+
+  const tellSaved = () => savedListeners.forEach((listener) => listener());
+  const tellOnline = () => {
+    onlineListeners.forEach((listener) => listener());
+    presenceListeners.forEach((listener) => listener());
+  };
+
+  /** Writes the copy now: the whole document, so one read brings it back. */
+  const write = () => {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    const state = Y.encodeStateAsUpdate(doc);
+    writing = writing
+      .then(() => cache.set(id, state))
+      .catch(() => {})
+      .then(() => {
+        if (saveTimer === undefined) {
+          unwritten = false;
+          tellSaved();
+        }
+      });
+    return writing;
+  };
+
+  const onUpdate = (_update: Uint8Array, origin: unknown) => {
+    if (origin === CACHE) return;
+    unwritten = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void write(), saveMs);
+    tellSaved();
+  };
+
+  const online = () => live !== null && (live.presence?.connected?.() ?? true);
+
+  /** Opens the live connection; until it is up, tries again now and then. */
+  const goOnline = async (): Promise<void> => {
+    if (closed || live || connecting) return;
+    connecting = true;
+    clearTimeout(retry);
+    try {
+      const opened = await connect(id, doc);
+      if (closed) {
+        opened.close();
+        return;
+      }
+      live = opened;
+      opened.presence?.onChange(tellOnline);
+      tellOnline();
+    } catch (error) {
+      if (!closed) retry = setTimeout(() => void goOnline(), retryMs);
+      throw error;
+    } finally {
+      connecting = false;
+    }
+  };
+
+  const whenOnline = () => void goOnline().catch(() => {});
+
+  // Others on the project, through the live connection while there is one.
+  const presence: Presence = {
+    set: (state) => live?.presence?.set(state),
+    others: () => live?.presence?.others() ?? [],
+    connected: online,
+    onChange: (listener) => {
+      presenceListeners.add(listener);
+      return () => presenceListeners.delete(listener);
+    },
+  };
+
+  const connection: OfflineConnection = {
+    // Saved once the copy on the phone has it: the server gets it when it can.
+    unsynced: () => (unwritten ? 1 : 0),
+    onUnsynced: (listener) => void savedListeners.add(listener),
+    onAuthenticated: (listener) => live?.onAuthenticated?.(listener),
+    onLost: (listener) => live?.onLost?.(listener),
+    presence,
+    online,
+    onOnline: (listener) => {
+      onlineListeners.add(listener);
+      return () => onlineListeners.delete(listener);
+    },
+    wake: whenOnline,
+    close: () => {
+      closed = true;
+      clearTimeout(retry);
+      doc.off("update", onUpdate);
+      if (typeof window !== "undefined")
+        window.removeEventListener("online", whenOnline);
+      if (unwritten) void write();
+      void writing.finally(() => {
+        live?.close();
+        live = null;
+      });
+    },
+  };
+
+  return (async () => {
+    const kept = await cache.get(id);
+    doc.on("update", onUpdate);
+    if (typeof window !== "undefined") window.addEventListener("online", whenOnline);
+    if (kept) {
+      Y.applyUpdate(doc, kept, CACHE);
+      whenOnline();
+    } else {
+      // Never opened on this phone: the first time needs the server.
+      try {
+        await goOnline();
+      } catch {
+        connection.close();
+        throw new Error(firstOpen);
+      }
+      await write();
+    }
+    return connection;
+  })();
+}
+
+/** A `Connect` that opens each project from the phone's copy first (see `openOffline`). */
+export const offlineConnect =
+  (connect: Connect, cache: DocCache, options?: OfflineOptions) =>
+  (id: string, doc: Y.Doc): Promise<OfflineConnection> =>
+    openOffline(id, doc, connect, cache, options);

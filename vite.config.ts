@@ -18,22 +18,30 @@ const sourceMaps = sentryToken
       sentryVitePlugin({
         authToken: sentryToken,
         release: { name: `rapport@${version}`, inject: true },
-        sourcemaps: { filesToDeleteAfterUpload: ["./dist-web/**/*.map"] },
+        sourcemaps: {
+          filesToDeleteAfterUpload: ["./dist-web/**/*.map", "./dist/**/*.map"],
+        },
         telemetry: false,
       }),
     ]
   : [];
 
-// Rapport is a browser app only, served at the root of its own host (rapport.scholarkit.app).
+// Rapport is a browser app, served at the root of its own host (rapport.scholarkit.app), and a
+// phone app (`--mode phone`, in src-tauri), which Tauri loads from dist.
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: "/",
   build: {
-    outDir: "dist-web",
+    outDir: mode === "phone" ? "dist" : "dist-web",
     sourcemap: sentryToken ? "hidden" : false,
   },
-  // The build names itself, for "A new version is available".
-  plugins: [react(), tailwindcss(), ...sourceMaps, buildVersion()],
+  // The browser build names itself, for "A new version is available".
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...sourceMaps,
+    ...(mode === "phone" ? [] : [buildVersion()]),
+  ],
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: {
     alias: [
@@ -44,12 +52,17 @@ export default defineConfig({
   server: {
     port: 1460,
     strictPort: true,
-    // `pnpm dev` runs against a Scholarkit server on this computer (`pnpm dev` in apps/api).
-    proxy: {
-      "/api": {
-        target: process.env.RAPPORT_SERVER ?? "http://localhost:4000",
-        ws: true,
-      },
-    },
+    watch: { ignored: ["**/src-tauri/**"] },
+    // `pnpm dev` runs against a Scholarkit server on this computer (`pnpm dev` in apps/api). The
+    // phone app asks the server itself, through its Rust side.
+    proxy:
+      mode === "phone"
+        ? undefined
+        : {
+            "/api": {
+              target: process.env.RAPPORT_SERVER ?? "http://localhost:4000",
+              ws: true,
+            },
+          },
   },
-});
+}));

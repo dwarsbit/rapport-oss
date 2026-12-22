@@ -2,8 +2,10 @@
 
 Usage: python scripts/bump_version.py X.Y.Z
 
-Updates package.json and dates the "## X.Y.Z (unreleased)" heading in
-CHANGELOG.md (which must exist).
+Updates package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml
+and src-tauri/Cargo.lock, and dates the "## X.Y.Z (unreleased)" heading
+in CHANGELOG.md (which must exist). The phone apps take their build
+number from the version.
 """
 
 import datetime
@@ -37,6 +39,17 @@ def main(version):
     )
     # The first "version" key: the top-level one.
     replace("package.json", r'^  "version": ".*",$', f'  "version": "{version}",')
+    replace(
+        "src-tauri/tauri.conf.json",
+        r'^  "version": ".*",$',
+        f'  "version": "{version}",',
+    )
+    replace("src-tauri/Cargo.toml", r'^version = ".*"$', f'version = "{version}"')
+    replace(
+        "src-tauri/Cargo.lock",
+        r'^(name = "rapport"\nversion = )".*"$',
+        rf'\g<1>"{version}"',
+    )
     print(f"Version set to {version}")
 
 

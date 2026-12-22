@@ -13,6 +13,7 @@ describe("catalogs", () => {
         "node_modules/@scholarkit/account-menu/src",
         "node_modules/@scholarkit/settings/src",
         "node_modules/@scholarkit/menu/src",
+        "node_modules/@scholarkit/mobile/src",
       ],
       localesDir: "src/locales",
       check: true,

@@ -1,0 +1,212 @@
+name: Phone builds
+
+# Builds the iPhone and Android apps. The Release workflow runs it with upload on: the iPhone
+# build goes to TestFlight and the Android build to Google Play's internal testing. Test build
+# runs it with upload off. See docs/releasing.md.
+#
+# Until the store secrets exist (Leon's step), each job still builds, unsigned (the iPhone one
+# for the Simulator), and skips the upload, so a release never waits on the stores. Each store
+# refuses a build number it has seen, and the number comes from the version: a fix to a phone
+# build always ships as a new Rapport version.
+
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: Upload to TestFlight and Google Play's internal testing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iPhone
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      HAS_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
+      # Error reports from the app (src/lib/monitoring.ts); unset, it sends none.
+      VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ios
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Xcode
+        run: xcodebuild -version
+
+      # Automatic signing with the App Store Connect API key: Xcode makes the certificate and
+      # profile itself. altool reads the key from ~/private_keys.
+      - name: Set up signing
+        if: env.HAS_KEY == 'true'
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+        run: |
+          for name in APPLE_API_ISSUER APPLE_API_KEY APPLE_DEVELOPMENT_TEAM; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name secret is missing"
+              exit 1
+            fi
+          done
+          mkdir -p ~/private_keys
+          key="$HOME/private_keys/AuthKey_$APPLE_API_KEY.p8"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$key"
+          {
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+            echo "APPLE_API_KEY=$APPLE_API_KEY"
+            echo "APPLE_API_KEY_PATH=$key"
+            echo "APPLE_DEVELOPMENT_TEAM=$APPLE_DEVELOPMENT_TEAM"
+          } >> "$GITHUB_ENV"
+
+      - name: Build for the App Store
+        if: env.HAS_KEY == 'true'
+        run: pnpm tauri ios build --export-method app-store-connect
+
+      - name: Build for the Simulator (no signing key yet)
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::warning::APPLE_API_KEY_P8 not set; the iPhone build is a Simulator build and isn't uploaded"
+          pnpm tauri ios build --target aarch64-sim --debug
+
+      - name: Upload to TestFlight
+        if: env.HAS_KEY == 'true' && inputs.upload
+        run: |
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
+          if [ -z "$ipa" ]; then
+            echo "::error::No .ipa found under src-tauri/gen/apple/build"
+            exit 1
+          fi
+          xcrun altool --upload-app --type ios --file "$ipa" \
+            --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rapport-ios
+          path: |
+            src-tauri/gen/apple/build/**/*.ipa
+            src-tauri/gen/apple/build/**/*.app
+          if-no-files-found: warn
+          retention-days: 7
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEY_BASE64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The runner has the Android SDK and one or more NDKs; Tauri needs the newest.
+      - name: Find the NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -n 1)
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "Using $ndk"
+
+      # Push on Android goes through Firebase; the app only uses it when this file is there.
+      - name: Add the Firebase settings
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON not set; this build gets no push"
+            exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > src-tauri/gen/android/app/google-services.json
+
+      - name: Set up the upload key
+        if: env.HAS_KEY == 'true'
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name secret is missing"
+              exit 1
+            fi
+          done
+          key="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$ANDROID_KEY_BASE64" | base64 --decode > "$key"
+          {
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "password=$ANDROID_KEY_PASSWORD"
+            echo "storeFile=$key"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: Build
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::warning::ANDROID_KEY_BASE64 not set; the Android build is unsigned and isn't uploaded"
+          fi
+          pnpm tauri android build --aab --target aarch64 armv7 x86_64
+
+      # Google wants the first build of a new app uploaded by hand in Play Console; take it
+      # from this run's downloads. A draft app only takes draft releases: set the repository
+      # variable PLAY_RELEASE_STATUS to "completed" once the app is published.
+      - name: Upload to Google Play internal testing
+        if: env.HAS_KEY == 'true' && env.HAS_PLAY == 'true' && inputs.upload
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.dwarsbit.rapport
+          releaseFiles: src-tauri/gen/android/app/build/outputs/bundle/universalRelease/*.aab
+          track: internal
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rapport-android
+          path: src-tauri/gen/android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error
+          retention-days: 7

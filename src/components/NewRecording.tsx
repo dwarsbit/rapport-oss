@@ -27,6 +27,7 @@ import {
   SPOKEN_LANGUAGES,
 } from "@/lib/format";
 import { clock } from "@/lib/transcript";
+import { durationOf } from "@/lib/media";
 import { ACCEPT } from "./Recordings";
 import { WaveIcon } from "./Mark";
 
@@ -56,27 +57,6 @@ const bareName = (name: string) => name.replace(/\.[^.]+$/, "").trim();
 
 /** The minutes a recording counts: whole minutes, at least one. */
 const minutesOf = (seconds: number) => Math.max(1, Math.ceil(seconds / 60));
-
-/** How long an audio or video file is, as the browser reads it; null when it can't. */
-export function durationOf(file: Blob): Promise<number | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const media = document.createElement(
-      file.type.startsWith("video/") ? "video" : "audio",
-    );
-    const done = (seconds: number | null) => {
-      URL.revokeObjectURL(url);
-      resolve(seconds);
-    };
-    media.preload = "metadata";
-    media.onloadedmetadata = () =>
-      done(
-        Number.isFinite(media.duration) && media.duration > 0 ? media.duration : null,
-      );
-    media.onerror = () => done(null);
-    media.src = url;
-  });
-}
 
 /** Files with their lengths, as the browser reads them. */
 const lengthsOf = (files: File[]) =>

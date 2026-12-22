@@ -1,9 +1,17 @@
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  MobileMinVersionResponse,
+  MobilePushRequest,
+} from "@scholarkit/contracts";
 import {
   AccountServer,
   browserTransport,
   ServerError,
+  type Answer,
   type ServerProject,
+  type Transport,
 } from "@scholarkit/editor/lib/account";
+import { toBase64 } from "@scholarkit/editor/lib/project-doc";
 import { t } from "@scholarkit/i18n";
 
 /** A recording as the API tells it (apps/api/src/rapport.ts). */
@@ -69,12 +77,44 @@ export interface NewRecording {
   size: number;
   /** Keeps the recording in the binder, next to the interview, to listen to there. */
   keep?: boolean;
+  /** Moments marked while recording on the phone; they become highlights of the transcript. */
+  marks?: Array<{ seconds: number; label?: string }>;
 }
+
+/**
+ * The phone app's way to the server: through its Rust side, which adds the account's token
+ * (`server_request` in src-tauri/src/account.rs). The page never sees the token.
+ */
+export const phoneTransport: Transport = async (method, path, body) => {
+  try {
+    return await invoke<Answer>("server_request", {
+      method,
+      path,
+      json: body && "json" in body ? JSON.stringify(body.json) : null,
+      bytes: body && "bytes" in body ? toBase64(body.bytes) : null,
+    });
+  } catch (error) {
+    throw new ServerError(
+      0,
+      "offline",
+      typeof error === "string" ? error : String(error),
+    );
+  }
+};
 
 /** Rapport's part of the Scholarkit API, with the account's binders. */
 export class RapportServer extends AccountServer {
-  constructor() {
-    super(browserTransport, "binder");
+  constructor(send: Transport = browserTransport) {
+    super(send, "binder");
+  }
+
+  /** The oldest phone app version the server still works with: GET /api/mobile/min-version. */
+  async mobileMinVersion(): Promise<string> {
+    const answer = await this.call<MobileMinVersionResponse>(
+      "GET",
+      "/api/mobile/min-version?app=rapport",
+    );
+    return answer.min;
   }
 
   recordings(): Promise<RecordingList> {
@@ -116,6 +156,16 @@ export class RapportServer extends AccountServer {
 
   async setDefaultBinder(binder: string | null): Promise<void> {
     await this.call("PUT", "/api/rapport/settings", { json: { binder } });
+  }
+
+  /** Hands the server this phone's push token: POST /api/mobile/push. */
+  registerPush(request: MobilePushRequest): Promise<void> {
+    return this.call("POST", "/api/mobile/push", { json: request });
+  }
+
+  /** Forgets this phone's push token. */
+  forgetPush(token: string): Promise<void> {
+    return this.call("DELETE", "/api/mobile/push", { json: { token } });
   }
 
   /** The account's binders that recordings can go to. */
