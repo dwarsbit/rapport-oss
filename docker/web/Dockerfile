@@ -5,7 +5,7 @@
 # the app's own host. Build from the repository root:
 #   docker build -f apps/rapport/docker/web/Dockerfile .
 
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 # Node 25 and later ship without Corepack: install the pnpm that package.json names.
 RUN --mount=type=bind,source=package.json,target=/tmp/package.json \
   npm install --global "$(node -p "require('/tmp/package.json').packageManager")" \
