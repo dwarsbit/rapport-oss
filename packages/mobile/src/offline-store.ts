@@ -38,6 +38,10 @@ export interface PageStore {
 export interface DocCache {
   get(id: string): Promise<Uint8Array | null>;
   set(id: string, state: Uint8Array): Promise<void>;
+  /** The projects with a copy. */
+  ids(): Promise<string[]>;
+  /** Removes every copy, when signing out. */
+  clear(): Promise<void>;
 }
 
 /** A project on the phone, and whether the server can be reached for it. */
@@ -147,5 +151,7 @@ export function indexedDbCache(name: string, store = "projects"): DocCache {
     set: async (id, state) => {
       await run("readwrite", (store) => store.put(state, id));
     },
+    ids: async () => (await run("readonly", (store) => store.getAllKeys())).map(String),
+    clear: () => run("readwrite", (store) => store.clear()),
   };
 }

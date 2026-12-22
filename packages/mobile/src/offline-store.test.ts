@@ -14,6 +14,8 @@ const memoryCache = (): DocCache & { map: Map<string, Uint8Array> } => {
       map.set(id, state);
       return Promise.resolve();
     },
+    ids: () => Promise.resolve([...map.keys()]),
+    clear: () => Promise.resolve(map.clear()),
   };
 };
 

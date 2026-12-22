@@ -30,6 +30,22 @@ export interface OfflineOptions {
 /** The origin of updates read from the phone's copy, which need no writing back. */
 const CACHE = "cache";
 
+/** The open documents of each cache, so signing out can write their last changes and close them. */
+const open = new WeakMap<
+  DocCache,
+  Set<{ flush(): Promise<void>; close(): Promise<void> }>
+>();
+
+/** Writes the changes of every open document to its copy now. */
+export const flushCopies = async (cache: DocCache): Promise<void> => {
+  await Promise.all([...(open.get(cache) ?? [])].map((one) => one.flush()));
+};
+
+/** Closes every open document of the cache; once done, none writes its copy again. */
+export const closeCopies = async (cache: DocCache): Promise<void> => {
+  await Promise.all([...(open.get(cache) ?? [])].map((one) => one.close()));
+};
+
 export function openOffline(
   id: string,
   doc: Y.Doc,
@@ -91,13 +107,13 @@ export function openOffline(
     connecting = true;
     clearTimeout(retry);
     try {
-      const opened = await connect(id, doc);
+      const up = await connect(id, doc);
       if (closed) {
-        opened.close();
+        up.close();
         return;
       }
-      live = opened;
-      opened.presence?.onChange(tellOnline);
+      live = up;
+      up.presence?.onChange(tellOnline);
       tellOnline();
     } catch (error) {
       if (!closed) retry = setTimeout(() => void goOnline(), retryMs);
@@ -106,6 +122,24 @@ export function openOffline(
       connecting = false;
     }
   };
+
+  /** Closes it, writing the last changes first. */
+  const close = (): Promise<void> => {
+    if (closed) return writing;
+    closed = true;
+    clearTimeout(retry);
+    doc.off("update", onUpdate);
+    if (typeof window !== "undefined") window.removeEventListener("online", whenOnline);
+    if (unwritten) void write();
+    return writing.finally(() => {
+      opened.delete(self);
+      live?.close();
+      live = null;
+    });
+  };
+  const self = { flush: () => (unwritten ? write() : writing), close };
+  const opened = open.get(cache) ?? new Set();
+  open.set(cache, opened.add(self));
 
   const whenOnline = () => void goOnline().catch(() => {});
 
@@ -133,22 +167,12 @@ export function openOffline(
       return () => onlineListeners.delete(listener);
     },
     wake: whenOnline,
-    close: () => {
-      closed = true;
-      clearTimeout(retry);
-      doc.off("update", onUpdate);
-      if (typeof window !== "undefined")
-        window.removeEventListener("online", whenOnline);
-      if (unwritten) void write();
-      void writing.finally(() => {
-        live?.close();
-        live = null;
-      });
-    },
+    close: () => void close(),
   };
 
   return (async () => {
     const kept = await cache.get(id);
+    if (closed) return connection;
     doc.on("update", onUpdate);
     if (typeof window !== "undefined") window.addEventListener("online", whenOnline);
     if (kept) {
@@ -162,7 +186,8 @@ export function openOffline(
         connection.close();
         throw new Error(firstOpen);
       }
-      await write();
+      // Not when it closed meanwhile, by signing out.
+      if (!closed) await write();
     }
     return connection;
   })();

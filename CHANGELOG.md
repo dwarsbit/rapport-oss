@@ -24,3 +24,4 @@
 - **Remembered per binder**: picking a binder fills in the language, the names and terms, and the interviewer from your last recording in it. Clear empties them.
 - **Contact support** is in Rapport's Help menu, as in the other apps.
 - **Subtitles**: the WebVTT and SubRip downloads show a sentence at a time, on two lines at most, also when one person talks for a long time, as in a lecture. A long stretch by one speaker becomes a new turn about every half minute, so the transcript keeps its times.
+- **Android**: your sign-in is encrypted by the phone's own key store, and nothing from Rapport goes into a Google backup or to a new phone.

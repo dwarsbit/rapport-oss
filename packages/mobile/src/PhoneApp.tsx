@@ -4,6 +4,8 @@ import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { StartSection } from "@scholarkit/editor/components/StartPage";
 import type { Account } from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
+import { Sheet } from "./Sheet";
+import { clearCopies, sendCopies, type KeptCopies } from "./sign-out";
 import { SignInScreen } from "./SignInScreen";
 import { UpdateRequired } from "./UpdateRequired";
 import { needsUpdate } from "./version";
@@ -12,6 +14,8 @@ import { needsUpdate } from "./version";
 export interface PhoneProject {
   id: string;
   name: string;
+  /** False for one the person can only read. */
+  writable?: boolean;
 }
 
 /** What the shell asks of the app's own Rust side and server. */
@@ -49,6 +53,8 @@ export interface PhoneAppProps {
   /** This build's version. */
   version: string;
   account: PhoneAccount;
+  /** What the app keeps on the phone for the account: sent and cleared when signing out. */
+  kept: KeptCopies;
   /** Where an older app gets its update. */
   openStore: () => void;
   /** Where the phone remembers the project last open, to open it again next time. */
@@ -169,6 +175,7 @@ export function PhoneApp(props: PhoneAppProps) {
     loadingIcon = icon,
     version,
     account: side,
+    kept,
     rememberKey,
     words,
     onStart,
@@ -179,6 +186,8 @@ export function PhoneApp(props: PhoneAppProps) {
   const [projects, setProjects] = useState<PhoneProject[] | null>(null);
   const [open, setOpen] = useState<PhoneProject | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The projects whose changes couldn't be sent, while the person decides about signing out.
+  const [left, setLeft] = useState<PhoneProject[] | null>(null);
 
   useEffect(() => {
     if (!account) return;
@@ -193,29 +202,45 @@ export function PhoneApp(props: PhoneAppProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account]);
 
-  const signOut = async () => {
+  const signOutNow = async () => {
     await side.signOut();
-    remember(rememberKey, null);
+    setLeft(null);
     setOpen(null);
     setProjects(null);
     setAccount(null);
+    await clearCopies(kept);
+  };
+  /** What was changed on the phone goes to the account first; if that fails, it asks. */
+  const signOut = async () => {
+    const unsent = await sendCopies(kept, projects ?? []);
+    if (unsent.length > 0) setLeft(unsent);
+    else await signOutNow();
   };
 
   const before = startScreen(props, start);
   if (before || !account) return before;
   if (open)
     return (
-      <Opened key={open.id}>
-        {children({
-          project: open,
-          account,
-          onHome: () => {
-            remember(rememberKey, null);
-            setOpen(null);
-          },
-          onSignOut: signOut,
-        })}
-      </Opened>
+      <>
+        <Opened key={open.id}>
+          {children({
+            project: open,
+            account,
+            onHome: () => {
+              remember(rememberKey, null);
+              setOpen(null);
+            },
+            onSignOut: signOut,
+          })}
+        </Opened>
+        {left && (
+          <UnsentSheet
+            projects={left}
+            onStay={() => setLeft(null)}
+            onSignOut={signOutNow}
+          />
+        )}
+      </>
     );
   if (!projects)
     return (
@@ -254,6 +279,60 @@ export function PhoneApp(props: PhoneAppProps) {
         </StartSection>
       )}
     </main>
+  );
+}
+
+/** Before signing out: the projects whose changes may be on this phone only. */
+export function UnsentSheet({
+  projects,
+  onStay,
+  onSignOut,
+}: {
+  projects: PhoneProject[];
+  onStay: () => void;
+  onSignOut: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <Sheet title={t("Sign out?")} onClose={onStay}>
+      <p className="phone-sheet-sub">
+        {t(
+          "Signing out clears what this phone keeps for your account. Changes you made here may not be in your account yet:",
+        )}
+      </p>
+      <ul className="phone-unsent">
+        {projects.map((project) => (
+          <li key={project.id}>{project.name}</li>
+        ))}
+      </ul>
+      <p className="phone-sheet-sub">
+        {t("To keep them, connect to the internet and sign out again.")}
+      </p>
+      {problem && (
+        <p className="phone-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <button type="button" className="phone-button phone-primary" onClick={onStay}>
+        {t("Stay signed in")}
+      </button>
+      <button
+        type="button"
+        className="phone-button phone-danger"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setProblem(null);
+          onSignOut().catch((error: unknown) => {
+            setProblem(messageOf(error));
+            setBusy(false);
+          });
+        }}
+      >
+        {t("Sign out anyway")}
+      </button>
+    </Sheet>
   );
 }
 

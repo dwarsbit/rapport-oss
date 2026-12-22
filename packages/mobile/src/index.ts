@@ -48,6 +48,7 @@ export {
   type PhoneAppProps,
   type PhoneProject,
 } from "./PhoneApp";
+export type { KeptCopies } from "./sign-out";
 export { isOlder, needsUpdate } from "./version";
 export { TabBar, type Tab } from "./TabBar";
 export { Sheet } from "./Sheet";

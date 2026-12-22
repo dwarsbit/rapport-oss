@@ -10,6 +10,7 @@ What every phone app shares. Waypoint was the first; Binder and Cursive build th
 - `src/UpdateRequired.tsx` and `src/version.ts`: the oldest app version the server still works with (`GET /api/mobile/min-version?app=<app>`), and the screen that asks for the update.
 - `src/offline-store.ts`: a project of the account on the phone: its Yjs document with a copy in IndexedDB, so it opens and changes without a connection and merges when the phone is back online.
 - `src/offline-connect.ts`: the same copy on the phone for an app whose store takes a `Connect` (Binder's and Cursive's server stores): the document opens from the copy, and the connection counts a change as saved once the copy has it.
+- `src/sign-out.ts`: signing out sends what was changed on the phone, names the projects for which that didn't work, and clears every copy, file and remembered choice; the phone's own settings (language, theme, reminders, error reports) stay.
 - `src/file-cache.ts`: a project's files on the phone (PDFs, EPUBs, images) by hash, up to 2 GB; past that the files opened longest ago go first, those kept on purpose last.
 - `src/KeyboardBar.tsx`: the bar on top of the phone's keyboard while writing, whose buttons keep the focus in the text.
 - `src/notifications.ts`: local reminders, handed to the phone to show at a set time, also while the app is closed (the app's `notify_cancel_all` and `notify_at` commands).

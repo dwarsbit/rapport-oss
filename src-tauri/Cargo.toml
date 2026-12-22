@@ -40,6 +40,11 @@ tauri-plugin-iap = "=0.9.1"
 # "A transcript is ready to check" (APNs, Firebase): a fork of Tauri's notification plugin that can push.
 tauri-plugin-notifications = { version = "=0.5.0-rc.18", default-features = false, features = ["push-notifications"] }
 
+# The sign-in on Android, encrypted with a key of the Android Keystore (src/account.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2"
+keyring-core = "1"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

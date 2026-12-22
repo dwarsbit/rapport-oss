@@ -68,8 +68,8 @@ pub trait Store {
     fn delete(&self) -> Result<(), String>;
 }
 
-/// The system's credential store, under the service "rapport". On Android, a file only this
-/// app can read (see `mobile`).
+/// The system's credential store, under the service "rapport". On Android, the
+/// app's preferences, encrypted by the Keystore (see `mobile`).
 pub struct OsStore;
 
 #[cfg(not(target_os = "android"))]
@@ -607,7 +607,7 @@ pub mod mobile {
     /// The running sign-in's state and where to hand the address the app was opened with.
     static WAITING: Mutex<Option<(String, mpsc::Sender<Callback>)>> = Mutex::new(None);
 
-    /// Where the Android credential file lives: the app's own data folder.
+    /// The app's own data folder, where the Android sign-in was a file.
     #[cfg(target_os = "android")]
     static DATA_DIR: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 
@@ -689,42 +689,71 @@ pub mod mobile {
         result
     }
 
-    /// Android has no credential store for apps to share; the token goes in a file in the
-    /// app's own data folder, which no other app can read. The Android Keystore comes later.
+    /// Before 2026-12 the sign-in was a plain file in the app's own data folder.
     #[cfg(target_os = "android")]
-    fn credential_file() -> Result<std::path::PathBuf, String> {
-        DATA_DIR
-            .lock()
-            .unwrap()
-            .as_ref()
-            .map(|dir| dir.join("account.json"))
-            .ok_or_else(|| "the app's data folder is not known yet".to_string())
+    fn old_credential_file() -> Option<std::path::PathBuf> {
+        let dir = DATA_DIR.lock().unwrap();
+        dir.as_ref().map(|dir| dir.join("account.json"))
+    }
+
+    /// The sign-in on Android: in the app's own preferences, encrypted with a key that never
+    /// leaves the Android Keystore, so a copy of the app's folder can't be used anywhere else.
+    #[cfg(target_os = "android")]
+    fn entry() -> Result<keyring_core::Entry, String> {
+        use android_native_keyring_store::by_store::Store as Keystore;
+        use keyring_core::{api::CredentialStoreApi, Error};
+        let config = std::collections::HashMap::from([("name", "account")]);
+        let store = match Keystore::new_with_configuration(&config) {
+            // The preferences are there and their key isn't, as after a move to another phone:
+            // start again, signed out.
+            Err(Error::BadStoreFormat(_)) => {
+                Keystore::delete(&config).and_then(|_| Keystore::new_with_configuration(&config))
+            }
+            opened => opened,
+        };
+        store
+            .and_then(|store| store.build("rapport", "account", None))
+            .map_err(|e| e.to_string())
     }
 
     #[cfg(target_os = "android")]
     impl Store for OsStore {
         fn get(&self) -> Result<Option<String>, String> {
-            match std::fs::read_to_string(credential_file()?) {
-                Ok(value) => Ok(Some(value)),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-                Err(e) => Err(e.to_string()),
+            match entry()?.get_password() {
+                Ok(value) => return Ok(Some(value)),
+                Err(keyring_core::Error::NoEntry) => {}
+                Err(e) => return Err(e.to_string()),
             }
+            let Some(value) =
+                old_credential_file().and_then(|file| std::fs::read_to_string(file).ok())
+            else {
+                return Ok(None);
+            };
+            // Signed in before the update: moved once. When that fails the file stays, and so
+            // does the sign-in.
+            let _ = self.set(&value);
+            Ok(Some(value))
         }
 
         fn set(&self, value: &str) -> Result<(), String> {
-            let file = credential_file()?;
-            if let Some(dir) = file.parent() {
-                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            }
-            std::fs::write(file, value).map_err(|e| e.to_string())
+            entry()?.set_password(value).map_err(|e| e.to_string())?;
+            remove_old_file()
         }
 
         fn delete(&self) -> Result<(), String> {
-            match std::fs::remove_file(credential_file()?) {
-                Ok(()) => Ok(()),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            remove_old_file()?;
+            match entry()?.delete_credential() {
+                Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
                 Err(e) => Err(e.to_string()),
             }
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn remove_old_file() -> Result<(), String> {
+        match old_credential_file().map(std::fs::remove_file) {
+            Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
         }
     }
 }

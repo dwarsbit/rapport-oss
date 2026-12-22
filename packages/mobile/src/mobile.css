@@ -803,6 +803,23 @@ button.phone-plan-row:active {
   font-size: 14px;
   line-height: 1.45;
 }
+.phone-unsent {
+  max-height: 30vh;
+  margin: 0 0 14px;
+  padding: 4px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  list-style: none;
+}
+.phone-unsent li {
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.phone-unsent li + li {
+  border-top: 1px solid var(--border);
+}
 .phone-plans {
   display: grid;
   gap: 10px;
