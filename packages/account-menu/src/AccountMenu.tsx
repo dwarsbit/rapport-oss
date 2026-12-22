@@ -14,7 +14,7 @@ import {
   type AccountUsage,
   type MenuTranslator,
 } from "./format";
-import { CREDITS_PATH, planPath } from "./plans";
+import { CREDITS_PATH, planPath, usageLevel } from "./plans";
 import { SupportIcon, useContactSupport } from "./ContactSupport";
 import { UpgradeDialog } from "./UpgradeDialog";
 
@@ -167,29 +167,31 @@ function Meter({
   label,
   value,
   share,
-  full,
   note,
 }: {
   label: string;
   value: string;
-  share: number;
-  full: boolean;
-  /** Shown under the bar once it is full. */
+  /** The share used, 0 to 1; no bar without it. */
+  share?: number;
+  /** Shown under the bar once it is orange or red. */
   note?: string;
 }) {
+  const level = share === undefined ? undefined : usageLevel(share);
   return (
-    <div className="account-menu-meter" data-full={full ? "" : undefined}>
+    <div className="account-menu-meter" data-level={level}>
       <div className="account-menu-meter-head">
         <span className="account-menu-meter-label">{label}</span>
         <span className="account-menu-meter-value">{value}</span>
       </div>
-      <div className="account-menu-track">
-        <div
-          className="account-menu-fill"
-          style={{ width: `${Math.min(100, Math.max(2, share * 100))}%` }}
-        />
-      </div>
-      {full && note && <p className="account-menu-note">{note}</p>}
+      {share !== undefined && (
+        <div className="account-menu-track">
+          <div
+            className="account-menu-fill"
+            style={{ width: `${Math.min(100, Math.max(2, share * 100))}%` }}
+          />
+        </div>
+      )}
+      {level && note && <p className="account-menu-note">{note}</p>}
     </div>
   );
 }
@@ -204,21 +206,40 @@ function compileLabel(
   return t("Cloud compile today");
 }
 
-/** When cloud compile starts again: the date for a month or a week, midnight UTC for a day. */
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** When a limit resets: how long until then in the last week, before that the date (in UTC, as the server counts). */
+function resetNote(
+  resetsAt: string,
+  { t, tn, formatDate = activeFormatDate }: MenuTranslator,
+): string {
+  const at = new Date(resetsAt);
+  const left = at.getTime() - Date.now();
+  if (left < DAY) {
+    const hours = Math.max(1, Math.ceil(left / HOUR));
+    return tn(hours, "Resets in {count} hour", "Resets in {count} hours");
+  }
+  if (left < 7 * DAY) {
+    return tn(
+      Math.round(left / DAY),
+      "Resets in {count} day",
+      "Resets in {count} days",
+    );
+  }
+  const date = formatDate(at, { month: "long", day: "numeric", timeZone: "UTC" });
+  return t("Resets on {date}", { date });
+}
+
+/** When cloud compile resets; a server without periods starts again at midnight UTC. */
 function compileNote(
   compile: AccountUsage["compile"],
   translator: MenuTranslator,
 ): string {
-  const { t, formatDate = activeFormatDate } = translator;
   if ((compile.period === "month" || compile.period === "week") && compile.resetsAt) {
-    const date = formatDate(new Date(compile.resetsAt), {
-      ...(compile.period === "week" ? { weekday: "long" } : {}),
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-    return t("Starts again on {date}", { date });
+    return resetNote(compile.resetsAt, translator);
   }
+  const { t } = translator;
   return t("More from midnight UTC");
 }
 
@@ -244,14 +265,12 @@ export function UsageMeters({
           limit: formatBytes(storage.limitBytes, translator),
         })}
         share={storage.limitBytes > 0 ? storage.usedBytes / storage.limitBytes : 1}
-        full={storage.usedBytes >= storage.limitBytes}
       />
       {!compile.unlimited && (
         <Meter
           label={compileLabel(compile.period, translator)}
           value={t("{percent}% used", { percent: compile.usedPercent })}
           share={compile.usedPercent / 100}
-          full={compile.usedPercent >= 100}
           note={compileNote(compile, translator)}
         />
       )}
@@ -267,14 +286,11 @@ export function UsageMeters({
             )}
             share={
               assistant.credits.perMonth > 0
-                ? assistant.credits.monthLeft / assistant.credits.perMonth
-                : 0
+                ? 1 - assistant.credits.monthLeft / assistant.credits.perMonth
+                : 1
             }
-            full={assistant.credits.monthLeft <= 0}
             note={
-              assistant.credits.extra > 0
-                ? undefined
-                : t("New credits on the first of the month")
+              assistant.resetsAt ? resetNote(assistant.resetsAt, translator) : undefined
             }
           />
           {assistant.credits.extra > 0 && (
@@ -283,11 +299,6 @@ export function UsageMeters({
               value={t("{count} left", {
                 count: formatCredits(assistant.credits.extra, translator),
               })}
-              share={Math.min(
-                1,
-                assistant.credits.extra / (assistant.credits.perMonth || 1),
-              )}
-              full={false}
             />
           )}
         </>
@@ -297,7 +308,6 @@ export function UsageMeters({
             label={t("Assistant this month")}
             value={t("{percent}% used", { percent: assistant.usedPercent })}
             share={assistant.usedPercent / 100}
-            full={assistant.usedPercent >= 100}
             note={t("More from the first of the month")}
           />
         )

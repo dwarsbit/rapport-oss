@@ -15,7 +15,6 @@
     "one": "{left} of {count} credit left",
     "other": "{left} of {count} credits left"
   },
-  "AI credits left this month": "AI credits left this month",
   "{count} extra credits left": "{count} extra credits left",
   "Room for about {length} of transcription.": "Room for about {length} of transcription.",
   "0 min": "0 min",
@@ -972,11 +971,18 @@
   "Cloud compile this month": "Cloud compile this month",
   "Cloud compile this week": "Cloud compile this week",
   "Cloud compile today": "Cloud compile today",
-  "Starts again on {date}": "Starts again on {date}",
+  "Resets in {count} hours": {
+    "one": "Resets in {count} hour",
+    "other": "Resets in {count} hours"
+  },
+  "Resets in {count} days": {
+    "one": "Resets in {count} day",
+    "other": "Resets in {count} days"
+  },
+  "Resets on {date}": "Resets on {date}",
   "More from midnight UTC": "More from midnight UTC",
   "Storage": "Storage",
   "{percent}% used": "{percent}% used",
-  "New credits on the first of the month": "New credits on the first of the month",
   "Extra credits": "Extra credits",
   "{count} left": "{count} left",
   "Assistant this month": "Assistant this month",

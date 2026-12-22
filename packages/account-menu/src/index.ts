@@ -26,6 +26,7 @@ export {
   PLAN_CREDITS,
   PLAN_PRICES,
   readPlanChoice,
+  usageLevel,
   type PaidPlan,
   type PlanInterval,
   type PlanPrice,

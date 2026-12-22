@@ -39,6 +39,17 @@ export const CREDIT_EXAMPLES = {
   assistantQuestions: 300,
 } as const;
 
+/**
+ * How a usage bar is coloured by the share used, 0 to 1: orange (warning) from 80%, red
+ * (danger) from 90%, else the app's own colour.
+ */
+export function usageLevel(share: number): "warning" | "danger" | undefined {
+  // Shares come from divisions such as 1 - 0.3 / 3, which land just under the line.
+  const percent = Math.round(share * 1000) / 10;
+  if (percent >= 90) return "danger";
+  return percent >= 80 ? "warning" : undefined;
+}
+
 /** The account page's AI card with the dialog to buy credits open. */
 export const CREDITS_PATH = "/account?buy=credits#ai";
 

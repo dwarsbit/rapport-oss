@@ -212,8 +212,14 @@
 .account-menu-meter-value {
   font-variant-numeric: tabular-nums;
 }
-.account-menu-meter[data-full] .account-menu-meter-value {
-  color: var(--warning, oklch(66.6% 0.179 58.318));
+.account-menu-meter[data-level] {
+  --level: var(--warning, oklch(66.6% 0.179 58.318));
+}
+.account-menu-meter[data-level="danger"] {
+  --level: var(--destructive, oklch(57.7% 0.245 27.325));
+}
+.account-menu-meter[data-level] .account-menu-meter-value {
+  color: var(--level);
 }
 .account-menu-track {
   height: 4px;
@@ -227,8 +233,8 @@
   border-radius: 999px;
   background: var(--primary-fill, var(--primary));
 }
-.account-menu-meter[data-full] .account-menu-fill {
-  background: var(--warning, oklch(66.6% 0.179 58.318));
+.account-menu-meter[data-level] .account-menu-fill {
+  background: var(--level);
 }
 .account-menu-meter .account-menu-note {
   margin-top: 4px;

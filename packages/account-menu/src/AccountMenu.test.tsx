@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountCard, AccountMenu, type AccountMenuProps } from "./AccountMenu";
 import {
   formatBytes,
@@ -17,7 +17,12 @@ import { formatNumber, t } from "@scholarkit/i18n";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T12:00:00.000Z") });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   act(() => root?.unmount());
   host?.remove();
   root = null;
@@ -92,8 +97,102 @@ describe("AccountMenu", () => {
       }),
     });
     await open();
-    expect(host!.querySelectorAll(".account-menu-meter[data-full]")).toHaveLength(2);
+    expect(
+      host!.querySelectorAll(".account-menu-meter[data-level=danger]"),
+    ).toHaveLength(2);
     expect(text()).toContain("More from midnight UTC");
+  });
+
+  it("fills the AI bar with what is used, not with what is left", async () => {
+    const withCredits = (monthLeft: number, extra: number) => async () => ({
+      ...free,
+      plan: "pro",
+      assistant: {
+        usedPercent: 0,
+        resetsAt: "2027-01-01T00:00:00.000Z",
+        credits: { perMonth: 3, monthLeft, extra },
+      },
+    });
+    const ai = () =>
+      [...host!.querySelectorAll(".account-menu-meter")].find((meter) =>
+        meter.textContent!.includes("AI this month"),
+      )!;
+    const width = () =>
+      parseFloat(ai().querySelector<HTMLElement>(".account-menu-fill")!.style.width);
+    await render({ plan: "pro", loadUsage: withCredits(2.7, 2) });
+    await open();
+    expect(ai().textContent).toContain("2.7 of 3 credits left");
+    expect(width()).toBeCloseTo(10);
+    // Bought credits have no total to fill a bar against.
+    expect(text()).toContain("2 left");
+    expect(host!.querySelectorAll(".account-menu-fill")).toHaveLength(3);
+
+    act(() => root?.unmount());
+    await render({ plan: "pro", loadUsage: withCredits(0, 0) });
+    await open();
+    expect(width()).toBe(100);
+    expect(ai().getAttribute("data-level")).toBe("danger");
+    expect(ai().textContent).toContain("Resets on January 1");
+  });
+
+  it("turns orange from 80% used and red from 90%, and says when it resets", async () => {
+    const used = (percent: number) => async () => ({
+      ...free,
+      plan: "plus",
+      storage: { usedBytes: percent, limitBytes: 100 },
+      compile: {
+        usedPercent: percent,
+        period: "week" as const,
+        resetsAt: "2026-12-28T00:00:00.000Z",
+      },
+      assistant: {
+        usedPercent: percent,
+        resetsAt: "2027-01-01T00:00:00.000Z",
+        credits: { perMonth: 1, monthLeft: (100 - percent) / 100, extra: 0 },
+      },
+    });
+    const levels = () =>
+      [...host!.querySelectorAll(".account-menu-meter")].map((meter) =>
+        meter.getAttribute("data-level"),
+      );
+    for (const [percent, level] of [
+      [79, null],
+      [80, "warning"],
+      [89, "warning"],
+      [90, "danger"],
+      [100, "danger"],
+    ] as const) {
+      await render({ plan: "plus", loadUsage: used(percent) });
+      await open();
+      expect(levels()).toEqual([level, level, level]);
+      expect(text().includes("Resets")).toBe(level !== null);
+      act(() => root?.unmount());
+    }
+  });
+
+  it("says how long until a limit resets in the last week, else the date", async () => {
+    for (const [resetsAt, note] of [
+      ["2027-01-01T00:00:00.000Z", "Resets on January 1"],
+      ["2026-12-29T12:00:00.000Z", "Resets on December 29"],
+      ["2026-12-28T00:00:00.000Z", "Resets in 6 days"],
+      ["2026-12-25T12:00:00.000Z", "Resets in 3 days"],
+      ["2026-12-23T12:00:00.000Z", "Resets in 1 day"],
+      ["2026-12-23T00:00:00.000Z", "Resets in 12 hours"],
+      ["2026-12-22T12:20:00.000Z", "Resets in 1 hour"],
+    ] as const) {
+      await render({
+        plan: "plus",
+        loadUsage: async () => ({
+          ...free,
+          compile: { usedPercent: 85, period: "week", resetsAt },
+        }),
+      });
+      await open();
+      expect(
+        host!.querySelector(".account-menu-meter .account-menu-note")?.textContent,
+      ).toBe(note);
+      act(() => root?.unmount());
+    }
   });
 
   it("names the plan's compile period and hides what is unlimited", async () => {
@@ -109,7 +208,7 @@ describe("AccountMenu", () => {
     });
     await open();
     expect(text()).toContain("Cloud compile this month");
-    expect(text()).toContain("Starts again on January 1");
+    expect(text()).toContain("Resets on January 1");
     expect(text()).toContain("1 of 1 active review link");
 
     act(() => root?.unmount());
@@ -121,14 +220,14 @@ describe("AccountMenu", () => {
         compile: {
           usedPercent: 100,
           period: "week",
-          resetsAt: "2026-12-21T00:00:00.000Z",
+          resetsAt: "2026-12-28T00:00:00.000Z",
         },
         reviewLinks: { count: 4, limit: null },
       }),
     });
     await open();
     expect(text()).toContain("Cloud compile this week");
-    expect(text()).toContain("Starts again on Monday, December 21");
+    expect(text()).toContain("Resets in 6 days");
     expect(text()).not.toContain("review link");
 
     act(() => root?.unmount());

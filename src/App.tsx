@@ -15,7 +15,7 @@ import {
   SupportProvider,
   systemDetails,
 } from "@scholarkit/account-menu";
-import { CREDITS_PATH } from "@scholarkit/account-menu/plans";
+import { CREDITS_PATH, usageLevel } from "@scholarkit/account-menu/plans";
 import {
   accountPage,
   dashboardPage,
@@ -362,6 +362,12 @@ function Usage({ list, plan }: { list: RecordingList; plan?: string }) {
   const { used, limit } = list.minutes;
   const { credits } = list;
   const left = Math.max(0, limit - used);
+  /** The share of the month's credits used, 0 to 1. */
+  const share =
+    credits && credits.perMonth > 0
+      ? Math.min(1, Math.max(0, 1 - credits.monthLeft / credits.perMonth))
+      : 1;
+  const level = usageLevel(share);
   const paid = plan === "plus" || plan === "pro";
   return (
     <section className="mx-1 mt-5 rounded-lg border bg-card p-3 text-xs">
@@ -386,16 +392,20 @@ function Usage({ list, plan }: { list: RecordingList; plan?: string }) {
           <div
             className="mt-2 h-1 overflow-hidden rounded-full bg-muted"
             role="meter"
-            aria-label={t("AI credits left this month")}
+            aria-label={t("AI this month")}
             aria-valuemin={0}
             aria-valuemax={credits.perMonth}
-            aria-valuenow={Math.min(credits.monthLeft, credits.perMonth)}
+            aria-valuenow={Math.max(0, credits.perMonth - credits.monthLeft)}
           >
             <div
-              className="h-full rounded-full bg-primary-fill"
-              style={{
-                width: `${credits.perMonth > 0 ? Math.min(100, (credits.monthLeft / credits.perMonth) * 100) : 0}%`,
-              }}
+              className={`h-full rounded-full ${
+                level === "danger"
+                  ? "bg-destructive"
+                  : level === "warning"
+                    ? "bg-warning"
+                    : "bg-primary-fill"
+              }`}
+              style={{ width: `${share * 100}%` }}
             />
           </div>
           {credits.extra > 0 && (

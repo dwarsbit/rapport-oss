@@ -16,7 +16,6 @@
     "many": "Quedan {left} de {count} créditos",
     "other": "Quedan {left} de {count} créditos"
   },
-  "AI credits left this month": "Créditos de IA que quedan este mes",
   "{count} extra credits left": "Quedan {count} créditos extra",
   "Room for about {length} of transcription.": "Da para unos {length} de transcripción.",
   "0 min": "0 min",
@@ -999,11 +998,20 @@
   "Cloud compile this month": "Compilación en la nube este mes",
   "Cloud compile this week": "Compilación en la nube esta semana",
   "Cloud compile today": "Compilación en la nube hoy",
-  "Starts again on {date}": "Se reinicia el {date}",
+  "Resets in {count} hours": {
+    "one": "Se reinicia en {count} hora",
+    "many": "Se reinicia en {count} horas",
+    "other": "Se reinicia en {count} horas"
+  },
+  "Resets in {count} days": {
+    "one": "Se reinicia en {count} día",
+    "many": "Se reinicia en {count} días",
+    "other": "Se reinicia en {count} días"
+  },
+  "Resets on {date}": "Se reinicia el {date}",
   "More from midnight UTC": "Más a partir de medianoche UTC",
   "Storage": "Almacenamiento",
   "{percent}% used": "{percent} % usado",
-  "New credits on the first of the month": "Créditos nuevos el primer día del mes",
   "Extra credits": "Créditos extra",
   "{count} left": "Quedan {count}",
   "Assistant this month": "Asistente este mes",

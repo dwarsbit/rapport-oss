@@ -26,3 +26,5 @@
 - **Subtitles**: the WebVTT and SubRip downloads show a sentence at a time, on two lines at most, also when one person talks for a long time, as in a lecture. A long stretch by one speaker becomes a new turn about every half minute, so the transcript keeps its times.
 - **Android**: your sign-in is encrypted by the phone's own key store, and nothing from Rapport goes into a Google backup or to a new phone.
 - **Sending from the phone**: before the first recording is sent, Rapport asks if it may go to Mistral, which transcribes it in the EU. **Send recordings to Mistral** in **Settings** turns it off again; recordings then wait on the phone.
+- **AI credits**: the bar for this month's AI fills up as you use credits, like the bars for storage and cloud compile. It showed what was left, so it looked full when you had hardly used any.
+- **Usage bars**: storage, cloud compile and AI credits turn orange from 80% used and red from 90%. From 80%, the account menu says when your credits or cloud compile reset, such as **Resets in 3 days**.
