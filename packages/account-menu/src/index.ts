@@ -8,6 +8,7 @@ export {
   type MenuAccount,
   type MenuAction,
 } from "./AccountMenu";
+export { AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
 export {
   formatBytes,
   formatCredits,

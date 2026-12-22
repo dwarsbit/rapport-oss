@@ -290,6 +290,143 @@
   margin: 4px 8px;
 }
 
+/* The app's icon at the top left, and its list of Scholarkit's apps. */
+.app-switcher {
+  position: relative;
+  flex: none;
+  margin-right: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.app-switcher-trigger {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.app-switcher-trigger:hover {
+  opacity: 0.8;
+}
+.app-switcher-trigger[aria-expanded="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--tint-edge, var(--accent));
+}
+.app-switcher-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.app-switcher[data-place="header"] {
+  margin-right: 0;
+}
+.app-switcher[data-place="header"] .app-switcher-trigger {
+  width: 28px;
+  height: 28px;
+}
+.app-switcher[data-place="header"] .app-switcher-trigger:hover,
+.app-switcher[data-place="header"] .app-switcher-trigger[aria-expanded="true"] {
+  background: var(--accent);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.app-switcher-card {
+  position: absolute;
+  z-index: 40;
+  /* Clear of a second line under the name, such as Binder's question. */
+  top: calc(100% + 13px);
+  left: -6px;
+  width: 284px;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--card-foreground));
+  box-shadow: var(--pop-shadow, 0 8px 24px oklch(0 0 0 / 12%), 0 0 0 1px var(--border));
+  text-align: left;
+}
+.app-switcher[data-place="header"] .app-switcher-card {
+  top: calc(100% + 8px);
+}
+.app-switcher-item {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.app-switcher-item[data-first] {
+  min-height: 34px;
+}
+.app-switcher-item:hover,
+.app-switcher-item:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+.app-switcher-item svg {
+  flex: none;
+}
+.app-switcher-icon {
+  width: 28px;
+  height: 28px;
+}
+.app-switcher-icon[data-kit] {
+  width: 20px;
+  height: 20px;
+  margin: 0 4px;
+  border-radius: 23%;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.app-switcher-folder {
+  width: 16px;
+  height: 16px;
+  margin: 0 6px;
+  color: var(--muted-foreground);
+}
+.app-switcher-text {
+  min-width: 0;
+  flex: 1;
+}
+.app-switcher-name,
+.app-switcher-about {
+  display: block;
+}
+.app-switcher-name {
+  font-weight: 550;
+}
+.app-switcher-about {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.app-switcher-check {
+  color: var(--tint, var(--primary));
+}
+.app-switcher-external {
+  color: var(--muted-foreground);
+}
+.app-switcher-sep {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
 /* The upgrade dialog: the feature, the plan's price, what it adds and Get Plus or Get Pro. */
 .upgrade-dialog {
   width: 460px;

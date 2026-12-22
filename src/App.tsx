@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Menu, Pencil, Plus, Settings as SettingsIcon } from "lucide-react";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
-import { AppLoading, HomeMark } from "@scholarkit/editor/components/AppShell";
+import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { BUTTON, messageOf } from "@scholarkit/editor/components/Dialog";
 import type { Account, ServerProject } from "@scholarkit/editor/lib/account";
 import { cn } from "@scholarkit/editor/lib/cn";
 import {
+  AppSwitcher,
   AccountCard,
   AccountMenu,
   FeedbackProvider,
@@ -16,11 +17,7 @@ import {
   systemDetails,
 } from "@scholarkit/account-menu";
 import { CREDITS_PATH, usageLevel } from "@scholarkit/account-menu/plans";
-import {
-  accountPage,
-  dashboardPage,
-  signInPage,
-} from "@scholarkit/account-menu/addresses";
+import { accountPage, signInPage } from "@scholarkit/account-menu/addresses";
 import { server, toCheck, type Recording, type RecordingList } from "@/lib/server";
 import { go, pathOf, subscribeToAddress, viewOf, type View } from "@/lib/views";
 import { hoursOf, lengthOf } from "@/lib/format";
@@ -179,9 +176,9 @@ export function App() {
           <div className="scrim" onClick={() => setNavOpen(false)} />
           <aside className="sidebar">
             <div className="flex h-11 flex-none items-center gap-1 px-2 text-sm font-semibold">
-              <HomeMark href={dashboardPage()} label={t("Scholarkit home")}>
+              <AppSwitcher app="rapport">
                 <Mark className="size-[22px]" />
-              </HomeMark>
+              </AppSwitcher>
               <span>{APP_NAME}</span>
             </div>
             <div className="px-1 pt-1 pb-3">

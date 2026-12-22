@@ -24,7 +24,7 @@ export function StartPage({
   mark: ReactNode;
   /** Such as "New binder". */
   title: string;
-  /** Top left: the small app icon that goes to the Scholarkit home, in the browser. */
+  /** Top left: the app's icon with the list of Scholarkit's apps, in the browser. */
   corner?: ReactNode;
   /** Top right: the account menu, or Sign in. */
   account?: ReactNode;
