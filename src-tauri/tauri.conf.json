@@ -61,7 +61,7 @@
     "longDescription": "Rapport records interviews, focus groups and lectures on your phone, also with the screen locked, and sends them to be transcribed into your Binder binders.",
     "copyright": "Copyright (c) 2026 Leon",
     "iOS": {
-      "minimumSystemVersion": "16.0"
+      "minimumSystemVersion": "16.2"
     }
   }
 }

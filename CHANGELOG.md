@@ -25,3 +25,4 @@
 - **Contact support** is in Rapport's Help menu, as in the other apps.
 - **Subtitles**: the WebVTT and SubRip downloads show a sentence at a time, on two lines at most, also when one person talks for a long time, as in a lecture. A long stretch by one speaker becomes a new turn about every half minute, so the transcript keeps its times.
 - **Android**: your sign-in is encrypted by the phone's own key store, and nothing from Rapport goes into a Google backup or to a new phone.
+- **Sending from the phone**: before the first recording is sent, Rapport asks if it may go to Mistral, which transcribes it in the EU. **Send recordings to Mistral** in **Settings** turns it off again; recordings then wait on the phone.

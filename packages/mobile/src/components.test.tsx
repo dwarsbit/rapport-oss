@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AiConsentRow, AiConsentSheet } from "./AiConsent";
+import { aiAllowed, setAiAllowed, withAiConsent } from "./ai-consent";
 import { CheckBox, Chips, Switch } from "./Parts";
 import { AnswerFoot, SharedActions } from "./Report";
 import { Sheet } from "./Sheet";
@@ -53,6 +55,21 @@ describe("TabBar", () => {
 });
 
 describe("Sheet", () => {
+  it("opens above an app's own dialog", () => {
+    const settings = document.createElement("dialog");
+    document.body.append(settings);
+    settings.showModal();
+    const page = mount(
+      <Sheet title="Upgrade your plan" onClose={() => {}}>
+        <p>Plus or Pro</p>
+      </Sheet>,
+    );
+    settings.remove();
+    const layer = page.querySelector<HTMLDialogElement>("dialog.phone-sheet-layer");
+    expect(layer?.open).toBe(true);
+    expect(layer?.textContent).toContain("Plus or Pro");
+  });
+
   it("is a labelled dialog that closes on Cancel, the scrim and Escape", () => {
     const onClose = vi.fn();
     const shown = mount(
@@ -280,5 +297,60 @@ describe("SharedActions", () => {
     mount(<SharedActions shared={{ by: "Sam", report: vi.fn() }} words={words} />);
     expect(document.body.textContent).not.toContain("Leave this binder");
     expect(document.body.textContent).toContain("Report this binder");
+  });
+});
+
+describe("AiConsentSheet", () => {
+  const refused = new Error("refused");
+  const button = (label: string) =>
+    [...host!.querySelectorAll("button")].find((one) => one.textContent === label)!;
+  afterEach(() => setAiAllowed(false));
+
+  it("asks once before a request, and sends it after Allow", async () => {
+    const send = vi.fn((text: string) => Promise.resolve(text.length));
+    const ask = withAiConsent(send, () => refused);
+    const shown = mount(<AiConsentSheet use="sources" openLink={() => {}} />);
+    expect(shown.querySelector("[role=dialog]")).toBeNull();
+    let answers!: Promise<number[]>;
+    act(() => {
+      answers = Promise.all([ask("one"), ask("three")]);
+    });
+    expect(shown.querySelectorAll("[role=dialog]")).toHaveLength(1);
+    expect(shown.textContent).toContain("Mistral");
+    expect(send).not.toHaveBeenCalled();
+    act(() => button("Allow and ask").click());
+    expect(await answers).toEqual([3, 5]);
+    expect(shown.querySelector("[role=dialog]")).toBeNull();
+    expect(await ask("again")).toBe(5);
+  });
+
+  it("sends nothing after Not now, and asks again the next time", async () => {
+    const send = vi.fn(() => Promise.resolve());
+    const ask = withAiConsent(send, () => refused);
+    const shown = mount(<AiConsentSheet use="course" openLink={() => {}} />);
+    let answer!: Promise<unknown>;
+    act(() => {
+      answer = ask().catch((error: unknown) => error);
+    });
+    act(() => button("Not now").click());
+    expect(await answer).toBe(refused);
+    expect(send).not.toHaveBeenCalled();
+    expect(aiAllowed()).toBe(false);
+    act(() => {
+      answer = ask().catch((error: unknown) => error);
+    });
+    expect(shown.querySelector("[role=dialog]")).not.toBeNull();
+    act(() => button("Not now").click());
+    await answer;
+  });
+
+  it("is turned off again in Settings", () => {
+    setAiAllowed(true);
+    const shown = mount(<AiConsentRow use="recording" />);
+    const toggle = shown.querySelector("[role=switch]") as HTMLButtonElement;
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(aiAllowed()).toBe(false);
   });
 });

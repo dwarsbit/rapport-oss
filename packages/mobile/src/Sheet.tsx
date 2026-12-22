@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { t } from "@scholarkit/i18n";
 
 /**
@@ -11,6 +18,7 @@ export function Sheet({
   onClose,
   action,
   closeLabel,
+  question,
   children,
 }: {
   title: string;
@@ -19,10 +27,20 @@ export function Sheet({
   action?: ReactNode;
   /** The close button's words, where there is nothing left to cancel. */
   closeLabel?: string;
+  /** A question with its answers as buttons: the title large, and no Cancel beside it. */
+  question?: boolean;
   children: ReactNode;
 }) {
   const heading = useId();
   const sheet = useRef<HTMLDivElement>(null);
+
+  // An app's own dialog (Waypoint's Settings) is above everything on the page and keeps the rest
+  // from being tapped. A sheet that opens from one is a dialog too, so it is above that.
+  const over = useRef<HTMLDialogElement>(null);
+  const [aboveDialog] = useState(() => document.querySelector("dialog[open]") !== null);
+  useLayoutEffect(() => {
+    if (over.current && !over.current.open) over.current.showModal();
+  }, []);
 
   // The latest onClose, so a new one each render doesn't move the focus back to the sheet.
   const close = useRef(onClose);
@@ -45,8 +63,8 @@ export function Sheet({
     };
   }, []);
 
-  return (
-    <div className="phone-sheet-layer">
+  const content = (
+    <>
       <div className="phone-scrim" onClick={onClose} />
       <div
         ref={sheet}
@@ -57,15 +75,35 @@ export function Sheet({
         className="phone-sheet"
       >
         <div className="phone-grab" aria-hidden />
-        <div className="phone-sheet-head">
-          <button type="button" className="phone-link" onClick={onClose}>
-            {closeLabel ?? t("Cancel")}
-          </button>
-          <h2 id={heading}>{title}</h2>
-          <span className="phone-sheet-action">{action}</span>
-        </div>
+        {question ? (
+          <h2 id={heading} className="phone-sheet-question">
+            {title}
+          </h2>
+        ) : (
+          <div className="phone-sheet-head">
+            <button type="button" className="phone-link" onClick={onClose}>
+              {closeLabel ?? t("Cancel")}
+            </button>
+            <h2 id={heading}>{title}</h2>
+            <span className="phone-sheet-action">{action}</span>
+          </div>
+        )}
         <div className="phone-sheet-body">{children}</div>
       </div>
-    </div>
+    </>
+  );
+  return aboveDialog ? (
+    <dialog
+      ref={over}
+      className="phone-sheet-layer"
+      role="presentation"
+      // Escape closes it through onClose, above.
+      onCancel={(event) => event.preventDefault()}
+      onClose={onClose}
+    >
+      {content}
+    </dialog>
+  ) : (
+    <div className="phone-sheet-layer">{content}</div>
   );
 }

@@ -22,14 +22,13 @@ struct RecordingAttributes: ActivityAttributes {
   var labels: [String]
 }
 
-/// The Live Activity of the recording that runs, from Start to Stop. iOS 16.1 shows it; the
-/// buttons need iOS 17 (`RecordingIntents.swift`). It fails quietly where Live Activities are off.
+/// The Live Activity of the recording that runs, from Start to Stop. The buttons need iOS 17
+/// (`RecordingIntents.swift`). It fails quietly where Live Activities are off.
 final class LiveRecording {
-  /// An `Activity<RecordingAttributes>`, typed loosely so the plugin builds for iOS 16.0.
-  private var activity: Any?
+  private var activity: Activity<RecordingAttributes>?
 
   func start(name: String, labels: [String], state: RecordingAttributes.ContentState) {
-    guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
     end()
     let attributes = RecordingAttributes(name: name, labels: labels)
     activity = try? Activity.request(
@@ -37,21 +36,18 @@ final class LiveRecording {
   }
 
   func update(_ state: RecordingAttributes.ContentState) {
-    guard #available(iOS 16.2, *), let activity = activity as? Activity<RecordingAttributes>
-    else { return }
+    guard let activity = activity else { return }
     Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
   }
 
   func end() {
-    guard #available(iOS 16.2, *), let activity = activity as? Activity<RecordingAttributes>
-    else { return }
+    guard let activity = activity else { return }
     self.activity = nil
     Task { await activity.end(nil, dismissalPolicy: .immediate) }
   }
 
   /// Ends what an earlier run of the app left on the lock screen, for example after a crash.
   static func endLeftOver() {
-    guard #available(iOS 16.2, *) else { return }
     for activity in Activity<RecordingAttributes>.activities {
       Task { await activity.end(nil, dismissalPolicy: .immediate) }
     }

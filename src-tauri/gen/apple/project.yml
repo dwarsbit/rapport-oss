@@ -1,0 +1,145 @@
+name: rapport
+options:
+  bundleIdPrefix: com.dwarsbit.rapport
+  deploymentTarget:
+    iOS: 16.2
+fileGroups: [../../src]
+configs:
+  debug: debug
+  release: release
+settingGroups:
+  app:
+    base:
+      PRODUCT_NAME: Rapport
+      PRODUCT_BUNDLE_IDENTIFIER: com.dwarsbit.rapport
+targetTemplates:
+  app:
+    type: application
+    sources:
+      - path: Sources
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      groups: [app]
+targets:
+  rapport_iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      # Exclude what a build leaves (static libs, folders): regenerating with xcodegen after it
+      # otherwise turns the per-configuration libapp.a copies into colliding
+      # resources ("Multiple commands produce …/libapp.a"). They are linked
+      # via LIBRARY_SEARCH_PATHS, never bundled as resources.
+      - path: Externals
+        excludes: ["*"]
+      - path: rapport_iOS
+      # The lock screen's buttons run in the app, where the recorder listens.
+      - path: ../../ios/RecordingWidget/RecordingIntents.swift
+      # Apple's privacy manifest: copied into the app bundle.
+      - path: ../../ios/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: assets
+        buildPhase: resources
+        type: folder
+      - path: LaunchScreen.storyboard
+    info:
+      path: rapport_iOS/Info.plist
+      properties:
+        LSRequiresIPhoneOS: true
+        UILaunchStoryboardName: LaunchScreen
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        # iPhone only, upright (as Info.ios.plist says).
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        # Kept here so `xcodegen generate` doesn't drop them from Info.plist.
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiresFullScreen: true
+        UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
+        NSMicrophoneUsageDescription: Rapport records interviews and lectures with the microphone, to transcribe them into your binders.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [com.dwarsbit.rapport]
+            CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER).com.dwarsbit.rapport
+    entitlements:
+      path: rapport_iOS/rapport_iOS.entitlements
+      properties:
+        # Pushes (APNs). App Store builds get "production" from their provisioning profile.
+        aps-environment: development
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      base:
+        ENABLE_BITCODE: false
+        # iPhone only: no iPad build.
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ARCHS: [arm64]
+        VALID_ARCHS: arm64 
+        LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        LIBRARY_SEARCH_PATHS[arch=arm64]: $(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+      groups: [app]
+    dependencies:
+      - target: RecordingWidget
+      - framework: libapp.a
+        embed: false
+      - sdk: CoreGraphics.framework
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: UIKit.framework
+      - sdk: WebKit.framework
+    preBuildScripts:
+      - script: |
+          pnpm tauri ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${ARCHS:?}
+        name: Build Rust Code
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
+          - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # The running recording on the lock screen and in the Dynamic Island.
+  RecordingWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../../ios/RecordingWidget
+    info:
+      path: ../../ios/RecordingWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Rapport
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: RecordingWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.dwarsbit.rapport.RecordingWidget
+        DEVELOPMENT_TEAM: $(APPLE_DEVELOPMENT_TEAM)
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+    dependencies:
+      - sdk: ActivityKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+    postBuildScripts:
+      # Tauri sets the version in the app's Info.plist only; Apple wants the same one here.
+      - name: Version of the app
+        script: |
+          for key in CFBundleShortVersionString CFBundleVersion; do
+            value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$PROJECT_DIR/rapport_iOS/Info.plist")
+            /usr/libexec/PlistBuddy -c "Set :$key $value" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          done
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)

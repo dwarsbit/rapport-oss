@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ServerError } from "@scholarkit/editor/lib/account";
+import { aiAllowed, useAiAllowed } from "@scholarkit/mobile";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { network, removeImport, uploadPart } from "@/lib/phone-send";
 import {
@@ -21,7 +22,7 @@ const MOBILE_DATA = "rapport.mobile-data";
 export const sendsOverMobileData = () => localStorage.getItem(MOBILE_DATA) !== "no";
 
 /** Why nothing is sent right now, when the phone waits. */
-export type Waiting = "connection" | "wifi" | null;
+export type Waiting = "allowed" | "connection" | "wifi" | null;
 
 /**
  * Sends the recordings put on their way, one at a time, while the app is open: each part is made
@@ -49,6 +50,7 @@ export function useSending({
     sent.current = onSent;
   });
   const [wake, setWake] = useState(0);
+  const allowed = useAiAllowed();
 
   const setQueue = useCallback((change: (list: Sending[]) => Sending[]) => {
     current.current = change(current.current);
@@ -132,6 +134,8 @@ export function useSending({
           setWaiting(null);
           return;
         }
+        // Turned off in Settings after it was put on its way: it waits here.
+        if (!aiAllowed()) return setWaiting("allowed");
         const net = await network().catch(() => ({ online: true, metered: false }));
         if (!net.online) return setWaiting("connection");
         if (net.metered && !mobile.current) return setWaiting("wifi");
@@ -182,7 +186,7 @@ export function useSending({
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", again);
     };
-  }, [queue, run, wake, waiting]);
+  }, [queue, run, wake, waiting, allowed]);
 
   return {
     queue,

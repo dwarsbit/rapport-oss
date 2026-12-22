@@ -6,7 +6,7 @@ let package = Package(
   name: "tauri-plugin-recorder",
   platforms: [
     .macOS(.v10_13),
-    .iOS(.v16),
+    .iOS("16.2"),
   ],
   products: [
     .library(

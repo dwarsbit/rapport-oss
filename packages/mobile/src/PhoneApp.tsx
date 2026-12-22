@@ -4,6 +4,7 @@ import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { StartSection } from "@scholarkit/editor/components/StartPage";
 import type { Account } from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
+import { setAiAllowed } from "./ai-consent";
 import { Sheet } from "./Sheet";
 import { clearCopies, sendCopies, type KeptCopies } from "./sign-out";
 import { SignInScreen } from "./SignInScreen";
@@ -373,6 +374,8 @@ export function PhoneAccountApp(props: PhoneAccountAppProps) {
         account,
         onSignOut: async () => {
           await props.account.signOut();
+          // The next account on this phone is asked itself.
+          setAiAllowed(false);
           setAccount(null);
         },
       })}

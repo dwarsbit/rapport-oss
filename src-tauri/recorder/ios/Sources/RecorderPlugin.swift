@@ -166,7 +166,7 @@ class RecorderPlugin: Plugin {
   func dir(_ id: String) -> URL { root().appendingPathComponent(id, isDirectory: true) }
 
   func save(_ session: Session) {
-    let dir = dir(session.id)
+    let dir = self.dir(session.id)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     if let data = try? JSONEncoder().encode(session) {
       try? data.write(to: dir.appendingPathComponent("session.json"), options: .atomic)

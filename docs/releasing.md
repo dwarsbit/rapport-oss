@@ -40,19 +40,18 @@ Each store takes a build number only once, and the number comes from the version
 14000 on Android). A fix to a phone build always ships as the next Rapport version.
 
 Until these secrets are set in dwarsbit/rapport-oss, the phone jobs only build (the iPhone one for
-the Simulator) and upload nothing. The iPhone job builds once the iOS project is in
-`src-tauri/gen/apple` (see [the iPhone project](#the-iphone-project)); until then it skips with a
-warning.
+the Simulator) and upload nothing.
 
-| Secret                                                            | What                                                                                                                                                                             |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_P8`           | App Store Connect API key (Users and Access, Integrations, Team keys, Admin role): Issuer ID, Key ID and the `.p8` file's text. Xcode signs with it and `altool` uploads with it |
-| `APPLE_DEVELOPMENT_TEAM`                                          | The Team ID of the Dwarsbit developer account                                                                                                                                    |
-| `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | The upload key: `base64 -i upload.jks`, its alias and password. The build writes `src-tauri/gen/android/keystore.properties` from them                                           |
-| `PLAY_SERVICE_ACCOUNT_JSON`                                       | A Google Cloud service account's JSON key, added in Play Console with release rights for Rapport                                                                                 |
-| `GOOGLE_SERVICES_JSON`                                            | Firebase's `google-services.json` for `com.dwarsbit.rapport`, for push on Android                                                                                                |
+| Secret                                                                      | What                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_P8`                     | App Store Connect API key (Users and Access, Integrations, Team keys, App Manager role): Issuer ID, Key ID and the `.p8` file's text. Xcode makes the provisioning profiles with it and `altool` uploads with it                 |
+| `APPLE_DISTRIBUTION_CERTIFICATE`, `APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD` | The Apple Distribution certificate with its key, exported from Xcode as a `.p12` file: the file in base64, and its password. All phone apps use the same one; it's valid for a year. Without it the API key needs the Admin role |
+| `APPLE_DEVELOPMENT_TEAM`                                                    | The Team ID of the Dwarsbit developer account                                                                                                                                                                                    |
+| `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`           | The upload key: `base64 -i upload.jks`, its alias and password. The build writes `src-tauri/gen/android/keystore.properties` from them                                                                                           |
+| `PLAY_SERVICE_ACCOUNT_JSON`                                                 | A Google Cloud service account's JSON key, added in Play Console with release rights for Rapport                                                                                                                                 |
+| `GOOGLE_SERVICES_JSON`                                                      | Firebase's `google-services.json` for `com.dwarsbit.rapport`, for push on Android                                                                                                                                                |
 
-`scripts/play/upload-keys.mjs` in Scholarkit makes the upload key and stores its three secrets; docs/google-play.md there covers it, the products and the store page.
+`scripts/play/upload-keys.mjs` in Scholarkit makes the upload key and stores its three secrets; docs/google-play.md there covers it, the products and the store page. docs/app-store.md covers the same for Apple: the certificate, the products and the store page.
 
 Google wants the first build of a new app uploaded by hand: take the `.aab` from the run's
 downloads and upload it in Play Console under Testing, Internal testing. While the app is a draft,
@@ -63,9 +62,6 @@ Play asks every app that records in the background to declare it: in Play Consol
 Foreground service permissions, choose **Microphone** and link a short video of a recording that
 goes on with the screen off. Apple's review asks the same in the review notes: say that the
 microphone records in the background only while the person records an interview or a lecture.
-
-The phone icons come from `assets/phone-icon.json`: run `pnpm icons:phone` after changing them,
-or after `pnpm tauri ios init`.
 
 Before you submit a version for review, open **Admin → Store review** on the account pages. It has
 two accounts, both with samples for every app: one on Free for Apple, one on Pro for Google. Choose
@@ -78,18 +74,18 @@ deletion question.
 
 ## The iPhone project
 
-`src-tauri/gen/apple` is made on a Mac, once, with `pnpm tauri ios init`. Then, in its
-`project.yml`, as in Waypoint's:
+`src-tauri/gen/apple` was made with `pnpm tauri ios init` and is kept in Git. Change it in its
+`project.yml`, never in Xcode, and run `xcodegen generate` there afterwards (`brew install xcodegen`;
+make the empty folders `assets` and `Externals` first in a fresh clone).
 
-- iPhone only, iOS 16 or later, upright; the app's `Info.plist` keeps the keys of
-  `src-tauri/Info.ios.plist` under `info.properties` (`xcodegen generate` drops them otherwise),
-  with `UIBackgroundModes: [audio]`, `NSSupportsLiveActivities: true` and the sign-in's URL scheme
-  `com.dwarsbit.rapport`.
-- The entitlement `aps-environment: development`, for the transcript-ready notification.
-- `src-tauri/ios/PrivacyInfo.xcprivacy` copied into the app bundle (`buildPhase: resources`).
-- A widget extension target `RecordingWidget` (`type: app-extension`, bundle ID
-  `com.dwarsbit.rapport.RecordingWidget`, `src-tauri/ios/RecordingWidget`, embedded in the app),
-  for the Live Activity on the lock screen. `RecordingIntents.swift` is in the app target too:
-  iOS runs the buttons' intents in the app, where the recorder plugin listens.
+- iPhone only, iOS 16.2 or later, upright. The keys of `src-tauri/Info.ios.plist` are also under
+  `info.properties`, or `xcodegen generate` drops them.
+- `RecordingWidget`, an app extension (`com.dwarsbit.rapport.RecordingWidget`,
+  `src-tauri/ios/RecordingWidget`), is the running recording on the lock screen.
+  `RecordingIntents.swift` is in the app target too: iOS runs the buttons' intents in the app, where
+  the recorder plugin listens.
+- The entitlement `aps-environment` is for the transcript-ready notification.
+- `src-tauri/ios/PrivacyInfo.xcprivacy` is Apple's privacy manifest, the same as the answers in App
+  Store Connect.
 
-Then run `pnpm icons:phone` and build once for the Simulator before you commit it.
+The icons come from `assets/phone-icon.json`: run `pnpm icons:phone` after changing them.

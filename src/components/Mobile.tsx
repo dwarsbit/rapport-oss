@@ -7,6 +7,8 @@ import type { Account, ServerProject } from "@scholarkit/editor/lib/account";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { t, tn } from "@scholarkit/i18n";
 import {
+  AiConsentRow,
+  AiConsentSheet,
   HeaderButton,
   PhoneAccountApp,
   PhoneHeader,
@@ -18,6 +20,7 @@ import {
   TabBar,
   loadPhoneStore,
   usePurchases,
+  askAiConsent,
   type PhoneStore,
   type Tab,
 } from "@scholarkit/mobile";
@@ -330,8 +333,14 @@ function OpenRapport({
     setSendBinder(before ? before.details.binder : goesTo);
     setSendFor({ recording: kept, from });
   };
-  const sendNow = (details: SendDetails) => {
+  const sendNow = async (details: SendDetails) => {
     if (!sendFor) return;
+    // Without a yes to Mistral, it stays on the phone, as with "Keep on this phone for now".
+    if (!(await askAiConsent())) {
+      setSendFor(null);
+      setTab("recordings");
+      return;
+    }
     sending.send(sendFor.recording, sendFor.from, details);
     setSendFor(null);
     setTab("recordings");
@@ -562,6 +571,9 @@ function OpenRapport({
                 recordings={
                   <>
                     <li>
+                      <AiConsentRow use="recording" />
+                    </li>
+                    <li>
                       <div className="phone-row">
                         <span className="flex-1">{t("Send over mobile data")}</span>
                         <Switch
@@ -597,7 +609,7 @@ function OpenRapport({
                   </>
                 }
                 recordingsNote={t(
-                  "A recording leaves this phone once it has reached the server.",
+                  "Mistral transcribes recordings in the EU. A recording leaves this phone once it has reached our server.",
                 )}
                 usage={
                   list && list.minutes.limit > 0
@@ -626,7 +638,7 @@ function OpenRapport({
                 }
                 onPickBinder={() => setPicking("send")}
                 lastIn={lastIn}
-                onSend={sendNow}
+                onSend={(details) => void sendNow(details)}
                 onKeep={() => {
                   setSendFor(null);
                   setTab("recordings");
@@ -684,6 +696,7 @@ function OpenRapport({
               />
             )}
             {purchases.sheets}
+            <AiConsentSheet use="recording" openLink={openLink} />
           </div>
         )}
       </UpgradeProvider>
@@ -720,6 +733,8 @@ function noteOf(entry: Sending, share: number | undefined, waiting: Waiting): st
     return t("Sending, {percent}%", {
       percent: Math.floor(sentPart(entry, share) * 100),
     });
+  if (waiting === "allowed")
+    return t("Waits until you allow sending to Mistral, in Settings");
   if (waiting === "wifi") return t("Waits for Wi-Fi");
   if (waiting === "connection") return t("Waits for a connection");
   if (entry.tries > 0) return t("The connection was lost. Trying again soon.");

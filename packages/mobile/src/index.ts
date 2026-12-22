@@ -24,6 +24,19 @@ export {
 } from "./push";
 export { PushAskSheet } from "./PushAsk";
 export {
+  AiConsentRow,
+  AiConsentSettings,
+  AiConsentSheet,
+  type AiUse,
+} from "./AiConsent";
+export {
+  aiAllowed,
+  askAiConsent,
+  setAiAllowed,
+  useAiAllowed,
+  withAiConsent,
+} from "./ai-consent";
+export {
   offlineConnect,
   openOffline,
   type OfflineConnection,
