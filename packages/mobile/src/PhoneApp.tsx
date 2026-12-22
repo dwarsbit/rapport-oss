@@ -1,10 +1,26 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
-import { StartSection } from "@scholarkit/editor/components/StartPage";
-import type { Account } from "@scholarkit/editor/lib/account";
+import { ServerError, type Account } from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
 import { setAiAllowed } from "./ai-consent";
+import {
+  forgetAccount,
+  keepAccount,
+  keepProjects,
+  keptAccount,
+  keptProjects,
+} from "./kept";
+import { isOnline, subscribeOnline } from "./online";
+import { ProjectList, type ListWords, type Resume } from "./ProjectList";
 import { Sheet } from "./Sheet";
 import { clearCopies, sendCopies, type KeptCopies } from "./sign-out";
 import { SignInScreen } from "./SignInScreen";
@@ -17,6 +33,12 @@ export interface PhoneProject {
   name: string;
   /** False for one the person can only read. */
   writable?: boolean;
+  /** The person's role in it: not "owner" when someone else shared it. */
+  role?: string;
+  /** Whose it is. */
+  owner?: { name: string };
+  /** When it last changed, as an ISO date. */
+  updatedAt?: string;
 }
 
 /** What the shell asks of the app's own Rust side and server. */
@@ -39,12 +61,19 @@ export interface PhoneAccount {
 export interface OpenProject {
   project: PhoneProject;
   account: Account;
+  /** What to open in it: the place the app gave for the card on top of the list. */
+  place?: string;
   /** Back to the list of projects. */
   onHome: () => void;
   /** Back to the list without this project: the account no longer has it. */
   onGone: () => void;
   onSignOut: () => Promise<void>;
+  /** A purchase gave the account this plan. */
+  onPlan: (plan: string) => void;
 }
+
+/** What the avatar on the list opens the account with. */
+export type OpenAccount = Pick<OpenProject, "account" | "onSignOut" | "onPlan">;
 
 export interface PhoneAppProps {
   /** The app's name, which no language translates. */
@@ -62,7 +91,9 @@ export interface PhoneAppProps {
   openStore: () => void;
   /** Where the phone remembers the project last open, to open it again next time. */
   rememberKey: string;
-  words: {
+  /** The icon in front of each project on the list. */
+  tile: ReactNode;
+  words: ListWords & {
     /** Under the name on the sign-in screen. */
     tagline: string;
     /** Under the sign-in buttons: "One Scholarkit account for …". */
@@ -71,11 +102,16 @@ export interface PhoneAppProps {
     opening: string;
     /** "Opening your binders…" */
     openingList: string;
-    /** "Your binders" */
-    listTitle: string;
-    /** What to do when the account has none yet. */
-    empty: string;
   };
+  /** What the person was last doing, for the card on top of the list. */
+  resume?: () => Resume | null;
+  /** The avatar on the list, with what it opens. */
+  menu: (open: OpenAccount) => ReactNode;
+  /** The sheet that makes a new project; it opens once made. */
+  newProject: (sheet: {
+    onMade: (project: PhoneProject) => void;
+    onClose: () => void;
+  }) => ReactNode;
   /** Set once, after the update check: the app's own start-up (reminder buttons). */
   onStart?: () => void;
   children: (open: OpenProject) => ReactNode;
@@ -99,11 +135,9 @@ function remember(key: string, id: string | null) {
 }
 
 /**
- * A phone app's way in: the update check, sign-in, the account's projects, and the project last
- * open opened again. Signed in but offline, the project last open opens from the phone's copy.
- * The app draws the open project (`children`).
+ * The update check and sign-in that every phone app starts with. Signed in but without an answer
+ * from the server, the app starts with the account as the phone last knew it.
  */
-/** The update check and sign-in that every phone app starts with. */
 function usePhoneStart(
   side: Omit<PhoneAccount, "projects">,
   version: string,
@@ -120,16 +154,28 @@ function usePhoneStart(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The server hasn't confirmed the account yet: it is asked again once there is a connection.
+  const unconfirmed = useRef(true);
+  const confirm = useEffectEvent(async () => {
+    if (!unconfirmed.current) return;
+    if (!(await side.signedIn())) return setAccount(null);
+    let me: Account | null;
+    try {
+      me = await side.me();
+    } catch {
+      setAccount((before) => before ?? keptAccount());
+      return;
+    }
+    unconfirmed.current = false;
+    if (me) keepAccount(me);
+    else forgetAccount();
+    setAccount(me);
+  });
   useEffect(() => {
-    side
-      .signedIn()
-      .then((signedIn) => (signedIn ? side.me() : null))
-      .then(
-        (me) => setAccount(me ?? null),
-        // Offline: the project last open opens from the phone's copy.
-        () => setAccount(null),
-      );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const check = () => void confirm().catch(() => setAccount(null));
+    check();
+    window.addEventListener("online", check);
+    return () => window.removeEventListener("online", check);
   }, []);
 
   return { account, setAccount, tooOld };
@@ -160,56 +206,137 @@ function startScreen(
         name={name}
         tagline={words.tagline}
         accountLine={words.accountLine}
-        signIn={async (create) => setAccount(await side.signIn(create))}
+        signIn={async (create) => {
+          const me = await side.signIn(create);
+          keepAccount(me);
+          setAccount(me);
+        }}
         cancel={() => side.cancelSignIn()}
       />
     );
   return null;
 }
 
+/** What asking for the account's projects gave. */
+interface Answer {
+  /** The projects: the server's, or the ones the phone last knew; null without either. */
+  list: PhoneProject[] | null;
+  /** Whether they came from the server now. */
+  fresh: boolean;
+  /** The server couldn't be reached. */
+  unreached: boolean;
+  problem: string | null;
+}
+
+/** The account's projects from the server, or else as the phone last knew them. */
+async function askProjects(side: PhoneAccount): Promise<Answer> {
+  try {
+    const list = await side.projects();
+    return { list, fresh: true, unreached: false, problem: null };
+  } catch (error) {
+    const list = keptProjects();
+    const unreached = error instanceof ServerError && error.status === 0;
+    const problem = unreached && list ? null : messageOf(error);
+    return { list, fresh: false, unreached, problem };
+  }
+}
+
 /**
  * A phone app's way in: the update check, sign-in, the account's projects, and the project last
- * open opened again. Signed in but offline, the project last open opens from the phone's copy.
- * The app draws the open project (`children`).
+ * open opened again. Without a connection the projects are the ones the phone last knew, and
+ * each opens from the phone's copy. The app draws the open project (`children`).
  */
 export function PhoneApp(props: PhoneAppProps) {
   const {
+    name,
     icon,
     loadingIcon = icon,
+    tile,
     version,
     account: side,
     kept,
     rememberKey,
     words,
+    resume,
+    menu,
+    newProject,
     onStart,
     children,
   } = props;
   const start = usePhoneStart(side, version, onStart);
   const { account, setAccount } = start;
-  const [projects, setProjects] = useState<PhoneProject[] | null>(null);
-  const [open, setOpen] = useState<PhoneProject | null>(null);
+  const accountId = account?.id;
+  // With whose they are: an answer that comes after signing out isn't shown to the next account.
+  const [loaded, setLoaded] = useState<{
+    account: string;
+    list: PhoneProject[];
+  } | null>(null);
+  const projects = loaded && loaded.account === accountId ? loaded.list : null;
+  const change = (next: (list: PhoneProject[]) => PhoneProject[]) =>
+    setLoaded((now) => now && { ...now, list: next(now.list) });
+  const [open, setOpen] = useState<{ project: PhoneProject; place?: string } | null>(
+    null,
+  );
+  const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // The projects whose changes couldn't be sent, while the person decides about signing out.
   const [left, setLeft] = useState<PhoneProject[] | null>(null);
+  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  // The last answer didn't come, though the phone says it has a connection.
+  const [unreached, setUnreached] = useState(false);
 
+  /** Shows an answer about the account's projects. Returns the ones it shows. */
+  const take = useCallback(
+    ({ list, fresh, unreached, problem }: Answer): PhoneProject[] | null => {
+      if (!accountId) return null;
+      if (list)
+        setLoaded((now) =>
+          !fresh && now?.account === accountId ? now : { account: accountId, list },
+        );
+      setUnreached(unreached);
+      setProblem(problem);
+      return list;
+    },
+    [accountId],
+  );
+  const load = useCallback(() => askProjects(side).then(take), [side, take]);
   useEffect(() => {
-    if (!account) return;
-    side.projects().then(
-      (list) => {
-        setProjects(list);
-        const last = list.find((project) => project.id === remembered(rememberKey));
-        if (last) setOpen(last);
-      },
-      (error: unknown) => setProblem(messageOf(error)),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account]);
+    if (projects) keepProjects(projects);
+  }, [projects]);
+
+  const openLast = useEffectEvent((list: PhoneProject[] | null) => {
+    const last = list?.find((project) => project.id === remembered(rememberKey));
+    if (last) setOpen((now) => now ?? { project: last });
+  });
+  useEffect(() => {
+    if (!accountId) return;
+    let live = true;
+    void askProjects(side).then((answer) => live && openLast(take(answer)));
+    return () => {
+      live = false;
+    };
+  }, [accountId, side, take]);
+
+  // Back in the app or back online: the list as it is now.
+  const listed = Boolean(accountId) && !open;
+  useEffect(() => {
+    if (!listed) return;
+    const again = () => {
+      if (document.visibilityState !== "hidden") void load();
+    };
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [listed, load]);
 
   const signOutNow = async () => {
     await side.signOut();
     setLeft(null);
     setOpen(null);
-    setProjects(null);
+    setLoaded(null);
     setAccount(null);
     await clearCopies(kept);
   };
@@ -219,35 +346,46 @@ export function PhoneApp(props: PhoneAppProps) {
     if (unsent.length > 0) setLeft(unsent);
     else await signOutNow();
   };
+  const onPlan = (plan: string) =>
+    setAccount((now) => {
+      if (!now) return now;
+      keepAccount({ ...now, plan });
+      return { ...now, plan };
+    });
+
+  const openProject = (project: PhoneProject, place?: string) => {
+    remember(rememberKey, project.id);
+    setOpen({ project, place });
+  };
+  const goHome = () => {
+    remember(rememberKey, null);
+    setOpen(null);
+    void load();
+  };
 
   const before = startScreen(props, start);
   if (before || !account) return before;
+  const unsent = left && (
+    <UnsentSheet projects={left} onStay={() => setLeft(null)} onSignOut={signOutNow} />
+  );
   if (open)
     return (
       <>
-        <Opened key={open.id}>
+        <Opened key={open.project.id}>
           {children({
-            project: open,
+            project: open.project,
+            place: open.place,
             account,
-            onHome: () => {
-              remember(rememberKey, null);
-              setOpen(null);
-            },
+            onHome: goHome,
             onGone: () => {
-              remember(rememberKey, null);
-              setProjects((list) => list?.filter(({ id }) => id !== open.id) ?? null);
-              setOpen(null);
+              change((list) => list.filter(({ id }) => id !== open.project.id));
+              goHome();
             },
             onSignOut: signOut,
+            onPlan,
           })}
         </Opened>
-        {left && (
-          <UnsentSheet
-            projects={left}
-            onStay={() => setLeft(null)}
-            onSignOut={signOutNow}
-          />
-        )}
+        {unsent}
       </>
     );
   if (!projects)
@@ -256,37 +394,48 @@ export function PhoneApp(props: PhoneAppProps) {
         mark={loadingIcon}
         failed={Boolean(problem)}
         status={problem ?? words.openingList}
-      />
+      >
+        <button
+          type="button"
+          className="phone-link"
+          onClick={() => {
+            setProblem(null);
+            void load().then((list) => {
+              const last = list?.find(({ id }) => id === remembered(rememberKey));
+              if (last) setOpen({ project: last });
+            });
+          }}
+        >
+          {t("Try again")}
+        </button>
+      </AppLoading>
     );
   return (
-    <main className="phone-projects">
-      <div className="phone-projects-head">
-        {icon}
-        <h1>{words.listTitle}</h1>
-      </div>
-      {projects.length === 0 ? (
-        <p className="phone-projects-empty">{words.empty}</p>
-      ) : (
-        <StartSection title={t("In your account")}>
-          <ul className="space-y-1">
-            {projects.map((project) => (
-              <li key={project.id}>
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-base hover:bg-muted"
-                  onClick={() => {
-                    remember(rememberKey, project.id);
-                    setOpen(project);
-                  }}
-                >
-                  {project.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </StartSection>
-      )}
-    </main>
+    <>
+      <ProjectList
+        name={name}
+        icon={icon}
+        tile={tile}
+        words={words}
+        projects={projects}
+        resume={resume?.()}
+        offline={!online || unreached}
+        problem={problem}
+        menu={menu({ account, onSignOut: signOut, onPlan })}
+        onOpen={openProject}
+        onNew={() => setAdding(true)}
+      />
+      {adding &&
+        newProject({
+          onMade: (project) => {
+            setAdding(false);
+            change((list) => [project, ...list]);
+            openProject(project);
+          },
+          onClose: () => setAdding(false),
+        })}
+      {unsent}
+    </>
   );
 }
 
@@ -374,6 +523,7 @@ export function PhoneAccountApp(props: PhoneAccountAppProps) {
         account,
         onSignOut: async () => {
           await props.account.signOut();
+          forgetAccount();
           // The next account on this phone is asked itself.
           setAiAllowed(false);
           setAccount(null);

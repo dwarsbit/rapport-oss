@@ -1217,6 +1217,7 @@
   "Send recordings to Mistral": "Aufnahmen an Mistral senden",
   "Needed to read course guides and draft plans. Mistral runs the model in the EU.": "Nötig, um Kursbeschreibungen zu lesen und Pläne zu entwerfen. Mistral betreibt das Modell in der EU.",
   "Needed to ask questions. Mistral runs the model in the EU.": "Nötig, um Fragen zu stellen. Mistral betreibt das Modell in der EU.",
+  "Creating…": "Wird erstellt…",
   "Connect to the internet to open this for the first time.": "Verbinde dich mit dem Internet, um dies zum ersten Mal zu öffnen.",
   "It was closed before it opened.": "Es wurde geschlossen, bevor es sich öffnete.",
   "Sign out?": "Abmelden?",
@@ -1224,6 +1225,9 @@
   "To keep them, connect to the internet and sign out again.": "Um sie zu behalten, verbinde dich mit dem Internet und melde dich dann erneut ab.",
   "Stay signed in": "Angemeldet bleiben",
   "Sign out anyway": "Trotzdem abmelden",
+  "Edited {when}": "Bearbeitet {when}",
+  "From {name}": "Von {name}",
+  "You're offline.": "Du bist offline.",
   "We found no purchases for this {store} account.": "Wir haben keine Käufe für diesen {store}-Account gefunden.",
   "The store couldn't look up your purchases. Try again in a moment.": "Der Store konnte deine Käufe nicht abrufen. Versuch es gleich noch einmal.",
   "Upgrade your plan": "Tarif upgraden",
@@ -1309,5 +1313,7 @@
   "The store couldn't finish the purchase. Nothing was charged.": "Der Store konnte den Kauf nicht abschließen. Es wurde nichts abgebucht.",
   "Update {app} to keep going": "Aktualisiere {app}, um weiterzumachen",
   "This version no longer works with your account. The update is free, and everything you made stays as it is.": "Diese Version funktioniert nicht mehr mit deinem Konto. Das Update ist kostenlos, und alles, was du erstellt hast, bleibt, wie es ist.",
-  "Update": "Aktualisieren"
+  "Update": "Aktualisieren",
+  "just now": "gerade eben",
+  "yesterday": "gestern"
 }

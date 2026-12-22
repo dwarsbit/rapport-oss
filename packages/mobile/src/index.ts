@@ -55,12 +55,18 @@ export { KeyboardBar, KeyboardButton, useKeyboardInset } from "./KeyboardBar";
 export {
   PhoneAccountApp,
   PhoneApp,
+  type OpenAccount,
   type OpenProject,
   type PhoneAccountAppProps,
   type PhoneAccount,
   type PhoneAppProps,
   type PhoneProject,
 } from "./PhoneApp";
+export type { ListWords, Resume } from "./ProjectList";
+export { NewProjectSheet } from "./NewProject";
+export { AccountButton, AccountSide } from "./AccountSide";
+export { whenLabel } from "./when";
+export { isOnline, subscribeOnline } from "./online";
 export type { KeptCopies } from "./sign-out";
 export { isOlder, needsUpdate } from "./version";
 export { TabBar, type Tab } from "./TabBar";

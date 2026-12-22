@@ -1217,6 +1217,7 @@
   "Send recordings to Mistral": "Send recordings to Mistral",
   "Needed to read course guides and draft plans. Mistral runs the model in the EU.": "Needed to read course guides and draft plans. Mistral runs the model in the EU.",
   "Needed to ask questions. Mistral runs the model in the EU.": "Needed to ask questions. Mistral runs the model in the EU.",
+  "Creating…": "Creating…",
   "Connect to the internet to open this for the first time.": "Connect to the internet to open this for the first time.",
   "It was closed before it opened.": "It was closed before it opened.",
   "Sign out?": "Sign out?",
@@ -1224,6 +1225,9 @@
   "To keep them, connect to the internet and sign out again.": "To keep them, connect to the internet and sign out again.",
   "Stay signed in": "Stay signed in",
   "Sign out anyway": "Sign out anyway",
+  "Edited {when}": "Edited {when}",
+  "From {name}": "From {name}",
+  "You're offline.": "You're offline.",
   "We found no purchases for this {store} account.": "We found no purchases for this {store} account.",
   "The store couldn't look up your purchases. Try again in a moment.": "The store couldn't look up your purchases. Try again in a moment.",
   "Upgrade your plan": "Upgrade your plan",
@@ -1309,5 +1313,7 @@
   "The store couldn't finish the purchase. Nothing was charged.": "The store couldn't finish the purchase. Nothing was charged.",
   "Update {app} to keep going": "Update {app} to keep going",
   "This version no longer works with your account. The update is free, and everything you made stays as it is.": "This version no longer works with your account. The update is free, and everything you made stays as it is.",
-  "Update": "Update"
+  "Update": "Update",
+  "just now": "just now",
+  "yesterday": "yesterday"
 }

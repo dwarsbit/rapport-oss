@@ -1217,6 +1217,7 @@
   "Send recordings to Mistral": "Opnames naar Mistral sturen",
   "Needed to read course guides and draft plans. Mistral runs the model in the EU.": "Nodig om studiehandleidingen te lezen en plannen op te stellen. Mistral draait het model in de EU.",
   "Needed to ask questions. Mistral runs the model in the EU.": "Nodig om vragen te stellen. Mistral draait het model in de EU.",
+  "Creating…": "Maken…",
   "Connect to the internet to open this for the first time.": "Maak verbinding met internet om dit de eerste keer te openen.",
   "It was closed before it opened.": "Het werd gesloten voordat het openging.",
   "Sign out?": "Uitloggen?",
@@ -1224,6 +1225,9 @@
   "To keep them, connect to the internet and sign out again.": "Maak verbinding met internet en log opnieuw uit om ze te bewaren.",
   "Stay signed in": "Ingelogd blijven",
   "Sign out anyway": "Toch uitloggen",
+  "Edited {when}": "Bewerkt {when}",
+  "From {name}": "Van {name}",
+  "You're offline.": "Je bent offline.",
   "We found no purchases for this {store} account.": "We vonden geen aankopen voor dit {store}-account.",
   "The store couldn't look up your purchases. Try again in a moment.": "De winkel kon je aankopen niet opzoeken. Probeer het zo opnieuw.",
   "Upgrade your plan": "Upgrade je abonnement",
@@ -1309,5 +1313,7 @@
   "The store couldn't finish the purchase. Nothing was charged.": "De winkel kon de aankoop niet afronden. Er is niets afgeschreven.",
   "Update {app} to keep going": "Werk {app} bij om verder te gaan",
   "This version no longer works with your account. The update is free, and everything you made stays as it is.": "Deze versie werkt niet meer met je account. De update is gratis en alles wat je hebt gemaakt blijft zoals het is.",
-  "Update": "Bijwerken"
+  "Update": "Bijwerken",
+  "just now": "zojuist",
+  "yesterday": "gisteren"
 }

@@ -217,9 +217,15 @@ describe("PhoneApp signing out", () => {
             accountLine: "One account",
             opening: "Opening",
             openingList: "Opening the list",
+            title: "Projects",
             listTitle: "Your projects",
             empty: "None",
+            offline: "Offline",
+            create: "New project",
           }}
+          tile={<svg />}
+          menu={() => null}
+          newProject={() => null}
         >
           {({ project, onSignOut }) => (
             <button type="button" onClick={() => void onSignOut()}>
