@@ -15,6 +15,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 # Every workspace package Rapport depends on, dev tools included, needs its manifest here.
 COPY packages/tsconfig packages/tsconfig
 COPY packages/eslint-config/package.json packages/eslint-config/
+COPY packages/contracts/package.json packages/contracts/
 COPY packages/editor/package.json packages/editor/
 COPY packages/argdown/package.json packages/argdown/
 COPY packages/i18n/package.json packages/i18n/
@@ -27,8 +28,10 @@ COPY packages/illustrations/package.json packages/illustrations/
 COPY packages/account-menu/package.json packages/account-menu/
 COPY packages/monitoring/package.json packages/monitoring/
 COPY packages/collab/package.json packages/collab/
+COPY packages/mobile/package.json packages/mobile/
 COPY apps/rapport/package.json apps/rapport/
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @scholarkit/rapport...
+COPY packages/contracts packages/contracts
 COPY packages/editor packages/editor
 COPY packages/argdown packages/argdown
 COPY packages/i18n packages/i18n
@@ -41,6 +44,7 @@ COPY packages/illustrations packages/illustrations
 COPY packages/account-menu packages/account-menu
 COPY packages/monitoring packages/monitoring
 COPY packages/collab packages/collab
+COPY packages/mobile packages/mobile
 COPY apps/rapport apps/rapport
 # The editor imports @scholarkit/words, @scholarkit/search and @scholarkit/argdown from their
 # build output (dist/).
@@ -52,8 +56,10 @@ ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
 # the image either way.
 ARG SENTRY_ORG=""
 ARG SENTRY_PROJECT=""
+# The account's types come from contracts, which builds to dist/ first.
+RUN pnpm --filter @scholarkit/contracts build
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
-    pnpm --filter @scholarkit/rapport build
+    pnpm --filter @scholarkit/rapport build:web
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY apps/rapport/docker/web/Caddyfile /etc/caddy/Caddyfile
