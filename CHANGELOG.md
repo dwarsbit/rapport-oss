@@ -7,7 +7,7 @@
 - **Sending from the phone**: a recording waits on the phone until it has reached the server, and tries again when the connection comes back. Settings has **Send over mobile data**; turn it off to send over Wi-Fi only. **Send a recording from Files** sends audio or video from the phone.
 - **Check on the phone**: listen back to a recording you kept, rename the speakers, correct a turn and mark it as checked, and share the transcript as Word, text, subtitles or Markdown. A notification says when a transcript is ready to check, never with the recording's name.
 - **Free on the phone**: record and keep recordings on the phone, and send them once you have Plus or Pro.
-
+- **Recordings without speech**: Rapport sends one to Mistral once instead of twice, and it uses AI credits, as Mistral listens to all of it. A transcription that fails for another reason still costs nothing.
 - **Help**: **Source code on GitHub** in the Help menu opens the app's public repository, where you can report a bug, suggest an idea or read the code.
 - **Speakers**: give two speakers the same name and they become one speaker in the binder, listed once.
 - **Account menu**: shows this month's cloud compile on Free and this week's on Plus, with the date it starts again. What's unlimited on your plan, such as cloud compile on Pro and review links on Plus and Pro, has no row.
