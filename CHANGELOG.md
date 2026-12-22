@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-22)
 
 - **Phone app**: on the iPhone, the top of the screen stays in place when the keyboard opens. The whole page slid up under the clock.
 - **Phone app**: tapping a field no longer zooms in on the page on the iPhone.
