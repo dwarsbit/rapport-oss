@@ -56,6 +56,7 @@ function source(change: Partial<BinderSource> = {}): BinderSource {
     ],
     search: vi.fn(async () => [work]),
     check: vi.fn(async () => []),
+    checkCitations: vi.fn(async () => ({ citations: [], meaning: "not_asked" })),
     open: vi.fn(),
     ...change,
   };
@@ -155,5 +156,33 @@ describe("citing from binders", () => {
         "518c–d",
       ),
     ).toBe("/binder/projects/b1?item=items%2FRepublic.md&ref=518c%E2%80%93d");
+  });
+
+  it("names the passage a citation check opens, by the start of its words", () => {
+    const link = {
+      id: work.binder,
+      name: "",
+      item: "file-1",
+      path: "items/On Liberty.md",
+      version: "v1",
+    };
+    const address = new URL(
+      binderItemAddress(link, {
+        page: 6,
+        unit: "page",
+        text: `even opinions lose\ntheir immunity ${"word ".repeat(120)}`,
+        from: "cursive",
+      }),
+      "https://app.example",
+    );
+    expect(address.searchParams.get("page")).toBe("6");
+    expect(address.searchParams.get("from")).toBe("cursive");
+    const text = address.searchParams.get("text") ?? "";
+    expect(text.startsWith("even opinions lose their immunity word")).toBe(true);
+    expect(text.length).toBeLessThanOrEqual(400);
+    expect(text.endsWith("word")).toBe(true);
+    expect(binderItemAddress(link, { page: 3, unit: "chapter", text: "x" })).toContain(
+      "chapter=3",
+    );
   });
 });

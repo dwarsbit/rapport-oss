@@ -1543,6 +1543,33 @@
   font-size: 12px;
   outline: none;
 }
+/* The citation check: the sentences whose citation needs a look. */
+.doc .citation-flag {
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.doc .citation-flag-warn {
+  background: color-mix(in oklch, var(--warning) 12%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in oklch, var(--warning) 75%, transparent);
+}
+.doc .citation-flag-bad {
+  background: color-mix(in oklch, var(--destructive) 9%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in oklch, var(--destructive) 70%, transparent);
+}
+.doc .citation-flag-gray {
+  box-shadow: inset 0 -2px 0
+    color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+.doc .citation-flag-warn.citation-flag-selected {
+  background: color-mix(in oklch, var(--warning) 26%, transparent);
+}
+.doc .citation-flag-bad.citation-flag-selected {
+  background: color-mix(in oklch, var(--destructive) 20%, transparent);
+}
+.doc .citation-flag-gray.citation-flag-selected {
+  background: var(--muted);
+}
 .find-field:focus {
   border-color: var(--ring);
 }

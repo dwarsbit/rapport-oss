@@ -63,8 +63,25 @@ export interface BinderSource {
   check(
     works: { binder: string; item: string; path?: string; doi?: string }[],
   ): Promise<BinderCheck[]>;
-  /** Opens the item in Binder, at a passage when one is given. */
-  open(link: BinderLink, passage?: string): void;
+  /**
+   * What the cited sources say where citations stand, for the citation check: the request and
+   * the answer of POST /api/binders/citations/check, which `@scholarkit/assistant` types.
+   */
+  checkCitations(request: unknown): Promise<unknown>;
+  /**
+   * Opens the item in Binder: at a passage number such as 514a when one is given, or at a page
+   * and a passage's words.
+   */
+  open(link: BinderLink, at?: string | BinderPlace): void;
+}
+
+/** A place in a source: the page of a PDF (an EPUB's chapter) and words that stand there. */
+export interface BinderPlace {
+  page?: number | null;
+  unit?: "page" | "chapter" | null;
+  text?: string;
+  /** The app and draft that ask, for the way back: Binder names them above the passage. */
+  from?: string;
 }
 
 let source: BinderSource | null = null;
@@ -207,21 +224,42 @@ export interface BinderServer {
   checkBinderWorks(
     works: { binder: string; item: string; path?: string; doi?: string }[],
   ): Promise<BinderCheck[]>;
+  checkCitations(request: unknown): Promise<unknown>;
 }
 
+/** The start of a passage, whole words: enough to find it by, short enough for an address. */
+const startOf = (text: string, most = 400) => {
+  const words = text.replace(/\s+/g, " ").trim();
+  if (words.length <= most) return words;
+  const cut = words.lastIndexOf(" ", most);
+  return words.slice(0, cut > 0 ? cut : most);
+};
+
 /**
- * Where Binder in the browser shows an item: its binder's page, with the item. The path names
- * the page; the app places it on Binder's host (`pageAddress` in `@scholarkit/account-menu`).
+ * Where Binder in the browser shows an item: its binder's page, with the item, and with the
+ * place in its source when one is given: a passage number, or a page and words. The path names the page; the app places it on
+ * Binder's host (`pageAddress` in `@scholarkit/account-menu`).
  */
-export const binderItemAddress = (link: BinderLink, passage = ""): string =>
-  `/binder/projects/${encodeURIComponent(link.id)}${
-    link.path
-      ? `?${new URLSearchParams({
-          item: link.path,
-          ...(passage ? { ref: passage } : {}),
-        }).toString()}`
-      : ""
-  }`;
+export const binderItemAddress = (
+  link: BinderLink,
+  at: string | BinderPlace = "",
+): string => {
+  const query = new URLSearchParams();
+  if (link.path) {
+    query.set("item", link.path);
+    if (typeof at === "string") {
+      // A passage number, as every edition prints it.
+      if (at) query.set("ref", at);
+    } else {
+      if (at.page)
+        query.set(at.unit === "chapter" ? "chapter" : "page", String(at.page));
+      if (at.text) query.set("text", startOf(at.text));
+      if (at.text && at.from) query.set("from", at.from);
+    }
+  }
+  const text = query.toString();
+  return `/binder/projects/${encodeURIComponent(link.id)}${text ? `?${text}` : ""}`;
+};
 
 /** How long the list of binders answers again without asking: Settings and searches share it. */
 const BINDERS_FRESH_MS = 30_000;
@@ -248,6 +286,7 @@ export function accountBinderSource(
     },
     search: (q, binders) => server.searchBinderWorks(q, binders),
     check: (works) => server.checkBinderWorks(works),
-    open: (link, passage) => openPage(binderItemAddress(link, passage)),
+    checkCitations: (request) => server.checkCitations(request),
+    open: (link, at) => openPage(binderItemAddress(link, at)),
   };
 }

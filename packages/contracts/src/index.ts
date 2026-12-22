@@ -3701,6 +3701,148 @@ export const binderWorksCheckResponse = z.object({
 });
 export type BinderWorksCheckResponse = z.infer<typeof binderWorksCheckResponse>;
 
+// The citation check: Cursive and Polemic read a draft, and ask what the cited sources say where
+// each citation stands. The server finds the cited item in the caller's binders, checks the quotes
+// word for word, and picks the passages closest to a paraphrase; the app asks the model for a
+// verdict on those. POST /api/binders/citations/check (apps/api/src/citation-check.ts).
+
+/** How many citations one request checks. */
+export const CITATION_CHECK_MAX = 25;
+
+export const citationCheckRequest = z.object({
+  citations: z
+    .array(
+      z.object({
+        /** The app's own name for the citation: the answer carries it. */
+        id: z.string().min(1).max(64),
+        /** The cited item in a binder, as Cursive keeps it with the reference. */
+        binder: z.string().min(1).max(64).optional(),
+        item: z.string().min(1).max(200).optional(),
+        path: z.string().max(1024).optional(),
+        /**
+         * The work's details: they find the item when its file id changed, and in every binder
+         * when the citation names none (a BibTeX entry in Polemic).
+         */
+        work: z
+          .object({
+            doi: z.string().max(300).optional(),
+            title: z.string().max(1000).optional(),
+            year: z.string().max(20).optional(),
+            /** The first author's family name. */
+            author: z.string().max(200).optional(),
+          })
+          .optional(),
+        /** The sentence the citation backs, as plain text. */
+        sentence: z.string().max(4000),
+        /** The quotes in it, without their quotation marks. */
+        quotes: z.array(z.string().min(1).max(2000)).max(8).default([]),
+        /** The cited page, or the first and last of a range. */
+        page: z.number().int().min(1).max(100_000).optional(),
+        pageTo: z.number().int().min(1).max(100_000).optional(),
+        /** Also the passages closest to the sentence, for a paraphrase. */
+        passages: z.boolean().default(false),
+      }),
+    )
+    .min(1)
+    .max(CITATION_CHECK_MAX),
+  /** Look for the passages by meaning too, on the caller's AI credits (Plus and Pro). */
+  meaning: z.boolean().default(false),
+});
+export type CitationCheckRequest = z.infer<typeof citationCheckRequest>;
+
+/**
+ * Whether the source can be checked: `found` with text; else why not. `not_in_binder`: no binder
+ * of the caller holds the work. `no_file`: the item has no PDF, EPUB, kept web page or recognized
+ * picture. `no_text`: its file has no text (a scan not yet recognized).
+ */
+export const citationSourceState = z.enum([
+  "found",
+  "not_in_binder",
+  "no_file",
+  "no_text",
+  "locked",
+  "broken",
+  "too_large",
+  "unavailable",
+]);
+export type CitationSourceState = z.infer<typeof citationSourceState>;
+
+/** A word of a quote or of the source, and whether the other side has it too. */
+export const citationWord = z.object({ text: z.string(), same: z.boolean() });
+export type CitationWord = z.infer<typeof citationWord>;
+
+/** A passage of a source: its number in the source, its page (an EPUB's chapter) and its words. */
+export const citationPassage = z.object({
+  n: z.number().int(),
+  page: z.number().int().nullable(),
+  text: z.string(),
+});
+export type CitationPassage = z.infer<typeof citationPassage>;
+
+export const citationCheckResponse = z.object({
+  citations: z.array(
+    z.object({
+      id: z.string(),
+      source: z.object({
+        state: citationSourceState,
+        /** The item, once a binder has it: also when its text can't be read. */
+        binder: z.string().optional(),
+        binderName: z.string().optional(),
+        item: z.string().optional(),
+        path: z.string().optional(),
+        title: z.string().optional(),
+        /** What its passages are on: a PDF's pages, an EPUB's chapters, or nothing (a web page). */
+        unit: z.enum(["page", "chapter"]).nullable().optional(),
+      }),
+      /**
+       * Each quote: `exact` when the source has it word for word, `close` when a passage has
+       * most of its words (with the words that differ marked on both sides), `none` otherwise.
+       */
+      quotes: z.array(
+        z.object({
+          quote: z.string(),
+          found: z.enum(["exact", "close", "none"]),
+          passage: citationPassage.nullable(),
+          /** With a cited page: whether the quote, or the place closest to it, is on it. */
+          onPage: z.boolean().nullable(),
+          quoteWords: z.array(citationWord).optional(),
+          sourceWords: z.array(citationWord).optional(),
+        }),
+      ),
+      /**
+       * The passages closest to the sentence, the best first, when asked for: by its words, by
+       * its meaning and from the cited page. `team_policy`: the binder's team has turned AI
+       * off, so there are none.
+       */
+      passages: z.array(citationPassage).optional(),
+      refused: z.enum(["team_policy"]).optional(),
+      /**
+       * What the binder's team allows for AI, where that is less than everything: the person's
+       * own key or a model on their computer (`own`), or their computer only (`local`). The app
+       * asks a model about the passages only when it is one of these.
+       */
+      ai: z.enum(["own", "local"]).optional(),
+      /** A passage closer in meaning in another source of the same binder. */
+      elsewhere: z
+        .object({
+          binder: z.string(),
+          item: z.string(),
+          path: z.string(),
+          title: z.string(),
+          page: z.number().int().nullable(),
+          text: z.string(),
+        })
+        .optional(),
+    }),
+  ),
+  /**
+   * Whether passages were looked for by meaning: `used`, or why not. `not_asked`, `plus_needed`
+   * (Free), `used_up` (this month's AI credits), `unavailable` (not set up, or not answering).
+   */
+  meaning: z.enum(["used", "not_asked", "plus_needed", "used_up", "unavailable"]),
+});
+export type CitationCheckResponse = z.infer<typeof citationCheckResponse>;
+
 /** GET /api/account/openalex-key: whether the account keeps an own key, and how it ends. */
 export const openAlexKeyResponse = z.object({
   saved: z.boolean(),

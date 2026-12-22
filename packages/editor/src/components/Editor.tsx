@@ -28,6 +28,7 @@ import {
   setRemoteCarets,
   type RemoteCaret,
 } from "../editor/collab";
+import { CitationMarks } from "../editor/citation-marks";
 import { Find, findTargetFor } from "../editor/find";
 import { createFileDropController, FileDrop, insertFiles } from "../editor/media";
 import { offerFindTarget } from "../lib/find";
@@ -298,6 +299,7 @@ export function Editor({
     PageLinkMenu.configure(linker.options),
     FileDrop.configure(dropper.options),
     Find,
+    CitationMarks,
     RemoteCarets,
   ]);
 

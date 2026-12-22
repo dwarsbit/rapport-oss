@@ -455,6 +455,14 @@ export class AccountServer {
     ).works;
   }
 
+  /**
+   * What the cited sources say where citations stand, for the citation check
+   * (`citationCheckRequest` and `citationCheckResponse` in @scholarkit/contracts).
+   */
+  checkCitations(request: unknown): Promise<unknown> {
+    return this.call("POST", "/api/binders/citations/check", { json: request });
+  }
+
   /** Whether the account keeps an OpenAlex key, and its last four characters. */
   openAlexKey(): Promise<{ saved: boolean; ending: string | null }> {
     return this.call("GET", "/api/account/openalex-key");
