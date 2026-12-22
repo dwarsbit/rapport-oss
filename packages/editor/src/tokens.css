@@ -326,6 +326,10 @@
   color: var(--popover-foreground);
   box-shadow: var(--pop-shadow);
 }
+/* New binder, New project and New study plan, over the app's list in the browser. */
+.confirm.new-project {
+  width: min(30rem, calc(100vw - 2rem));
+}
 .confirm::backdrop {
   background: oklch(0 0 0 / 25%);
 }

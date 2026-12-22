@@ -17,6 +17,7 @@ What every phone app shares. Waypoint was the first; Binder and Cursive build th
 - `src/sign-out.ts`: signing out sends what was changed on the phone, names the projects for which that didn't work, and clears every copy, file and remembered choice; the phone's own settings (language, theme, reminders, error reports) stay.
 - `src/file-cache.ts`: a project's files on the phone (PDFs, EPUBs, images) by hash, up to 2 GB; past that the files opened longest ago go first, those kept on purpose last.
 - `src/KeyboardBar.tsx`: the bar on top of the phone's keyboard while writing, whose buttons keep the focus in the text.
+- `ios/Keyboard.mm` and `src/keyboard.ts`: on the iPhone the page ends where the keyboard starts, so its header stays in place and its foot sits on the keyboard. Each app's iOS project compiles the first; `PhoneApp` runs the second.
 - `src/notifications.ts`: local reminders, handed to the phone to show at a set time, also while the app is closed (the app's `notify_cancel_all` and `notify_at` commands).
 - `src/phone.ts`: `isPhone`, true in the phone app only.
 - `src/mobile.css`: the styles. Import it in the app's CSS. It is plain CSS on the page's own tokens, so each app shows the parts in its own tint and in dark mode, with phone sizes: 44px tap targets, 16px text in fields and the safe areas.

@@ -29,6 +29,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      # The page ends where the keyboard starts, in every phone app.
+      - path: ../../../packages/mobile/ios
       - path: Assets.xcassets
       # Exclude what a build leaves (static libs, folders): regenerating with xcodegen after it
       # otherwise turns the per-configuration libapp.a copies into colliding

@@ -14,10 +14,18 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import { GripVertical, Plus } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
+import { BlockDrag, SLOT_HEIGHT, startBlockDrag } from "../editor/block-drag";
 import { documentExtensions, lowlight } from "../editor/extensions";
 import { Equation } from "../editor/numbering";
+import { followViewWidth, WideTables } from "../editor/wide";
 import { Footnote, inlineNumberedNotes } from "../editor/footnote";
 import { Cite, createCiteController } from "../editor/cite";
 import {
@@ -36,6 +44,7 @@ import { createLinkMenuController, PageLinkMenu } from "../editor/page-link";
 import { relativeHref } from "../lib/links";
 import { parentOf } from "../lib/paths";
 import { useWorkspace } from "../lib/workspace";
+import { createWritingController, Writing } from "../editor/writing";
 import { createSlashController, Slash } from "../editor/slash";
 import { tidyMarkdown } from "../lib/page-file";
 import { scrollNearEdge, startPointerDrag } from "../lib/pointer-drag";
@@ -100,35 +109,38 @@ const withTutorialViews = (extensions: AnyExtension[]): AnyExtension[] =>
     });
   });
 
-interface DropLine {
-  top: number;
+/** The dragged block, loose from the page: a picture of it that follows the pointer. */
+interface LiftedBlock {
+  picture: HTMLElement;
   left: number;
+  top: number;
   width: number;
 }
 
-/** Where a dragged block would land: the position between two top-level blocks. */
-function blockDrop(
-  view: EditorView,
-  y: number,
-): { pos: number; line: DropLine } | null {
-  const doc = view.state.doc;
-  const box = view.dom.getBoundingClientRect();
-  const line = (top: number) => ({ top: top - 1, left: box.left, width: box.width });
-  let pos = 0;
-  let last: DOMRect | null = null;
-  for (let index = 0; index < doc.childCount; index++) {
-    const dom = view.nodeDOM(pos);
-    if (dom instanceof HTMLElement) {
-      const rect = dom.getBoundingClientRect();
-      if (y < rect.top + rect.height / 2) {
-        const gap = last ? (last.bottom + rect.top) / 2 : rect.top - 2;
-        return { pos, line: line(gap) };
-      }
-      last = rect;
-    }
-    pos += doc.child(index).nodeSize;
-  }
-  return last ? { pos, line: line(last.bottom + 2) } : null;
+/** A copy of a block to look at: nothing in it loads, runs or answers to an id. */
+function pictureOf(block: HTMLElement): HTMLElement {
+  const picture = block.cloneNode(true) as HTMLElement;
+  for (const part of [picture, ...picture.querySelectorAll("[id]")])
+    part.removeAttribute("id");
+  for (const part of picture.querySelectorAll("iframe, video, audio, source"))
+    for (const address of ["src", "srcdoc"]) part.removeAttribute(address);
+  return picture;
+}
+
+function Lifted({ block }: { block: LiftedBlock }) {
+  const { picture, left, top, width } = block;
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => box.current?.replaceChildren(picture), [picture]);
+  return createPortal(
+    <div inert className="popover block-lifted" style={{ left, top }}>
+      <div
+        ref={box}
+        className="doc"
+        style={{ width, maxHeight: SLOT_HEIGHT, overflow: "hidden" }}
+      />
+    </div>,
+    document.body,
+  );
 }
 
 /** Moves the top-level block at `from` to the position `to` between blocks. */
@@ -206,11 +218,14 @@ export function Editor({
   const cite = useSyncExternalStore(citer.subscribe, citer.getState);
   const [linker] = useState(createLinkMenuController);
   const linking = useSyncExternalStore(linker.subscribe, linker.getState);
+  const [writer] = useState(createWritingController);
   const workspace = useWorkspace();
   const workspaceRef = useRef(workspace);
   useEffect(() => {
     workspaceRef.current = workspace;
   });
+  const { writing } = workspace;
+  useEffect(() => writer.set(writing), [writer, writing]);
   // The Database block only where the app has databases, the Argument map where it maps arguments.
   const hasDatabases = Boolean(workspace.databases);
   const hasArguments = Boolean(workspace.arguments);
@@ -228,7 +243,7 @@ export function Editor({
   const fileKind = useRef<"image" | "file">("image");
   const filesAt = useRef<number | null>(null);
   const hovered = useRef<{ node: ProseNode; pos: number } | null>(null);
-  const [dropLine, setDropLine] = useState<DropLine | null>(null);
+  const [lifted, setLifted] = useState<LiftedBlock | null>(null);
   const onChangeRef = useRef(onChange);
   const onSelectionRef = useRef(onSelection);
   const markdownRef = useRef(markdown);
@@ -301,6 +316,9 @@ export function Editor({
     Find,
     CitationMarks,
     RemoteCarets,
+    Writing.configure(writer.options),
+    WideTables,
+    BlockDrag,
   ]);
 
   const editor = useEditor({
@@ -312,7 +330,8 @@ export function Editor({
       attributes: {
         class: "doc",
         "aria-label": inSlide ? t("Slide") : t("Page"),
-        spellcheck: "true",
+        // Not both: the browser's check knows neither the language nor your dictionary.
+        spellcheck: String(!writing),
       },
     },
     onCreate: ({ editor: e }) => noteWritten(e, markdown),
@@ -357,6 +376,9 @@ export function Editor({
     }
     if (editorRef) editorRef.current = editor;
   }, [editor, focusRef, focusEndRef, editorRef]);
+
+  // Before the page is painted, so a wide block is wide from the start.
+  useLayoutEffect(() => followViewWidth(editor.view.dom), [editor]);
 
   useEffect(() => {
     if (editor.isEditable === readOnly) editor.setEditable(!readOnly, false);
@@ -428,26 +450,37 @@ export function Editor({
     const view = editor.view;
     const from = source.pos;
     const dom = view.nodeDOM(from);
+    if (!(dom instanceof HTMLElement)) return;
+    const box = dom.getBoundingClientRect();
+    const [x, y] = [event.clientX - box.left, event.clientY - box.top];
     const scroller = view.dom.closest("#page-scroll");
-    let to: number | null = null;
+    let picture: HTMLElement | null = null;
+    let drag: ReturnType<typeof startBlockDrag> | null = null;
     // The handle stays on the pressed block while the pointer travels.
     lockHandle(true);
     startPointerDrag(event, {
       onStart: () => {
-        if (dom instanceof HTMLElement) dom.classList.add("block-dragging");
+        picture = pictureOf(dom);
+        drag = startBlockDrag(view, from, box.height);
       },
       onMove: (move) => {
         scrollNearEdge(scroller, move.clientY);
-        const found = blockDrop(view, move.clientY);
-        to = found?.pos ?? null;
-        setDropLine(found?.line ?? null);
+        drag?.move(move.clientY);
+        if (picture)
+          setLifted({
+            picture,
+            left: move.clientX - x,
+            top: move.clientY - y,
+            width: box.width,
+          });
       },
       onDrop: () => {
-        if (to !== null) moveBlock(view, from, to);
+        const landing = drag?.end();
+        if (landing) moveBlock(view, landing.from, landing.to);
       },
       onEnd: () => {
-        if (dom instanceof HTMLElement) dom.classList.remove("block-dragging");
-        setDropLine(null);
+        drag?.end();
+        setLifted(null);
         lockHandle(false);
       },
     });
@@ -675,11 +708,7 @@ export function Editor({
       {picker}
       <EditorContent editor={editor} />
       <Footnotes editor={editor} onOpen={setNote} />
-      {dropLine &&
-        createPortal(
-          <div className="block-drop-line" style={dropLine} />,
-          document.body,
-        )}
+      {lifted && <Lifted block={lifted} />}
       <SelectionToolbar editor={editor} onAsk={onAsk} />
       {menus}
     </>

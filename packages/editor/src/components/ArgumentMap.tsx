@@ -69,6 +69,22 @@ const ROLE_NAMES: Record<Role | "unstated", string> = {
 const WIDTH = { conclusion: 260, other: 220 };
 const GAP = { x: 24, y: 56 };
 
+/** The room around the boxes. */
+const PAD = 16;
+
+/** How wide a map is drawn, with its frame. */
+export function argumentMapWidth(source: string): number {
+  const { width } = layoutMap(
+    readArgdown(source),
+    (_claim, _path, role) => ({
+      width: role === "conclusion" ? WIDTH.conclusion : WIDTH.other,
+      height: 0,
+    }),
+    GAP,
+  );
+  return width + PAD * 2 + 2;
+}
+
 /** A box's height before it is measured: a header, lines of words, a source. */
 const guessHeight = (claim: Claim, width: number) =>
   44 +
@@ -558,7 +574,6 @@ function MapBoxes(props: {
 
   const byKey = new Map(layout.boxes.map((box) => [pathKey(box.path), box]));
   const selectedBox = props.selected !== null ? byKey.get(props.selected) : undefined;
-  const PAD = 16;
   const total = layout.width + PAD * 2;
   const rootRef = useRef<HTMLDivElement>(null);
   const centered = useRef(false);

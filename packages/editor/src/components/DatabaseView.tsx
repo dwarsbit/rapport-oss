@@ -33,6 +33,13 @@ import {
   type View,
   type ViewType,
 } from "../lib/database";
+import {
+  ADD_WIDTH,
+  columnWidth,
+  databaseWidth,
+  TEXT_WIDTH,
+  TITLE_WIDTH,
+} from "../editor/wide";
 import type { BinderWork } from "../references/binders";
 import { AddFromBinder } from "./AddFromBinder";
 import { ContextMenu, type MenuAt } from "./ContextMenu";
@@ -250,7 +257,11 @@ export function DatabaseView({
 
   return (
     <section
-      className={cn("database", embedded && "database-embedded")}
+      className={cn(
+        "database",
+        embedded && "database-embedded",
+        embedded && databaseWidth(settings) > TEXT_WIDTH && "block-wide",
+      )}
       aria-label={t("Database")}
     >
       {header}
@@ -541,23 +552,11 @@ export function DatabaseView({
         <div className="db-scroll">
           <table className="db-table">
             <colgroup>
-              <col style={{ width: 300 }} />
+              <col style={{ width: TITLE_WIDTH }} />
               {columns.map((field) => (
-                <col
-                  key={field.key}
-                  style={{
-                    width:
-                      field.kind === "checkbox"
-                        ? 96
-                        : field.kind === "number" || field.kind === "words"
-                          ? 110
-                          : field.kind === "tags"
-                            ? 220
-                            : 170,
-                  }}
-                />
+                <col key={field.key} style={{ width: columnWidth(field) }} />
               ))}
-              <col style={{ width: 44 }} />
+              <col style={{ width: ADD_WIDTH }} />
             </colgroup>
             <thead>
               <tr>

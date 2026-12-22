@@ -13,6 +13,7 @@
 		29162AEC3C6617CC98F7A473 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AEE3731F91BF3C74F79E0D37 /* libapp.a */; };
 		2BA238B453EEC1364319E2C2 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = F0C4C7D182F02DFC5F631067 /* assets */; };
 		50EB186F970DB7312DA450C7 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3B445427D2422AEC25C35A76 /* Metal.framework */; };
+		57955EDF2E16F629ABD02001 /* Keyboard.mm in Sources */ = {isa = PBXBuildFile; fileRef = 83D6A0E5225E23EE10E33FBC /* Keyboard.mm */; };
 		5B0B4D7AD0C0FEF8AE002CF4 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 93B57A822BA924BFC57B5F64 /* Security.framework */; };
 		5B2375D0975285E059D91E6F /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AEDA67DA222D6A4E4CE95914 /* ActivityKit.framework */; };
 		70ADDFEF33F0AC66852767D7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 31C6DA5285ECB7A3A39C4E07 /* PrivacyInfo.xcprivacy */; };
@@ -71,6 +72,7 @@
 		610FEA40CB9DB0309B83C657 /* rapport_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = rapport_iOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		616136858BE3A13265368527 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		825DDE04D584DE1BB2845DAF /* RecordingWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RecordingWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		83D6A0E5225E23EE10E33FBC /* Keyboard.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Keyboard.mm; sourceTree = "<group>"; };
 		846AC896FAFA10309662B5C1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		90550C37E17D88BB7D87B900 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		90B15B8B42A0A094F2C4436D /* account.rs */ = {isa = PBXFileReference; path = account.rs; sourceTree = "<group>"; };
@@ -214,6 +216,7 @@
 				38589814426D5BF2EC543F42 /* ios */,
 				6CD284C5B3D0860242B7B827 /* rapport_iOS */,
 				4C4C148C79DABAED90F2895B /* RecordingWidget */,
+				C8D15BE038F5DF561B1D5873 /* ios */,
 				3FA51523A69290756818297E /* Sources */,
 				BAC17A9F51D72DFB567A89C3 /* src */,
 				E84DAFDF14C6CD9CD32B18F6 /* Frameworks */,
@@ -237,6 +240,15 @@
 				AC31D9A864FF61B85F0B623D /* WidgetKit.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		C8D15BE038F5DF561B1D5873 /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				83D6A0E5225E23EE10E33FBC /* Keyboard.mm */,
+			);
+			name = ios;
+			path = ../../../packages/mobile/ios;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -381,6 +393,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				10229CD1BE58A7BB9130B145 /* RecordingIntents.swift in Sources */,
+				57955EDF2E16F629ABD02001 /* Keyboard.mm in Sources */,
 				F31438AC069BFA39295019FA /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

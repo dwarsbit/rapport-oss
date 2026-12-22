@@ -10,6 +10,22 @@ export {
 } from "./AccountMenu";
 export { AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
 export {
+  isPlainClick,
+  ProjectList,
+  projectDetail,
+  useClock,
+  type ListTranslator,
+  type ProjectActions,
+  type ProjectKind,
+  type ProjectListProps,
+} from "./ProjectList";
+export {
+  ProjectsPage,
+  type ProjectsClient,
+  type ProjectsPageProps,
+} from "./ProjectsPage";
+export { dateGroup, type DateGroup, type ListedProject } from "./projects";
+export {
   formatBytes,
   formatCredits,
   initialsOf,

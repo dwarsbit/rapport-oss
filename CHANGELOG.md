@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (unreleased)
+
+- **Phone app**: on the iPhone, the top of the screen stays in place when the keyboard opens. The whole page slid up under the clock.
+- **Phone app**: tapping a field no longer zooms in on the page on the iPhone.
+
 ## 0.1.0 (2026-12-22)
 
 - **App list**: Rapport's icon at the top left opens a list of the Scholarkit home and all six apps, so you can go from one to another.

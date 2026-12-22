@@ -2,7 +2,7 @@
   "name": "@scholarkit/account-menu",
   "version": "0.1.0",
   "private": true,
-  "description": "The account menu of every app: who is signed in, the plan and its usage, the account page and Sign out.",
+  "description": "The account menu of every app, and what the apps share with the Scholarkit home: the list of projects, the app switcher, upgrades and support.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [
@@ -12,6 +12,7 @@
     ".": "./src/index.ts",
     "./plans": "./src/plans.ts",
     "./addresses": "./src/addresses.ts",
+    "./starts": "./src/starts.ts",
     "./account-menu.css": "./src/account-menu.css",
     "./own-domain.css": "./src/own-domain.css"
   },
@@ -21,7 +22,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@scholarkit/i18n": "workspace:*"
+    "@scholarkit/i18n": "workspace:*",
+    "@scholarkit/menu": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.1.0",

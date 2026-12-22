@@ -3,6 +3,7 @@ import { linkIndex, resolveRelative, type LinkIndex } from "./links";
 import { parentOf } from "./paths";
 import type { CellValue, DatabaseSettings, Entry, Field, FillValue } from "./database";
 import type { NewEntry } from "./database-binder";
+import type { WritingChecks } from "@scholarkit/writing";
 
 /** A new database: from a template, empty, or from a CSV file's rows. */
 export type DatabaseStart = { template: string } | { csv: string; name: string };
@@ -90,6 +91,11 @@ export interface Workspace {
   canAddFiles: boolean;
   databases?: DatabaseHost;
   arguments?: ArgumentHost;
+  /**
+   * Checks spelling and grammar, with corrections in the right-click menu. Without it the
+   * browser's or the phone's own check is on.
+   */
+  writing?: WritingChecks;
 }
 
 const empty: Workspace = {

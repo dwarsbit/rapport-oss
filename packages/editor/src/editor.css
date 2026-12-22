@@ -607,17 +607,29 @@
 }
 
 /* ---------- Block handle: + and grip, left of the hovered block ---------- */
-/* The block being dragged, and the line where it would land. */
-.block-dragging {
-  opacity: 0.4;
+/* A dragged block leaves its place to a slot, and follows the pointer. */
+.doc > .block-away {
+  display: none;
 }
-.block-drop-line {
+.block-slot,
+.db-card-slot {
+  border: 1px dashed color-mix(in oklab, var(--tint) 50%, transparent);
+  border-radius: 6px;
+  background: var(--tint-soft);
+}
+.block-lifted {
   position: fixed;
   z-index: 50;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--tint);
+  margin: -4px -8px;
+  padding: 4px 8px;
   pointer-events: none;
+}
+.block-lifted > .doc > * {
+  margin-block: 0;
+}
+.pointer-dragging .block-handle,
+.pointer-dragging .selection-toolbar {
+  visibility: hidden;
 }
 .block-handle {
   display: flex;
@@ -668,6 +680,26 @@
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* ---------- Blocks wider than the text ---------- */
+/* An argument map, a table or a database that doesn't fit the width of the text takes
+   the full width of the view, 56px from each edge. --view-width comes from the editor;
+   without it, and in a view no wider than the page, the block stays with the text. */
+.page {
+  --page-side: min(0px, calc((720px - var(--view-width, 0px)) / 2));
+}
+.page .doc > .block-wide,
+.page .doc > .react-renderer:has(> .block-wide, > .database-block .block-wide) {
+  /* The page's left padding is 40px more than its right one. */
+  margin-left: calc(var(--page-side) + max(-40px, var(--page-side)));
+  margin-right: var(--page-side);
+}
+@media (max-width: 860px) {
+  .page .doc > .block-wide,
+  .page .doc > .react-renderer:has(> .block-wide, > .database-block .block-wide) {
+    margin-left: var(--page-side);
   }
 }
 
@@ -1587,6 +1619,23 @@
 .dark .find-current {
   background: oklch(72% 0.15 70 / 55%);
 }
+/* What the spelling and the grammar check found. */
+.writing-spelling,
+.writing-grammar {
+  text-decoration: underline dotted var(--destructive);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+.writing-grammar {
+  text-decoration-color: oklch(62% 0.17 250);
+}
+@media print {
+  .writing-spelling,
+  .writing-grammar {
+    text-decoration: none;
+  }
+}
 .confirm.search-dialog {
   width: min(44rem, calc(100vw - 2rem));
   margin-top: 10vh;
@@ -2212,8 +2261,20 @@ tr:hover .db-select-button > svg,
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
-.db-card-dragging {
-  opacity: 0.45;
+/* Cards don't light up under a drag passing over them. */
+.pointer-dragging .db-card {
+  pointer-events: none;
+}
+/* The place of the dragged card, and the card itself, loose from its lane. */
+.db-card-slot {
+  flex: none;
+  border-radius: 8px;
+}
+.db-card-lifted {
+  position: fixed;
+  z-index: 50;
+  font-size: 13px;
+  box-shadow: var(--pop-shadow);
 }
 .db-card-title {
   font-weight: 600;
@@ -2905,6 +2966,10 @@ tr:hover .db-select-button > svg,
   font-size: 14px;
   line-height: 1.5;
   user-select: text;
+}
+/* In a wide map, a claim's source stays near its line. */
+.block-wide .argument-form section {
+  max-width: 860px;
 }
 .argument-form section + section {
   margin-top: 14px;

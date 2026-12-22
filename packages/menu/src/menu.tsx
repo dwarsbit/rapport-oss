@@ -23,7 +23,11 @@ export type MenuItem =
       checked?: boolean;
       /** A key hint at the end of the row, such as "Ctrl+C". */
       shortcut?: string;
+      /** In bold: what the menu was opened for, such as a correction. */
+      strong?: boolean;
     }
+  /** A line or two to read above the actions, such as what is wrong with the words. */
+  | { note: string }
   | "separator";
 
 /** The name the editor's callers use. */
@@ -33,10 +37,15 @@ export type MenuEntry = MenuItem;
 export interface MenuAt {
   x: number;
   y: number;
+  /** `x` is the menu's right edge, for a button at the end of a row. */
+  end?: boolean;
   entries: MenuItem[];
 }
 
-type Action = Exclude<MenuItem, "separator">;
+type Action = Extract<MenuItem, { label: string }>;
+
+const isAction = (entry: MenuItem | undefined): entry is Action =>
+  typeof entry === "object" && "label" in entry;
 
 const EDGE = 4;
 
@@ -73,7 +82,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuAt; onClose: () => vo
     >
       <MenuList
         entries={menu.entries}
-        at={{ x: menu.x, y: menu.y }}
+        at={{ x: menu.x, y: menu.y, end: menu.end }}
         onClose={onClose}
       />
     </div>,
@@ -82,7 +91,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuAt; onClose: () => vo
 }
 
 /** Where a list opens: at a point, or beside the item that opens it. */
-type Place = { x: number; y: number } | { beside: DOMRect };
+type Place = { x: number; y: number; end?: boolean } | { beside: DOMRect };
 
 function MenuList({
   entries,
@@ -123,7 +132,7 @@ function MenuList({
       if (left > maxLeft) left = at.beside.left - box.width - 2;
       top = at.beside.top - 5;
     } else {
-      left = at.x;
+      left = at.end ? at.x - box.width : at.x;
       top = at.y;
     }
     setPlace({
@@ -189,7 +198,7 @@ function MenuList({
       case "ArrowRight": {
         const index = Number(list[at]?.dataset.index);
         const entry = entries[index];
-        if (entry && entry !== "separator" && entry.items) openSub(index, true);
+        if (isAction(entry) && entry.items) openSub(index, true);
         else return;
         break;
       }
@@ -235,9 +244,14 @@ function MenuList({
           if (entry === "separator") {
             return <div key={index} role="separator" className="sk-menu-separator" />;
           }
-          const checkable = entries.some(
-            (e) => e !== "separator" && e.checked !== undefined,
-          );
+          if ("note" in entry) {
+            return (
+              <div key={index} className="sk-menu-note">
+                {entry.note}
+              </div>
+            );
+          }
+          const checkable = entries.some((e) => isAction(e) && e.checked !== undefined);
           return (
             <button
               key={index}
@@ -249,6 +263,7 @@ function MenuList({
               aria-expanded={entry.items ? open?.index === index : undefined}
               data-index={index}
               data-destructive={entry.destructive || undefined}
+              data-strong={entry.strong || undefined}
               data-open={entry.items && open?.index === index ? "" : undefined}
               className="sk-menu-item"
               tabIndex={-1}
@@ -287,7 +302,7 @@ function MenuList({
           );
         })}
       </div>
-      {open !== null && sub && sub !== "separator" && sub.items && (
+      {open !== null && isAction(sub) && sub.items && (
         <SubMenu
           key={open.index}
           entries={sub.items}

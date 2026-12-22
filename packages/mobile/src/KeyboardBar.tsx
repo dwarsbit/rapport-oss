@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 /**
- * How far the phone's keyboard reaches up from the foot of the screen, in CSS pixels: 0 while
- * it is down. The web view shrinks its visual viewport for the keyboard, not the page.
+ * How far the phone's keyboard lies over the page from the foot of the screen, in CSS pixels: 0
+ * while it is down, and on the iPhone, where the page ends at the keyboard (ios/Keyboard.mm).
+ * Android's web view shrinks its visual viewport for the keyboard, not the page.
  */
 export function useKeyboardInset(): number {
   const [inset, setInset] = useState(0);

@@ -7,7 +7,7 @@ import {
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { yamlFrontmatter } from "@codemirror/lang-yaml";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { Annotation, EditorState } from "@codemirror/state";
+import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import {
@@ -15,9 +15,11 @@ import {
   setRemoteCursors,
   type RemoteCursor,
 } from "@scholarkit/collab/codemirror";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { offerFindTarget } from "../lib/find";
 import { codeMirrorFindTarget, findField } from "../lib/find-codemirror";
+import { useWorkspace } from "../lib/workspace";
+import { writingInMarkdown } from "../lib/writing-codemirror";
 import { t } from "@scholarkit/i18n";
 
 // The words stay in the text color and the syntax around them is
@@ -119,6 +121,8 @@ export function MarkdownEditor({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const { writing } = useWorkspace();
+  const [checking] = useState(() => new Compartment());
   const initial = useRef(source);
   const sourceRef = useRef(source);
   const onChangeRef = useRef(onChange);
@@ -147,8 +151,8 @@ export function MarkdownEditor({
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of({
             "aria-label": t("Page as Markdown"),
-            spellcheck: "true",
           }),
+          checking.of([]),
           EditorView.updateListener.of((update) => {
             const elsewhere = update.transactions.some((tr) =>
               tr.annotation(fromElsewhere),
@@ -171,7 +175,17 @@ export function MarkdownEditor({
       view.current = null;
       editor.destroy();
     };
-  }, []);
+  }, [checking]);
+
+  // Scholarkit's own check where the app has it, else the browser's.
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: checking.reconfigure([
+        EditorView.contentAttributes.of({ spellcheck: String(!writing) }),
+        ...(writing ? [writingInMarkdown(writing)] : []),
+      ]),
+    });
+  }, [checking, writing]);
 
   // The file changed elsewhere: bring in the part that differs, so the caret stays put.
   useEffect(() => {

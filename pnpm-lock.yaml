@@ -416,6 +416,9 @@ importers:
       '@scholarkit/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@scholarkit/menu':
+        specifier: workspace:*
+        version: link:../menu
     devDependencies:
       '@scholarkit/eslint-config':
         specifier: workspace:*
@@ -617,6 +620,9 @@ importers:
       '@scholarkit/words':
         specifier: workspace:*
         version: link:../words
+      '@scholarkit/writing':
+        specifier: workspace:*
+        version: link:../writing
       '@tiptap/core':
         specifier: ^3.35.2
         version: 3.35.2(@tiptap/pm@3.35.2)
@@ -1133,6 +1139,34 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/writing:
+    dependencies:
+      '@scholarkit/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+    devDependencies:
+      '@scholarkit/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@scholarkit/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)(supports-color@8.1.1)
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
 packages:
 

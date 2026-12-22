@@ -10,6 +10,20 @@
   --phone-top: env(safe-area-inset-top);
 }
 
+/* The keyboard is up and the page ends at it (keyboard.ts): the room goes to what is written. */
+:root[data-keyboard] {
+  --phone-tabs: 0px;
+}
+:root[data-keyboard] .phone-tabs {
+  display: none;
+}
+
+/* iOS zooms in on a field with text under 16px and stays there, also in the parts the phone
+   shares with the desktop. A field with larger text has the class phone-large. */
+:root[data-phone] :is(input, textarea, select):not(.phone-large) {
+  font-size: 16px;
+}
+
 /* The tab bar */
 .phone-tabs {
   position: fixed;

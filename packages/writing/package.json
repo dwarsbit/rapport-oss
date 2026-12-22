@@ -1,0 +1,33 @@
+{
+  "name": "@scholarkit/writing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The spelling and grammar checks of Cursive and Binder, with the spellchecker Polemic uses in the browser.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./spell": "./src/spell.ts",
+    "./languagetool": "./src/languagetool.ts",
+    "./dictionaries": "./src/dictionaries.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "lists": "node scripts/lists.mjs"
+  },
+  "dependencies": {
+    "@scholarkit/i18n": "workspace:*"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "eslint": "catalog:",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^8.4.2",
+    "vitest": "catalog:"
+  }
+}

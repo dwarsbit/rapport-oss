@@ -19,6 +19,7 @@ import {
   keptAccount,
   keptProjects,
 } from "./kept";
+import { watchKeyboard } from "./keyboard";
 import { isOnline, subscribeOnline } from "./online";
 import { ProjectList, type ListWords, type Resume } from "./ProjectList";
 import { Sheet } from "./Sheet";
@@ -153,6 +154,8 @@ function usePhoneStart(
     // Once, when the app starts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(watchKeyboard, []);
 
   // The server hasn't confirmed the account yet: it is asked again once there is a connection.
   const unconfirmed = useRef(true);

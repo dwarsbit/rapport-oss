@@ -112,7 +112,10 @@ export function SelectionToolbar({
         s.doc.textBetween(s.selection.from, s.selection.to, " ").trim().length > 0
       }
     >
-      <div className="popover relative flex items-center gap-px p-[3px]" role="toolbar">
+      <div
+        className="selection-toolbar popover relative flex items-center gap-px p-[3px]"
+        role="toolbar"
+      >
         {panel === "link" ? (
           <form
             className="flex items-center gap-1"

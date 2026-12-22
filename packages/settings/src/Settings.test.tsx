@@ -293,6 +293,18 @@ describe("controls", () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
+  it("switches on a click on the words of the label around it", () => {
+    const onChange = vi.fn();
+    const el = mount(
+      <label>
+        <Switch checked={false} onChange={onChange} />
+        <span>Spelling</span>
+      </label>,
+    );
+    act(() => el.querySelector("span")!.click());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("picks one of a segmented choice, with the arrow keys too", () => {
     const onChange = vi.fn();
     const el = mount(

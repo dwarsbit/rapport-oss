@@ -203,6 +203,26 @@ export const DRAWINGS = {
     { el: "rect", x: 142, y: 102, width: 18, height: 14, rx: 3, k: "ink" },
     { el: "rect", x: 142, y: 126, width: 18, height: 14, rx: 3, k: "grey" },
   ],
+  // Nothing on the timeline (Binder)
+  timeline: [
+    { el: "rect", x: 58, y: 14, width: 78, height: 78, rx: 7.8, k: "tint" },
+    { el: "path", d: "M20 104H220", k: "open" },
+    {
+      el: "path",
+      d: "M36 98v12M60 98v12M108 98v12M132 98v12M180 98v12M204 98v12",
+      k: "open",
+      sw: 2.25,
+    },
+    { el: "path", d: "M84 104V80M156 104V126", k: "open" },
+    { el: "rect", x: 48, y: 30, width: 72, height: 50, rx: 4, k: "solid" },
+    { el: "path", d: "M58 43h20", k: "open", sw: 4 },
+    { el: "path", d: "M58 56h50M58 67h36", k: "open", sw: 2.25 },
+    { el: "rect", x: 122, y: 126, width: 68, height: 40, rx: 4, k: "solid" },
+    { el: "path", d: "M132 139h18", k: "open", sw: 4 },
+    { el: "path", d: "M132 152h46", k: "open", sw: 2.25 },
+    { el: "circle", cx: 84, cy: 104, r: 8, k: "ink" },
+    { el: "circle", cx: 156, cy: 104, r: 8, k: "ink" },
+  ],
   // No flashcards (Primer)
   cards: [
     { el: "path", d: "M72 22H136Q144 22 144 30V102A80 80 0 0 1 64 22Z", k: "tint" },

@@ -6,9 +6,9 @@ import { openExternal } from "../lib/platform";
 /**
  * The page an app shows with no project open, the same in Binder and Cursive
  * and drawn alike in Polemic: the app's icon and "New …" over one card with
- * the name, the app's own choices and Create. In the browser the card is all
- * there is, as the Scholarkit home lists the projects; the desktop app adds
- * its recent projects to the card.
+ * the name, the app's own choices and Create. The desktop app adds its recent
+ * projects to the card. In the browser it is the page of an account with
+ * nothing in the app yet: from the first project on, the app lists them.
  */
 export function StartPage({
   mark,

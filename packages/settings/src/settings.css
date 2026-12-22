@@ -9,11 +9,6 @@
   --sk-settings-page: var(--sk-settings-well);
   --sk-settings-card: var(--card);
   --sk-settings-field: var(--background);
-  --sk-settings-switch-off: color-mix(
-    in oklch,
-    var(--muted-foreground) 40%,
-    var(--muted)
-  );
 
   position: relative;
   width: 100%;
@@ -32,7 +27,6 @@
   --sk-settings-page: var(--popover);
   --sk-settings-card: oklch(1 0 0 / 3%);
   --sk-settings-field: oklch(1 0 0 / 4%);
-  --sk-settings-switch-off: var(--input);
 }
 .sk-settings-body {
   display: grid;
@@ -346,7 +340,7 @@
   vertical-align: 1px;
 }
 
-/* Controls. */
+/* Controls. The switch also stands outside the dialog, so it carries its own colors. */
 .sk-settings-switch {
   position: relative;
   width: 32px;
@@ -355,9 +349,12 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: var(--sk-settings-switch-off);
+  background: color-mix(in oklch, var(--muted-foreground) 40%, var(--muted));
   cursor: pointer;
   transition: background-color 0.15s;
+}
+:where(.dark) .sk-settings-switch {
+  background: var(--input);
 }
 .sk-settings-switch::after {
   position: absolute;

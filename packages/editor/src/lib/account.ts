@@ -86,6 +86,8 @@ export interface ServerProject {
   /** `photo`: the owner's profile photo; missing from older servers. */
   owner: { id: string; name: string; photo?: string | null };
   writable: boolean;
+  /** Where it was made; missing from older servers. */
+  source?: "desktop" | "linked" | "online";
   updatedAt: string;
   /** The team the caller has the project through, when it isn't theirs and they weren't invited. */
   team?: { id: string; name: string };
@@ -323,6 +325,15 @@ export class AccountServer {
   async report(report: AppReport): Promise<void> {
     await this.call("POST", "/api/reports/app", { json: report });
   }
+
+  /**
+   * Checks text with LanguageTool (POST /api/grammar/v2/check), signed in. Gives the answer
+   * as it came: the check waits or stops by its status.
+   */
+  checkGrammar = (
+    fields: Record<string, string>,
+  ): Promise<{ status: number; body: string }> =>
+    this.send("POST", "/api/grammar/v2/check", { json: fields });
 
   /**
    * Tells the server the account took this app's first real step (POST /api/activation), at

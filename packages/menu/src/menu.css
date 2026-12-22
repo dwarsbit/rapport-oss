@@ -56,6 +56,16 @@
 .sk-menu-item[data-destructive] {
   color: var(--destructive);
 }
+.sk-menu-item[data-strong] {
+  font-weight: 600;
+}
+.sk-menu-note {
+  max-width: 260px;
+  padding: 6px 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .sk-menu-item[aria-disabled="true"] {
   opacity: 0.45;
 }
@@ -64,6 +74,8 @@
 }
 .sk-menu-label {
   flex: 1;
+  /* The label clips what doesn't fit, but not the tail of a g. */
+  line-height: 1.4;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

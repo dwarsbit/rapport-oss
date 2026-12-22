@@ -13,7 +13,8 @@ import {
   Table,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
 import { cn } from "../lib/cn";
 import {
@@ -198,7 +199,7 @@ function Card({
   onOpen,
   onMenu,
   onPointerDown,
-  dragging,
+  lifted,
 }: {
   entry: Entry;
   shown: Field[];
@@ -207,12 +208,15 @@ function Card({
   onOpen: (entry: string) => void;
   onMenu: LayoutProps["onMenu"];
   onPointerDown?: (event: React.PointerEvent) => void;
-  dragging?: boolean;
+  /** Where the card is while it's dragged, loose from its lane. */
+  lifted?: { left: number; top: number; width: number };
 }) {
   return (
     <button
       type="button"
-      className={cn("db-card", dragging && "db-card-dragging")}
+      className={cn("db-card", lifted && "db-card-lifted")}
+      style={lifted}
+      inert={lifted !== undefined}
       onClick={() => onOpen(entry.path)}
       onPointerDown={onPointerDown}
       onContextMenu={(event) => {
@@ -274,7 +278,41 @@ function Missing({ children }: { children: ReactNode }) {
   return <p className="db-empty">{children}</p>;
 }
 
-/** Cards in columns, one per option of a select or status. Dragging a card changes it. */
+/**
+ * The lane the pointer is in, also in the space below its cards. Between two lanes it is
+ * the nearest one, and outside the board there is none.
+ */
+function laneAt(board: HTMLElement | null, x: number, y: number): string | null {
+  const over = document.elementFromPoint(x, y);
+  if (!board || !over || !board.contains(over)) return null;
+  let nearest: string | null = null;
+  let distance = Infinity;
+  for (const lane of board.querySelectorAll<HTMLElement>("[data-lane]")) {
+    const { left, right } = lane.getBoundingClientRect();
+    const away = Math.max(left - x, x - right, 0);
+    if (away < distance) {
+      nearest = lane.dataset.lane ?? "";
+      distance = away;
+    }
+  }
+  return nearest;
+}
+
+interface LiftedCard {
+  entry: string;
+  /** The lane it comes from, and the one it is over. */
+  from: string;
+  over: string | null;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Cards in columns, one per option of a select or status. Dragging a card changes it: the
+ * card comes loose and follows the pointer, and a dashed slot shows where it lands.
+ */
 export function BoardLayout({
   view,
   entries,
@@ -285,68 +323,98 @@ export function BoardLayout({
   onCreate,
   onMenu,
 }: LayoutProps & { group: Field | null }) {
-  const [drag, setDrag] = useState<{ entry: string; from: string } | null>(null);
-  const [over, setOver] = useState<string | null>(null);
+  const [lifted, setLifted] = useState<LiftedCard | null>(null);
+  const board = useRef<HTMLDivElement>(null);
   if (!group)
     return (
       <Missing>
         {t("A board needs a select or status property to make its columns.")}
       </Missing>
     );
-  const groups = groupEntries(entries, group).filter(
-    (lane) => lane.name || lane.entries.length,
-  );
-  const laneAt = (x: number, y: number) =>
-    (document.elementFromPoint(x, y)?.closest("[data-lane]") as HTMLElement | null)
-      ?.dataset.lane ?? null;
+  const moved = (entry: Entry, from: string, to: string) =>
+    movedValue(group, entry.values[group.key] ?? null, from, to);
 
   const press = (entry: Entry, from: string) => (event: React.PointerEvent) => {
     if (event.button !== 0) return;
+    const card = event.currentTarget.getBoundingClientRect();
+    const [x, y] = [event.clientX - card.left, event.clientY - card.top];
+    const over = (move: PointerEvent) =>
+      laneAt(board.current, move.clientX, move.clientY);
     startPointerDrag(event, {
-      onStart: () => setDrag({ entry: entry.path, from }),
-      onMove: (move) => setOver(laneAt(move.clientX, move.clientY)),
+      onMove: (move) =>
+        setLifted({
+          entry: entry.path,
+          from,
+          over: over(move),
+          left: move.clientX - x,
+          top: move.clientY - y,
+          width: card.width,
+          height: card.height,
+        }),
       onDrop: (drop) => {
-        const to = laneAt(drop.clientX, drop.clientY);
-        if (to === null || to === from) return;
-        onSetValue(
-          entry.path,
-          group,
-          movedValue(group, entry.values[group.key] ?? null, from, to),
-        );
+        const to = over(drop);
+        if (to !== null && to !== from)
+          onSetValue(entry.path, group, moved(entry, from, to));
       },
-      onEnd: () => {
-        setOver(null);
-        // The click that ends a drag doesn't open the card.
-        setTimeout(() => setDrag(null));
-      },
-      cursor: "grabbing",
+      onEnd: () => setLifted(null),
     });
   };
 
+  const dragged = lifted && entries.find((entry) => entry.path === lifted.entry);
+  // The lane the dragged card lands in when let go now.
+  const landing = lifted?.over ?? lifted?.from;
+  const shownEntries =
+    dragged && lifted && landing !== undefined && landing !== lifted.from
+      ? entries.map((entry) =>
+          entry === dragged
+            ? {
+                ...entry,
+                values: {
+                  ...entry.values,
+                  [group.key]: moved(entry, lifted.from, landing),
+                },
+              }
+            : entry,
+        )
+      : entries;
+  const unnamed = groupEntries(entries, group).some(
+    (other) => !other.name && other.entries.length,
+  );
+  const groups = groupEntries(shownEntries, group).filter(
+    (other) => other.name || unnamed,
+  );
+
   return (
-    <div className="db-board" aria-label={view.name}>
+    <div ref={board} className="db-board" aria-label={view.name}>
       {groups.map((lane) => (
         <section
           key={lane.name || "\0"}
           data-lane={lane.name}
-          className={cn("db-lane", drag && over === lane.name && "db-lane-over")}
+          className={cn("db-lane", lifted?.over === lane.name && "db-lane-over")}
           aria-label={
             lane.name || t("No {name}", { name: fieldName(group).toLowerCase() })
           }
         >
           <GroupName field={group} name={lane.name} count={lane.entries.length} />
-          {lane.entries.map((entry) => (
-            <Card
-              key={entry.path}
-              entry={entry}
-              shown={shown}
-              skip={group.key}
-              onOpen={(path) => !drag && onOpen(path)}
-              onMenu={onMenu}
-              onPointerDown={press(entry, lane.name)}
-              dragging={drag?.entry === entry.path}
-            />
-          ))}
+          {lane.entries.map((entry) =>
+            dragged?.path === entry.path && lane.name === landing ? (
+              <div
+                key={entry.path}
+                className="db-card-slot"
+                style={{ height: lifted?.height }}
+              />
+            ) : (
+              <Card
+                key={entry.path}
+                entry={entry}
+                shown={shown}
+                skip={group.key}
+                onOpen={onOpen}
+                onMenu={onMenu}
+                onPointerDown={press(entry, lane.name)}
+              />
+            ),
+          )}
           <button
             type="button"
             className="db-menu-item w-auto text-muted-foreground"
@@ -365,6 +433,19 @@ export function BoardLayout({
           </button>
         </section>
       ))}
+      {lifted &&
+        dragged &&
+        createPortal(
+          <Card
+            entry={dragged}
+            shown={shown}
+            skip={group.key}
+            onOpen={onOpen}
+            onMenu={onMenu}
+            lifted={{ left: lifted.left, top: lifted.top, width: lifted.width }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

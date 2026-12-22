@@ -6,9 +6,11 @@ import {
 import { Fragment } from "@tiptap/pm/model";
 import { useState } from "react";
 import { lowlight } from "../editor/extensions";
+import { TEXT_WIDTH } from "../editor/wide";
+import { cn } from "../lib/cn";
 import { readDatabaseBlock, writeDatabaseBlock } from "../lib/database";
 import { useWorkspace } from "../lib/workspace";
-import { ArgumentMap } from "./ArgumentMap";
+import { ArgumentMap, argumentMapWidth } from "./ArgumentMap";
 import { DatabaseBlock } from "./DatabaseBlock";
 import { Select } from "./Select";
 import { t } from "@scholarkit/i18n";
@@ -92,8 +94,9 @@ export function CodeBlockView({
   };
 
   if (raw === "argdown") {
+    const wide = argumentMapWidth(node.textContent) > TEXT_WIDTH;
     return (
-      <NodeViewWrapper className="argument-block">
+      <NodeViewWrapper className={cn("argument-block", wide && "block-wide")}>
         <ArgumentMap
           source={node.textContent}
           readOnly={!editor.isEditable}
