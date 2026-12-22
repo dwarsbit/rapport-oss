@@ -3504,6 +3504,146 @@ export const paperSearchAccessResponse = z.object({
 });
 export type PaperSearchAccessResponse = z.infer<typeof paperSearchAccessResponse>;
 
+// Primary sources from open collections (Binder's Find a source, every plan): old books,
+// newspapers, letters and pictures at the Internet Archive and Europeana, through our API
+// (apps/api/src/source-search.ts).
+
+export const sourceCollection = z.enum(["internet-archive", "europeana"]);
+export type SourceCollection = z.infer<typeof sourceCollection>;
+
+export const sourceType = z.enum(["book", "newspaper", "letter", "picture"]);
+export type SourceType = z.infer<typeof sourceType>;
+
+/** Languages a search can ask for, by their ISO 639-1 code. */
+export const SOURCE_LANGUAGES = [
+  "en",
+  "nl",
+  "fr",
+  "de",
+  "es",
+  "it",
+  "la",
+  "pt",
+  "da",
+  "sv",
+  "pl",
+  "el",
+] as const;
+export type SourceLanguage = (typeof SOURCE_LANGUAGES)[number];
+
+/** What a collection says about the rights in a scan, as one of a few names. */
+export const sourceRights = z.enum([
+  "public-domain",
+  "cc0",
+  "cc-by",
+  "cc-by-sa",
+  "cc-by-nd",
+  "cc-nc",
+  "in-copyright",
+  "restricted",
+  "unstated",
+]);
+export type SourceRights = z.infer<typeof sourceRights>;
+
+/** The statements that let anyone keep a copy, also in a paid app: only these bring the scan. */
+export const OPEN_SOURCE_RIGHTS: readonly SourceRights[] = [
+  "public-domain",
+  "cc0",
+  "cc-by",
+  "cc-by-sa",
+  "cc-by-nd",
+];
+
+const sourceYear = z.coerce.number().int().min(1).max(2100);
+
+/** GET /api/lookup/sources?q=…: filters are left out when empty. */
+export const sourceSearchQuery = z.object({
+  q: z.string().trim().min(3).max(200),
+  from: sourceYear.optional(),
+  to: sourceYear.optional(),
+  language: z.enum(SOURCE_LANGUAGES).optional(),
+  type: sourceType.optional(),
+  collection: sourceCollection.optional(),
+  /** Only sources whose scan can be added. */
+  scan: z.enum(["1"]).optional(),
+  /** From 1. */
+  page: z.coerce.number().int().min(1).max(20).default(1),
+});
+export type SourceSearchQuery = z.infer<typeof sourceSearchQuery>;
+
+/** Another copy or volume of the same edition. */
+export const sourceCopy = z.object({
+  id: z.string(),
+  heldBy: z.string(),
+  volume: z.string(),
+  rights: sourceRights,
+});
+export type SourceCopy = z.infer<typeof sourceCopy>;
+
+export const foundSource = z.object({
+  /** `ia:<identifier>` or `europeana:/<dataset>/<record>`. */
+  id: z.string(),
+  collection: sourceCollection,
+  type: sourceType,
+  title: z.string(),
+  /** Each as “Family, Given”, or as the collection writes it. */
+  authors: z.array(z.string()),
+  year: z.string(),
+  /** When it was printed or written, as an EDTF date; empty when the collection doesn't say. */
+  dated: z.string(),
+  /** The publisher or printer. */
+  publisher: z.string(),
+  /** An ISO 639-1 code, or empty. */
+  language: z.string(),
+  heldBy: z.string(),
+  volume: z.string(),
+  rights: sourceRights,
+  /** The source's page at its collection. */
+  url: z.string(),
+  /** A small picture of it, as a path on our server; null without one. */
+  image: z.string().nullable(),
+  /** The other copies and volumes of this edition the search found. */
+  copies: z.array(sourceCopy),
+});
+export type FoundSource = z.infer<typeof foundSource>;
+
+export const sourceSearchResponse = z.object({
+  sources: z.array(foundSource),
+  /** The collections this server searches. */
+  collections: z.array(sourceCollection),
+  /** The ones that didn't answer this time. */
+  failed: z.array(sourceCollection),
+  /** Another page may follow. */
+  more: z.boolean(),
+});
+export type SourceSearchResponse = z.infer<typeof sourceSearchResponse>;
+
+/** GET /api/lookup/source?id=…: everything Binder needs to add one source. */
+export const sourceDetailsQuery = z.object({ id: z.string().min(4).max(300) });
+
+export const sourceDetails = foundSource.omit({ copies: true }).extend({
+  /** How many pages were scanned; null when not known. */
+  pages: z.number().int().positive().nullable(),
+  /** The scan, when it may and can be added. */
+  scan: z
+    .object({
+      kind: z.enum(["pdf", "image"]),
+      extension: z.string(),
+      bytes: z.number().int().nonnegative().nullable(),
+      /** Where our server gives it, for six hours. */
+      path: z.string(),
+    })
+    .nullable(),
+  /** Why there is no scan to add. */
+  noScan: z.enum(["rights", "too-large", "no-file"]).nullable(),
+  /** Where to read it: the holding library's own page when it has one, or else the collection's. */
+  readAt: z.object({ name: z.string(), url: z.string() }),
+});
+export type SourceDetails = z.infer<typeof sourceDetails>;
+
+export const sourceDetailsResponse = z.object({ source: sourceDetails });
+export type SourceDetailsResponse = z.infer<typeof sourceDetailsResponse>;
+
 // Related research (Binder, Plus and Pro): for one paper, the papers like it, the papers it
 // cites and the papers that cite it, from OpenAlex through our API (apps/api/src/related.ts).
 
