@@ -59,10 +59,14 @@ function splitList(inner: string): string[] {
   const items: string[] = [];
   let current = "";
   let quote: string | null = null;
+  let escaped = false;
   for (const char of inner) {
     if (quote) {
       current += char;
-      if (char === quote) quote = null;
+      // In double quotes, \" is a quote in the text, not the end of it.
+      if (escaped) escaped = false;
+      else if (char === "\\" && quote === '"') escaped = true;
+      else if (char === quote) quote = null;
     } else if (char === '"' || char === "'") {
       quote = char;
       current += char;

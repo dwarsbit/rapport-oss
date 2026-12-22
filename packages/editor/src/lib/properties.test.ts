@@ -82,6 +82,12 @@ describe("formatProperties", () => {
 });
 
 describe("formatProperties with kinds", () => {
+  it("keeps a list's texts whole, with quotes and commas in them", () => {
+    const value = ['Is "screen, or paper" the question?', "A, B", 'Ends in \\"'];
+    const written = formatProperties([{ kind: "list", key: "asks", value }]);
+    expect(parseProperties(written)).toEqual([{ kind: "list", key: "asks", value }]);
+  });
+
   it("quotes text that would read as another kind", () => {
     expect(
       formatProperties([
