@@ -93,6 +93,13 @@ export interface Reference {
   url: string;
   /** A thesis's kind ("Doctoral dissertation") or a report's number. */
   genre: string;
+  /**
+   * What its passages are numbered by whatever the edition, as `@scholarkit/passages` names it:
+   * `stephanus`. `pages`, or empty, for a work cited by its pages.
+   */
+  numbering: string;
+  /** What citations of a passage call it: `Rep.` */
+  shorthand: string;
   zotero: ZoteroLink | null;
   binder: BinderLink | null;
 }
@@ -109,6 +116,8 @@ const TEXT_FIELDS = [
   "doi",
   "url",
   "genre",
+  "numbering",
+  "shorthand",
 ] as const;
 
 export const emptyReference = (key: string): Reference => ({
@@ -127,6 +136,8 @@ export const emptyReference = (key: string): Reference => ({
   doi: "",
   url: "",
   genre: "",
+  numbering: "",
+  shorthand: "",
   zotero: null,
   binder: null,
 });

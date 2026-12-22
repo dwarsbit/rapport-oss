@@ -22,7 +22,7 @@
     "i18n": "scholarkit-i18n extract src node_modules/@scholarkit/editor/src node_modules/@scholarkit/updates/src node_modules/@scholarkit/account-menu/src node_modules/@scholarkit/settings/src node_modules/@scholarkit/menu/src node_modules/@scholarkit/mobile/src src/locales",
     "lint:rust": "cargo fmt --check --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
-    "prepare": "pnpm --filter @scholarkit/argdown --filter @scholarkit/contracts --filter @scholarkit/i18n --filter @scholarkit/monitoring --filter @scholarkit/search --filter @scholarkit/words build"
+    "prepare": "pnpm --filter @scholarkit/argdown --filter @scholarkit/contracts --filter @scholarkit/i18n --filter @scholarkit/monitoring --filter @scholarkit/passages --filter @scholarkit/search --filter @scholarkit/words build"
   },
   "dependencies": {
     "@scholarkit/account-menu": "workspace:*",

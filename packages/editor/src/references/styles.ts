@@ -1,3 +1,4 @@
+import { citePassage } from "@scholarkit/passages";
 import * as apa from "./apa";
 import { familyName, type CiteItem, type Reference } from "./reference";
 import type { Run } from "./apa";
@@ -124,6 +125,19 @@ class Entry {
   }
 }
 
+/**
+ * A passage by the numbers every edition has, `Rep. 514a`, as the styles that cite a classical
+ * work by its short title write it. Null for any other place in a work.
+ */
+const passageOf = (ref: Reference, item: CiteItem): string | null =>
+  citePassage(ref, item.locator)?.short ?? null;
+
+/** What the reference list adds for the reader of such citations: "Cited as Rep." */
+const citedAs = (ref: Reference): string =>
+  ref.shorthand && ref.numbering && ref.numbering !== "pages"
+    ? ` Cited as ${stop(ref.shorthand)}`
+    : "";
+
 /** What a locator says without "p." or "pp.": MLA and Chicago write the page alone. */
 const barePages = (locator: string) => locator.replace(/^(?:pp?\.|pages?)\s*/i, "");
 
@@ -141,6 +155,7 @@ const citationOf = (
 /** "[1]", "[1], [3]", "[2, p. 4]": a numbered citation. */
 function numbered(
   items: CiteItem[],
+  refs: Map<string, Reference>,
   numbers: Map<string, number>,
   open: string,
   close: string,
@@ -149,7 +164,9 @@ function numbered(
   const parts = items.map((item) => {
     const n = numbers.get(item.key);
     const label = n === undefined ? `@${item.key}` : String(n);
-    return item.locator ? `${label}, ${item.locator}` : label;
+    const ref = refs.get(item.key);
+    const place = (ref && citePassage(ref, item.locator)?.text) ?? item.locator;
+    return place ? `${label}, ${place}` : label;
   });
   // Pages make the commas ambiguous: "(1, p. 4; 2)".
   const between = items.some((item) => item.locator) ? "; " : ", ";
@@ -250,10 +267,12 @@ const chicago: CitationStyle = {
     }
     const link = doiLink(ref) || ref.url;
     if (link) out.text(`${link}.`);
-    return trimEnd(out.done());
+    return withCitedAs(ref, trimEnd(out.done()));
   },
   citation(items, refs) {
     const parts = citationOf(items, refs, (ref, item) => {
+      const passage = passageOf(ref, item);
+      if (passage) return passage;
       const head = `${citedFamilies(ref, "and", true, 3)} ${ref.year || "n.d."}`;
       return item.locator ? `${head}, ${barePages(item.locator)}` : head;
     });
@@ -336,10 +355,12 @@ const mla: CitationStyle = {
       }
     });
     if (parts.length) out.text(".");
-    return trimEnd(out.done());
+    return withCitedAs(ref, trimEnd(out.done()));
   },
   citation(items, refs) {
     const parts = citationOf(items, refs, (ref, item) => {
+      const passage = passageOf(ref, item);
+      if (passage) return passage;
       const who = citedFamilies(ref, "and", false, 2);
       return item.locator ? `${who} ${barePages(item.locator)}` : who;
     });
@@ -426,7 +447,7 @@ const ieee: CitationStyle = {
     else if (ref.url) out.text(` [Online]. Available: ${ref.url}`);
     return trimEnd(fixCommas(out.done()));
   },
-  citation: (items, _refs, numbers) => numbered(items, numbers, "[", "]", false),
+  citation: (items, refs, numbers) => numbered(items, refs, numbers, "[", "]", false),
 };
 
 // ---------- Harvard (Cite Them Right, 12th edition) ----------
@@ -499,13 +520,17 @@ const harvard: CitationStyle = {
     }
     const link = doiLink(ref) || ref.url;
     if (link) out.text(` Available at: ${link}.`);
-    return trimEnd(out.done());
+    return withCitedAs(ref, trimEnd(out.done()));
   },
   citation(items, refs) {
-    const parts = citationOf(items, refs, (ref, item) =>
-      [citedFamilies(ref, "and", false, 3), ref.year || "no date", item.locator]
-        .filter(Boolean)
-        .join(", "),
+    const parts = citationOf(
+      items,
+      refs,
+      (ref, item) =>
+        passageOf(ref, item) ??
+        [citedFamilies(ref, "and", false, 3), ref.year || "no date", item.locator]
+          .filter(Boolean)
+          .join(", "),
     );
     return `(${parts.join("; ")})`;
   },
@@ -578,7 +603,7 @@ const vancouver: CitationStyle = {
     else if (ref.url) out.text(` Available from: ${ref.url}`);
     return trimEnd(fixCommas(out.done()));
   },
-  citation: (items, _refs, numbers) => numbered(items, numbers, "(", ")", true),
+  citation: (items, refs, numbers) => numbered(items, refs, numbers, "(", ")", true),
 };
 
 // ---------- APA ----------
@@ -616,6 +641,10 @@ export function styleById(id: string | undefined | null): CitationStyle {
   };
   return STYLES.find((style) => style.id === (alias[name] ?? name)) ?? apaStyle;
 }
+
+/** Whether a style cites a passage by the work's short title, `Rep. 514a`, not its author and year. */
+export const citesByShortTitle = (style: CitationStyle): boolean =>
+  !style.numeric && style.id !== "apa";
 
 /** The front matter key that names a page's style. */
 export const STYLE_KEY = "csl";
@@ -673,6 +702,16 @@ function fixCommas(runs: Run[]): Run[] {
       .replace(/,\s*\./g, ".")
       .replace(/“,” /g, ""),
   }));
+}
+
+/** An entry with what citations call the work at its end. */
+function withCitedAs(ref: Reference, runs: Run[]): Run[] {
+  const text = citedAs(ref);
+  if (!text) return runs;
+  const last = runs[runs.length - 1];
+  return last && !last.italic
+    ? [...runs.slice(0, -1), { ...last, text: last.text + text }]
+    : [...runs, { text }];
 }
 
 function trimEnd(runs: Run[]): Run[] {

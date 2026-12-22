@@ -3276,6 +3276,14 @@ export const lookedUpWork = z.object({
   arxiv: z.string(),
   /** The PubMed ID. */
   pmid: z.string(),
+  /**
+   * What its passages are numbered by whatever the edition, as `@scholarkit/passages` names it
+   * (`stephanus`), or `pages` when its reader wants its page numbers. Only works from a binder
+   * have it, and only those with such a numbering.
+   */
+  numbering: z.string().optional(),
+  /** What citations of a passage call it: `Rep.` */
+  shorthand: z.string().optional(),
 });
 export type LookedUpWork = z.infer<typeof lookedUpWork>;
 
@@ -3609,6 +3617,8 @@ export const binderWork = lookedUpWork.extend({
   version: z.string(),
   /** How far the reader is with it in Binder (Binder's format.md "Statuses"). Older servers leave it out. */
   status: z.enum(["inbox", "to-read", "reading", "processed", "set-aside"]).optional(),
+  /** The passages highlighted in it, in the order of the work: `514a`, and how each starts. */
+  passages: z.array(z.object({ ref: z.string(), text: z.string() })).optional(),
 });
 export type BinderWork = z.infer<typeof binderWork>;
 

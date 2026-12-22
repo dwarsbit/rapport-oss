@@ -179,9 +179,10 @@ export function insertCitation(
 }
 
 /**
- * Puts a work in the page's references without citing it here: in the
- * bibliography block of this editor, or where `elsewhere` keeps them,
- * or in a new bibliography at the end.
+ * Puts a work in the page's references without citing it here, or in
+ * place of the one with its key: in the bibliography block of this
+ * editor, or where `elsewhere` keeps them, or in a new bibliography at
+ * the end.
  */
 export function addReference(
   editor: Editor,
@@ -211,11 +212,9 @@ export function addReference(
       }
       const node = tr.doc.nodeAt(found)!;
       const refs = readBibliography(node.attrs.source as string) ?? [];
-      if (refs.some((other) => other.key === ref.key)) return true;
-      tr.setNodeMarkup(found, undefined, {
-        ...node.attrs,
-        source: writeBibliography(putReference(refs, ref)),
-      });
+      const source = writeBibliography(putReference(refs, ref));
+      if (source !== writeBibliography(refs))
+        tr.setNodeMarkup(found, undefined, { ...node.attrs, source });
       return true;
     })
     .run();

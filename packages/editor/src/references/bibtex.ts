@@ -5,6 +5,7 @@ import {
   type Reference,
   type ReferenceType,
 } from "./reference";
+import { withNumbering } from "./passages";
 
 /**
  * BibTeX and BibLaTeX files, as reference managers export them: a
@@ -358,9 +359,10 @@ export function bibReference(entry: Entry, taken: Iterable<string> = []): Refere
         : ref.type === "report"
           ? f("number")
           : f("type");
+  ref.shorthand = f("shorthand");
   const key = entry.key.trim();
   ref.key = isKey(key) && !new Set(taken).has(key) ? key : suggestKey(ref, taken);
-  return ref;
+  return withNumbering(ref);
 }
 
 /** The works of a BibTeX file, each once by key. */

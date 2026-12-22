@@ -29,6 +29,12 @@ export interface CitableBinder {
   works: number;
 }
 
+/** A passage highlighted in a work: `514a`, and how it starts. */
+export interface BinderPassage {
+  ref: string;
+  text: string;
+}
+
 /** A work in a binder (`binderWork` in @scholarkit/contracts). */
 export type BinderWork = LookedUpWork & {
   binder: string;
@@ -38,6 +44,8 @@ export type BinderWork = LookedUpWork & {
   version: string;
   /** How far the reader is with it in Binder; older servers leave it out. */
   status?: "inbox" | "to-read" | "reading" | "processed" | "set-aside";
+  /** The passages highlighted in it, for a work with numbers of its own. */
+  passages?: BinderPassage[];
 };
 
 /** A cited work as its binder has it now (`binderWorksCheckResponse`). */
@@ -55,8 +63,8 @@ export interface BinderSource {
   check(
     works: { binder: string; item: string; path?: string; doi?: string }[],
   ): Promise<BinderCheck[]>;
-  /** Opens the item in Binder. */
-  open(link: BinderLink): void;
+  /** Opens the item in Binder, at a passage when one is given. */
+  open(link: BinderLink, passage?: string): void;
 }
 
 let source: BinderSource | null = null;
@@ -182,6 +190,8 @@ export function binderReference(
     pages: work.pages,
     doi: work.doi,
     url: work.url,
+    numbering: work.numbering ?? "",
+    shorthand: work.shorthand ?? "",
     binder: binderLink(work),
   };
   ref.key = key ?? suggestKey(ref, taken);
@@ -203,9 +213,14 @@ export interface BinderServer {
  * Where Binder in the browser shows an item: its binder's page, with the item. The path names
  * the page; the app places it on Binder's host (`pageAddress` in `@scholarkit/account-menu`).
  */
-export const binderItemAddress = (link: BinderLink): string =>
+export const binderItemAddress = (link: BinderLink, passage = ""): string =>
   `/binder/projects/${encodeURIComponent(link.id)}${
-    link.path ? `?${new URLSearchParams({ item: link.path }).toString()}` : ""
+    link.path
+      ? `?${new URLSearchParams({
+          item: link.path,
+          ...(passage ? { ref: passage } : {}),
+        }).toString()}`
+      : ""
   }`;
 
 /** How long the list of binders answers again without asking: Settings and searches share it. */
@@ -233,6 +248,6 @@ export function accountBinderSource(
     },
     search: (q, binders) => server.searchBinderWorks(q, binders),
     check: (works) => server.checkBinderWorks(works),
-    open: (link) => openPage(binderItemAddress(link)),
+    open: (link, passage) => openPage(binderItemAddress(link, passage)),
   };
 }

@@ -149,5 +149,11 @@ describe("citing from binders", () => {
         version: "v1",
       }),
     ).toBe(`/binder/projects/${work.binder}?item=items%2FScreen+or+paper.md`);
+    expect(
+      binderItemAddress(
+        { id: "b1", name: "", item: "f1", path: "items/Republic.md", version: "v1" },
+        "518c–d",
+      ),
+    ).toBe("/binder/projects/b1?item=items%2FRepublic.md&ref=518c%E2%80%93d");
   });
 });

@@ -7,7 +7,18 @@ import {
 import { ExternalLink, Library, RefreshCw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Run } from "../references/apa";
-import { entryPlain, listOrder, STYLES } from "../references/styles";
+import {
+  citesByShortTitle,
+  entryPlain,
+  listOrder,
+  STYLES,
+  type CitationStyle,
+} from "../references/styles";
+import {
+  matchingPassages,
+  passagesOf,
+  useHighlightedPassages,
+} from "../references/passages";
 import { usePageReferences, type ReferenceState } from "../references/context";
 import {
   readBibliography,
@@ -17,7 +28,9 @@ import {
 } from "../references/reference";
 import { useBinderSource } from "../references/binders";
 import { cn } from "../lib/cn";
+import { addReference } from "./CiteMenu";
 import { Select } from "./Select";
+import { citePassage } from "@scholarkit/passages";
 import { t } from "@scholarkit/i18n";
 
 export function Runs({ runs }: { runs: Run[] }) {
@@ -38,6 +51,109 @@ export function stateText(state: ReferenceState | undefined, missing = false): s
   return "";
 }
 
+/** How many highlighted passages the popover shows at once. */
+const SHOWN_PASSAGES = 5;
+
+/**
+ * Where in the work a citation points: its pages, or a passage by the numbers every edition
+ * has, with the passages highlighted in Binder to choose from.
+ */
+function CitedPlace({
+  item,
+  reference,
+  style,
+  first,
+  onPlace,
+  onReference,
+  onDone,
+}: {
+  item: CiteItem;
+  reference: Reference | undefined;
+  style: CitationStyle;
+  first: boolean;
+  onPlace: (locator: string) => void;
+  onReference: (ref: Reference) => void;
+  onDone: () => void;
+}) {
+  const numbering = reference ? passagesOf(reference) : null;
+  const passages = useHighlightedPassages(
+    numbering ? (reference?.binder ?? null) : null,
+  );
+  const [choosing, setChoosing] = useState(first);
+  const shown = choosing
+    ? matchingPassages(passages, item.locator).slice(0, SHOWN_PASSAGES)
+    : [];
+  const done = (event: React.KeyboardEvent) => {
+    if (event.key === "Enter") onDone();
+  };
+  const place = (locator: string) => {
+    onPlace(locator);
+    // A page from before Cursive knew these numbers gets them once you cite by them.
+    if (reference && numbering && !reference.numbering)
+      onReference({
+        ...reference,
+        numbering: numbering.scheme,
+        shorthand: reference.shorthand || numbering.short,
+      });
+  };
+  return (
+    <>
+      <label className="cite-field">
+        <span>{numbering ? t("Passage") : t("Pages")}</span>
+        <input
+          value={item.locator}
+          placeholder={numbering ? numbering.example : "p. 4"}
+          autoFocus={first}
+          onFocus={() => setChoosing(true)}
+          onChange={(event) => place(event.target.value)}
+          onKeyDown={done}
+        />
+      </label>
+      {shown.length > 0 && (
+        <span
+          className="cite-passages"
+          role="group"
+          aria-label={t("Highlighted in Binder")}
+        >
+          <span className="cite-passages-head">{t("Highlighted in Binder")}</span>
+          {shown.map((passage) => (
+            <button
+              key={passage.ref}
+              type="button"
+              title={passage.text}
+              onClick={() => {
+                place(passage.ref);
+                setChoosing(false);
+              }}
+            >
+              <span>{passage.ref}</span>
+              <span>{passage.text}</span>
+            </button>
+          ))}
+        </span>
+      )}
+      {reference && numbering && citesByShortTitle(style) && (
+        <label className="cite-field">
+          <span>{t("Cite as")}</span>
+          <input
+            value={reference.shorthand}
+            placeholder={numbering.short}
+            onFocus={() => setChoosing(false)}
+            onChange={(event) =>
+              onReference({
+                ...reference,
+                numbering: numbering.scheme,
+                shorthand: event.target.value,
+              })
+            }
+            onKeyDown={done}
+          />
+        </label>
+      )}
+    </>
+  );
+}
+
 /**
  * A citation in the text, in the page's style, marked when its work needs a
  * look. Clicking it opens the pages it cites, to fill in or change.
@@ -48,7 +164,7 @@ export function CitationView({
   editor,
   updateAttributes,
 }: ReactNodeViewProps) {
-  const { refs, states, style, numbers } = usePageReferences();
+  const { refs, states, style, numbers, addElsewhere } = usePageReferences();
   const binders = useBinderSource();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -111,6 +227,7 @@ export function CitationView({
         >
           {items.map((item, index) => {
             const ref = refs.get(item.key);
+            const passage = ref && citePassage(ref, item.locator)?.text;
             return (
               <span key={`${item.key}:${index}`} className="cite-row">
                 <span className="cite-work">
@@ -134,27 +251,26 @@ export function CitationView({
                         type="button"
                         onClick={() => {
                           setOpen(false);
-                          binders.open(ref.binder!);
+                          binders.open(ref.binder!, passage);
                         }}
                       >
-                        {t("Open in Binder")}
+                        {passage
+                          ? t("Open at {passage}", { passage })
+                          : t("Open in Binder")}
                         <ExternalLink aria-hidden />
                       </button>
                     )}
                   </span>
                 )}
-                <label className="cite-field">
-                  {t("Pages")}
-                  <input
-                    value={item.locator}
-                    placeholder="p. 4"
-                    autoFocus={index === 0}
-                    onChange={(event) => setLocator(index, event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") setOpen(false);
-                    }}
-                  />
-                </label>
+                <CitedPlace
+                  item={item}
+                  reference={ref}
+                  style={style}
+                  first={index === 0}
+                  onPlace={(locator) => setLocator(index, locator)}
+                  onReference={(next) => addReference(editor, next, addElsewhere)}
+                  onDone={() => setOpen(false)}
+                />
               </span>
             );
           })}

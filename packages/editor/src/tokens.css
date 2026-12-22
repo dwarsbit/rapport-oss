@@ -300,6 +300,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.select-note {
+  flex: none;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.select-option .select-note {
+  margin-left: 12px;
+}
 .select-check {
   width: 14px;
   height: 14px;

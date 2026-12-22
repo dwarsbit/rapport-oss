@@ -162,7 +162,12 @@ async function checkZoteroReferences(
   for (const ref of linked) {
     const item = found.get(ref.key);
     if (item) {
-      const fresh = zoteroReference(item, ref.zotero!.library, [], ref.key);
+      const fresh = {
+        ...zoteroReference(item, ref.zotero!.library, [], ref.key),
+        // Zotero knows nothing of these: the page's own stay.
+        numbering: ref.numbering,
+        shorthand: ref.shorthand,
+      };
       if (item.version !== ref.zotero!.version && !sameContent(fresh, ref)) {
         states.set(ref.key, { state: "changed", fresh, origin: "zotero" });
       }

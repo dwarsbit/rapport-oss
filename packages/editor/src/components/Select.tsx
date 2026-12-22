@@ -23,6 +23,8 @@ export interface SelectOption<T extends string = string> {
   label: string;
   /** Shown before the label, in the button and in the list: an icon or a dot. */
   icon?: ReactNode;
+  /** Shown after the label in gray, in the button and in the list, such as an example. */
+  note?: string;
   disabled?: boolean;
   /** The language of the label, as a language list names each language in its own. */
   lang?: string;
@@ -236,6 +238,7 @@ export function Select<T extends string>({
         >
           {chosen?.label ?? placeholder ?? ""}
         </span>
+        {chosen?.note && <span className="select-note">{chosen.note}</span>}
         <ChevronDown className="select-chevron" aria-hidden />
       </button>
       {open &&
@@ -268,6 +271,7 @@ export function Select<T extends string>({
                 <span className="select-label" lang={option.lang}>
                   {option.label}
                 </span>
+                {option.note && <span className="select-note">{option.note}</span>}
                 {option.value === value && (
                   <Check className="select-check" aria-hidden />
                 )}

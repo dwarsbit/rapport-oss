@@ -1153,6 +1153,50 @@
   gap: 8px;
   color: var(--muted-foreground);
 }
+.doc .cite-field > span {
+  flex: none;
+  min-width: 52px;
+}
+.doc .cite-passages {
+  display: flex;
+  flex-direction: column;
+  margin: -2px 0 0 60px;
+}
+.doc .cite-passages-head {
+  padding-bottom: 2px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.doc .cite-passages button {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  margin: 0 -6px;
+  padding: 3px 6px;
+  font: inherit;
+  text-align: left;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.doc .cite-passages button:hover,
+.doc .cite-passages button:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+.doc .cite-passages button > :first-child {
+  flex: none;
+  font-weight: 500;
+}
+.doc .cite-passages button > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
 .doc .cite-field input {
   flex: 1;
   height: 26px;

@@ -1,3 +1,4 @@
+import { citePassage } from "@scholarkit/passages";
 import { familyName, type CiteItem, type Reference } from "./reference";
 
 /**
@@ -226,7 +227,9 @@ export function citationText(items: CiteItem[], refs: Map<string, Reference>): s
     const ref = refs.get(item.key);
     if (!ref) return item.locator ? `@${item.key}, ${item.locator}` : `@${item.key}`;
     const who = citedNames(ref);
-    return [who, year(ref), item.locator].filter(Boolean).join(", ");
+    // A classical work keeps its author and year, with the passage every edition has: "514a".
+    const place = citePassage(ref, item.locator)?.text ?? item.locator;
+    return [who, year(ref), place].filter(Boolean).join(", ");
   });
   return `(${parts.join("; ")})`;
 }

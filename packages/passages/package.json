@@ -1,0 +1,40 @@
+{
+  "name": "@scholarkit/passages",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The numbers scholars cite a work by, whatever the edition: Stephanus pages, Bekker numbers, the Akademie edition and more. Reading, writing and comparing them, the works that have them, and finding them on a page.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./works": {
+      "types": "./dist/works.d.ts",
+      "default": "./dist/works.js"
+    },
+    "./margins": {
+      "types": "./dist/margins.d.ts",
+      "default": "./dist/margins.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "works": "node scripts/works.mjs"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

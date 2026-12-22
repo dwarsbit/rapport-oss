@@ -4,6 +4,7 @@ import {
   type Reference,
   type ReferenceType,
 } from "./reference";
+import { withNumbering } from "./passages";
 import { t } from "@scholarkit/i18n";
 
 /**
@@ -46,6 +47,9 @@ export interface LookedUpWork {
   isbn: string;
   arxiv: string;
   pmid: string;
+  /** Works from a binder: what passages are numbered by, and what citations call the work. */
+  numbering?: string;
+  shorthand?: string;
 }
 
 /**
@@ -180,7 +184,7 @@ export function foundWork(work: LookedUpWork, taken: Iterable<string>): FoundWor
     pmid: work.pmid,
   };
   ref.key = suggestKey(ref, taken);
-  return ref;
+  return withNumbering(ref);
 }
 
 /** The work with this DOI, ISBN, arXiv or PubMed ID; null when there is none. */

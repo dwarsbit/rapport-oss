@@ -5,6 +5,7 @@ import {
   type Reference,
   type ReferenceType,
 } from "./reference";
+import { withNumbering } from "./passages";
 import { t } from "@scholarkit/i18n";
 import { isDesktop } from "../lib/platform";
 
@@ -193,7 +194,7 @@ export function zoteroReference(
   ref.genre = clean(item.thesisType || item.reportNumber);
   ref.zotero = { library, item: item.key, version: item.version };
   ref.key = key ?? suggestKey(ref, taken);
-  return ref;
+  return withNumbering(ref);
 }
 
 // ---------- The two APIs ----------
