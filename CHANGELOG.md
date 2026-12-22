@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-22)
 
 - **App list**: Rapport's icon at the top left opens a list of the Scholarkit home and all six apps, so you can go from one to another.
 - **Phone app**: Rapport for iPhone and Android records interviews and lectures and sends them for transcription. Recording goes on with the screen locked or another app in front, pauses for a call, and keeps everything up to the moment the app closed. The lock screen shows the timer with Mark, Pause and Stop. Sign in with your Scholarkit account.

@@ -55,7 +55,7 @@ targets:
         # iPhone only, upright (as Info.ios.plist says).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        CFBundleShortVersionString: 0.1.0
+        CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "0.1.0"
         # Kept here so `xcodegen generate` doesn't drop them from Info.plist.
         ITSAppUsesNonExemptEncryption: false
@@ -117,7 +117,7 @@ targets:
       path: ../../ios/RecordingWidget/Info.plist
       properties:
         CFBundleDisplayName: Rapport
-        CFBundleShortVersionString: 0.1.0
+        CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "0.1.0"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
