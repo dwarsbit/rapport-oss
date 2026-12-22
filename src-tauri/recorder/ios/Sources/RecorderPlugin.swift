@@ -651,6 +651,6 @@ struct NetworkState: Encodable {
 }
 
 @_cdecl("init_plugin_recorder")
-func initPlugin() -> Plugin {
+public func initPlugin() -> Plugin {
   return RecorderPlugin()
 }

@@ -30,7 +30,8 @@ permissions:
 jobs:
   ios:
     name: iPhone
-    runs-on: macos-26
+    # Its iOS 27 SDK is what Apple asks for from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       HAS_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
@@ -54,7 +55,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
-          key: ios
+          # What Xcode 26 built links against its own folders: change this with the Xcode version.
+          key: ios-xcode-27
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -95,6 +97,11 @@ jobs:
           IOS_CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
         run: node packages/mobile/scripts/ios-profiles.mjs com.dwarsbit.rapport com.dwarsbit.rapport.RecordingWidget
+
+      # Xcode 27 leaves out the start function of a plugin that doesn't declare it public.
+      - name: Keep the plugins' start functions
+        if: env.HAS_KEY == 'true'
+        run: node packages/mobile/scripts/ios-plugins.mjs
 
       - name: Build for the App Store
         if: env.HAS_KEY == 'true'
