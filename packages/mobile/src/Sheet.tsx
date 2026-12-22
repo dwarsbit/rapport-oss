@@ -10,12 +10,15 @@ export function Sheet({
   title,
   onClose,
   action,
+  closeLabel,
   children,
 }: {
   title: string;
   onClose: () => void;
   /** A button at the head's end, such as Save. */
   action?: ReactNode;
+  /** The close button's words, where there is nothing left to cancel. */
+  closeLabel?: string;
   children: ReactNode;
 }) {
   const heading = useId();
@@ -56,7 +59,7 @@ export function Sheet({
         <div className="phone-grab" aria-hidden />
         <div className="phone-sheet-head">
           <button type="button" className="phone-link" onClick={onClose}>
-            {t("Cancel")}
+            {closeLabel ?? t("Cancel")}
           </button>
           <h2 id={heading}>{title}</h2>
           <span className="phone-sheet-action">{action}</span>

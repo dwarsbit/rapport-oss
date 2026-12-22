@@ -155,6 +155,18 @@ export interface People {
   people?: { count: number; limit: number | null };
 }
 
+/** What someone reports from inside an app (`appReportRequest` in @scholarkit/contracts). */
+export type AppReport =
+  | {
+      about: "answer";
+      app: "binder" | "cursive";
+      reason: string;
+      details: string;
+      question: string;
+      answer: string;
+    }
+  | { about: "project"; project: string; reason: string; details: string };
+
 /** An answer the server gave that isn't success, with its message for the reader. */
 export class ServerError extends Error {
   constructor(
@@ -302,6 +314,14 @@ export class AccountServer {
   /** Rate your experience (POST /api/feedback), signed in. Throws a ServerError to show. */
   async rateExperience(feedback: object): Promise<void> {
     await this.call("POST", "/api/feedback", { json: feedback });
+  }
+
+  /**
+   * Reports an answer of the assistant or a project shared with the account (POST
+   * /api/reports/app). Throws a ServerError to show.
+   */
+  async report(report: AppReport): Promise<void> {
+    await this.call("POST", "/api/reports/app", { json: report });
   }
 
   /**

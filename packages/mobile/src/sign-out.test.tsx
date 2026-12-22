@@ -20,6 +20,7 @@ function memoryCache(): DocCache & { map: Map<string, Uint8Array> } {
     map,
     get: async (id) => map.get(id) ?? null,
     set: async (id, state) => void map.set(id, state),
+    remove: async (id) => void map.delete(id),
     ids: async () => [...map.keys()],
     clear: async () => map.clear(),
   };

@@ -14,6 +14,10 @@ const memoryCache = (): DocCache & { map: Map<string, Uint8Array> } => {
       map.set(id, state);
       return Promise.resolve();
     },
+    remove: (id) => {
+      map.delete(id);
+      return Promise.resolve();
+    },
     ids: () => Promise.resolve([...map.keys()]),
     clear: () => Promise.resolve(map.clear()),
   };
@@ -83,6 +87,20 @@ describe("offlineStore", () => {
     const again = offlineStore("d1", connect, cache, { retryMs: 1_000 });
     expect((await again.load())["year-2/year.md"]).toBe("starts: 2026-09-01");
     again.close();
+  });
+
+  it("says it is online after a first open, which waits for the server", async () => {
+    const { server, state, connect } = fakeServer();
+    writeDocPage(server, "degree.md", "# Physics");
+    state.up = true;
+    const store = offlineStore("d1", connect, memoryCache());
+    // As the app listens: from the start, reading what it says each time it is told.
+    let shown = store.online();
+    store.onOnline(() => (shown = store.online()));
+    expect(shown).toBe(false);
+    await store.load();
+    expect(shown).toBe(true);
+    store.close();
   });
 
   it("merges what changed offline with what changed elsewhere once online", async () => {

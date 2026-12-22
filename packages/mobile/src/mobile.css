@@ -661,6 +661,58 @@
 }
 
 /* Forms in a sheet (mock 6) */
+.phone-textarea {
+  height: auto;
+  min-height: 84px;
+  padding: 11px 14px;
+  line-height: 1.4;
+  resize: none;
+}
+/* The reasons in a report: one is chosen */
+.phone-reasons {
+  min-width: 0;
+}
+.phone-reasons > .phone-row + .phone-row {
+  border-top: 1px solid var(--border);
+}
+.phone-reasons input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 50%;
+  appearance: none;
+}
+.phone-reasons input:checked {
+  border: 6px solid var(--tint-foreground);
+}
+.phone-reasons input:focus-visible {
+  outline: 2px solid var(--tint-foreground);
+  outline-offset: 2px;
+}
+/* Copy and Report under an answer of the assistant */
+.phone-answer-foot {
+  display: flex;
+  gap: 8px;
+  margin: 2px 0 0 -8px;
+}
+.phone-answer-foot > button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 14px;
+}
+.phone-answer-foot svg {
+  width: 17px;
+  height: 17px;
+}
 .phone-field {
   display: block;
   margin-top: 14px;

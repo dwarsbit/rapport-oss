@@ -410,9 +410,45 @@ export const reportRequest = z.object({
 });
 export type ReportRequest = z.infer<typeof reportRequest>;
 
+/** What someone says is wrong with an answer of the assistant (Report under the answer). */
+export const ANSWER_REPORT_REASONS = ["harmful", "wrong", "other"] as const;
+/** What someone says is wrong with a project that is shared with them. */
+export const PROJECT_REPORT_REASONS = [
+  "harmful",
+  "spam",
+  "illegal",
+  "copyright",
+  "other",
+] as const;
+export const ANSWER_REPORT_QUESTION_MAX = 10_000;
+export const ANSWER_REPORT_ANSWER_MAX = 50_000;
+
+/**
+ * POST /api/reports/app (signed in): a report from inside an app, of an answer of the assistant
+ * with its question, or of a project someone else shared with the account.
+ */
+export const appReportRequest = z.discriminatedUnion("about", [
+  z.object({
+    about: z.literal("answer"),
+    app: z.enum(["binder", "cursive"]),
+    reason: z.enum(ANSWER_REPORT_REASONS),
+    details: z.string().trim().max(REPORT_DETAILS_MAX).default(""),
+    question: z.string().trim().max(ANSWER_REPORT_QUESTION_MAX).default(""),
+    answer: z.string().trim().min(1).max(ANSWER_REPORT_ANSWER_MAX),
+  }),
+  z.object({
+    about: z.literal("project"),
+    project: z.string().min(1).max(100),
+    reason: z.enum(PROJECT_REPORT_REASONS),
+    details: z.string().trim().max(REPORT_DETAILS_MAX).default(""),
+  }),
+]);
+export type AppReportRequest = z.infer<typeof appReportRequest>;
+
 /**
  * What a report is about: a Cursive site, a Waypoint study plan template, an @username page or a
- * review link; unknown when the address matched none of them.
+ * review link; unknown when the address matched none of them. From inside an app: an answer of
+ * the assistant, or a project shared with the reporter.
  */
 export const reportTargetKind = z.enum([
   "site",
@@ -420,6 +456,8 @@ export const reportTargetKind = z.enum([
   "owner",
   "review",
   "unknown",
+  "answer",
+  "project",
 ]);
 export type ReportTargetKind = z.infer<typeof reportTargetKind>;
 /** A report's state: open, or resolved by taking the page down or dismissing it. "flagged" reasons come from the automatic checks. */
@@ -3133,21 +3171,40 @@ export const adminMailResponse = z.object({
 });
 export type AdminMailResponse = z.infer<typeof adminMailResponse>;
 
+/** The projects a store review account holds after a reset: one in Waypoint, Binder and Cursive. */
+export const REVIEW_SAMPLES = 3;
+
 /**
- * Admin → Store review (GET /api/admin/review-account): the account Apple and Google sign in
- * with to review the phone apps. `exists` is false until the first reset makes it.
+ * Admin → Store review (GET /api/admin/review-account): the accounts Apple and Google sign in with
+ * to review the phone apps. The one on Free is there to try the in-app purchases; the one on Pro
+ * is for Google, whose reviewers can't always buy.
  */
-export const adminReviewAccountResponse = z.object({
+export const reviewAccountPlan = z.enum(["free", "pro"]);
+export type ReviewAccountPlan = z.infer<typeof reviewAccountPlan>;
+
+export const adminReviewAccount = z.object({
+  /** Which of the two it is: the plan a reset puts it on. */
+  account: reviewAccountPlan,
   email: z.string(),
+  /** False until the first reset makes it. */
   exists: z.boolean(),
+  /** The plan it is on now. */
   plan: plan,
-  /** Its study plans in Waypoint. */
-  studyPlans: z.number().int().nonnegative(),
+  /** Its projects in all apps; REVIEW_SAMPLES after a reset. */
+  projects: z.number().int().nonnegative(),
   twoStep: z.boolean(),
   lastResetAt: z.string().nullable(),
   lastResetBy: z.string().nullable(),
 });
-export type AdminReviewAccountResponse = z.infer<typeof adminReviewAccountResponse>;
+export type AdminReviewAccount = z.infer<typeof adminReviewAccount>;
+
+export const adminReviewAccountsResponse = z.object({
+  accounts: z.array(adminReviewAccount),
+});
+export type AdminReviewAccountsResponse = z.infer<typeof adminReviewAccountsResponse>;
+
+export const adminReviewResetRequest = z.object({ account: reviewAccountPlan });
+export type AdminReviewResetRequest = z.infer<typeof adminReviewResetRequest>;
 
 /** POST /api/admin/review-account/reset: the new password, shown once. */
 export const adminReviewResetResponse = z.object({

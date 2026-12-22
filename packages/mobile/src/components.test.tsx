@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CheckBox, Chips, Switch } from "./Parts";
+import { AnswerFoot, SharedActions } from "./Report";
 import { Sheet } from "./Sheet";
 import { TabBar } from "./TabBar";
 
@@ -208,5 +209,76 @@ describe("Purchase sheets", () => {
     );
     expect(page.textContent).toContain("Cancel Plus first");
     expect(page.textContent).toContain("Apple keeps billing your subscription");
+  });
+});
+
+/** A button in the page, sheets included, by its words. */
+const pressed = (label: string) => {
+  const found = [...document.querySelectorAll("button")].findLast(
+    (b) => b.textContent === label,
+  );
+  if (!found) throw new Error(`No button "${label}"`);
+  return found;
+};
+const press = (label: string) => act(async () => pressed(label).click());
+
+describe("AnswerFoot", () => {
+  it("reports an answer with its question, once a reason is chosen", async () => {
+    const report = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("No connection."))
+      .mockResolvedValue(undefined);
+    mount(
+      <AnswerFoot app="binder" question="Why?" answer="Because." server={{ report }} />,
+    );
+    await press("Report");
+    expect(pressed("Send report").disabled).toBe(true);
+    const wrong = document.querySelector<HTMLInputElement>('input[value="wrong"]')!;
+    act(() => wrong.click());
+    await press("Send report");
+    // It says what went wrong, and what was chosen is still there.
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      "No connection.",
+    );
+    expect(wrong.checked).toBe(true);
+    await press("Send report");
+    expect(report).toHaveBeenLastCalledWith({
+      about: "answer",
+      app: "binder",
+      reason: "wrong",
+      details: "",
+      question: "Why?",
+      answer: "Because.",
+    });
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Thanks");
+    await press("Close");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe("SharedActions", () => {
+  const words = {
+    leave: "Leave this binder",
+    leaveTitle: "Leave “Thesis”?",
+    leaveText: "It goes.",
+    report: "Report this binder",
+  };
+
+  it("asks before leaving", async () => {
+    const leave = vi.fn().mockResolvedValue(undefined);
+    mount(
+      <SharedActions shared={{ by: "Sam", leave, report: vi.fn() }} words={words} />,
+    );
+    expect(document.body.textContent).toContain("Shared by Sam");
+    await press("Leave this binder");
+    expect(leave).not.toHaveBeenCalled();
+    await press("Leave this binder");
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
+  it("offers only the report where a team shares it", () => {
+    mount(<SharedActions shared={{ by: "Sam", report: vi.fn() }} words={words} />);
+    expect(document.body.textContent).not.toContain("Leave this binder");
+    expect(document.body.textContent).toContain("Report this binder");
   });
 });

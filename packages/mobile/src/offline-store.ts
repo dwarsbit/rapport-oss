@@ -38,6 +38,8 @@ export interface PageStore {
 export interface DocCache {
   get(id: string): Promise<Uint8Array | null>;
   set(id: string, state: Uint8Array): Promise<void>;
+  /** Forgets a project the account no longer has. */
+  remove(id: string): Promise<void>;
   /** The projects with a copy. */
   ids(): Promise<string[]>;
   /** Removes every copy, when signing out. */
@@ -92,6 +94,8 @@ export function offlineStore(
       connection = opened;
       opened.onUnsynced(() => savedListeners.forEach((listener) => listener()));
       opened.onOnline(() => onlineListeners.forEach((listener) => listener()));
+      // Up already, as on a first open, which waits for the server: nobody could hear it then.
+      if (opened.online()) onlineListeners.forEach((listener) => listener());
       if (doc.getMap("meta").get("layout") === undefined)
         doc.transact(() => doc.getMap("meta").set("layout", LAYOUT), LOCAL);
       return readPages(doc);
@@ -150,6 +154,9 @@ export function indexedDbCache(name: string, store = "projects"): DocCache {
     },
     set: async (id, state) => {
       await run("readwrite", (store) => store.put(state, id));
+    },
+    remove: async (id) => {
+      await run("readwrite", (store) => store.delete(id));
     },
     ids: async () => (await run("readonly", (store) => store.getAllKeys())).map(String),
     clear: () => run("readwrite", (store) => store.clear()),

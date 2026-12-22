@@ -52,6 +52,8 @@ warning.
 | `PLAY_SERVICE_ACCOUNT_JSON`                                       | A Google Cloud service account's JSON key, added in Play Console with release rights for Rapport                                                                                 |
 | `GOOGLE_SERVICES_JSON`                                            | Firebase's `google-services.json` for `com.dwarsbit.rapport`, for push on Android                                                                                                |
 
+`scripts/play/upload-keys.mjs` in Scholarkit makes the upload key and stores its three secrets; docs/google-play.md there covers it, the products and the store page.
+
 Google wants the first build of a new app uploaded by hand: take the `.aab` from the run's
 downloads and upload it in Play Console under Testing, Internal testing. While the app is a draft,
 Play only takes draft releases; set the repository variable `PLAY_RELEASE_STATUS` to `completed`
@@ -65,11 +67,14 @@ microphone records in the background only while the person records an interview 
 The phone icons come from `assets/phone-icon.json`: run `pnpm icons:phone` after changing them,
 or after `pnpm tauri ios init`.
 
-Before you submit a version for review, open **Admin → Store review** on the account pages and
-choose **Reset review account**. Paste the password it shows once, with **Copy review notes**, into
-App Store Connect (App Review Information) and Play Console (App access). The store listings link
-to [Delete your account](https://scholarkit.app/docs/rapport/reference/delete-your-account/) for
-Google's account deletion question.
+Before you submit a version for review, open **Admin → Store review** on the account pages. It has
+two accounts, both with samples for every app: one on Free for Apple, one on Pro for Google. Choose
+**Reset account** on the one you need, and paste its password, shown once, with **Copy review
+notes** into App Store Connect (App Review Information) or Play Console (App access). The four apps
+share the accounts, so reset once and paste the same password in each app you submit. The store
+listings link to [Delete your
+account](https://scholarkit.app/docs/rapport/reference/delete-your-account/) for Google's account
+deletion question.
 
 ## The iPhone project
 

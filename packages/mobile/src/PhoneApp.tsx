@@ -40,6 +40,8 @@ export interface OpenProject {
   account: Account;
   /** Back to the list of projects. */
   onHome: () => void;
+  /** Back to the list without this project: the account no longer has it. */
+  onGone: () => void;
   onSignOut: () => Promise<void>;
 }
 
@@ -228,6 +230,11 @@ export function PhoneApp(props: PhoneAppProps) {
             account,
             onHome: () => {
               remember(rememberKey, null);
+              setOpen(null);
+            },
+            onGone: () => {
+              remember(rememberKey, null);
+              setProjects((list) => list?.filter(({ id }) => id !== open.id) ?? null);
               setOpen(null);
             },
             onSignOut: signOut,

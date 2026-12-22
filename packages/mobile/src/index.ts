@@ -52,6 +52,13 @@ export type { KeptCopies } from "./sign-out";
 export { isOlder, needsUpdate } from "./version";
 export { TabBar, type Tab } from "./TabBar";
 export { Sheet } from "./Sheet";
+export {
+  AnswerFoot,
+  ReportSheet,
+  SharedActions,
+  type Report,
+  type SharedProject,
+} from "./Report";
 export { HeaderButton, PhoneHeader } from "./PhoneHeader";
 export { SignInScreen } from "./SignInScreen";
 export { UpdateRequired } from "./UpdateRequired";
