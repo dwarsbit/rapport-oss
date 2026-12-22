@@ -58,6 +58,18 @@ export function Recordings({
         ? (binderName ?? t("Binder"))
         : t("All recordings");
   const free = list.minutes.limit <= 0;
+  // Where new recordings go: under the list, or with the words when there is none.
+  const goesTo = !free && list.on && view.kind === "all" && (
+    <p className="mt-4 text-center text-xs text-muted-foreground">
+      {defaultBinder
+        ? t("New recordings go to your {binder} binder unless you pick another one.", {
+            binder: defaultBinder,
+          })
+        : t(
+            "New recordings go to a Transcriptions binder that Rapport makes for you, unless you pick another one.",
+          )}
+    </p>
+  );
 
   return (
     <>
@@ -67,7 +79,12 @@ export function Recordings({
         detail={tn(shown.length, "{count} recording", "{count} recordings")}
         account={account}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6",
+          shown.length === 0 && "flex flex-col *:flex-none",
+        )}
+      >
         {!list.on ? (
           <Notice>{t("Transcription isn't set up on this server.")}</Notice>
         ) : free ? (
@@ -99,7 +116,7 @@ export function Recordings({
             </tbody>
           </table>
         ) : (
-          <div className="mt-10 flex flex-col items-center gap-3 text-center text-sm text-muted-foreground">
+          <div className="my-auto flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">
             <Illustration
               name={view.kind === "to-check" ? "plant" : "microphone"}
               width={160}
@@ -111,22 +128,10 @@ export function Recordings({
                   )
                 : t("No recordings yet.")}
             </p>
+            {goesTo}
           </div>
         )}
-        {!free && list.on && view.kind === "all" && (
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            {defaultBinder
-              ? t(
-                  "New recordings go to your {binder} binder unless you pick another one.",
-                  {
-                    binder: defaultBinder,
-                  },
-                )
-              : t(
-                  "New recordings go to a Transcriptions binder that Rapport makes for you, unless you pick another one.",
-                )}
-          </p>
-        )}
+        {shown.length > 0 && goesTo}
       </div>
     </>
   );

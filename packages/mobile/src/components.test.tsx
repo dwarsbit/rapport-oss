@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AiConsentRow, AiConsentSheet } from "./AiConsent";
+import { AiConsentRow, AiConsentSettings, AiConsentSheet } from "./AiConsent";
 import { aiAllowed, setAiAllowed, withAiConsent } from "./ai-consent";
 import { CheckBox, Chips, Switch } from "./Parts";
 import { AnswerFoot, SharedActions } from "./Report";
@@ -342,6 +342,14 @@ describe("AiConsentSheet", () => {
     expect(shown.querySelector("[role=dialog]")).not.toBeNull();
     act(() => button("Not now").click());
     await answer;
+  });
+
+  it("says in Settings what goes to Mistral, and stays off until turned on", () => {
+    const shown = mount(<AiConsentSettings use="sources" />);
+    const toggle = shown.querySelector("[role=switch]")!;
+    expect(toggle.getAttribute("aria-label")).toBe("Enable AI assistant");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(shown.textContent).toContain("Sends your questions to Mistral in the EU");
   });
 
   it("is turned off again in Settings", () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Upload } from "lucide-react";
+import { Check, ChevronDown, FileText } from "lucide-react";
 import { currentLanguage, t, tn } from "@scholarkit/i18n";
 import { Sheet, Switch } from "@scholarkit/mobile";
 import { languageName, lengthOf, sizeOf, SPOKEN_LANGUAGES } from "@/lib/format";
@@ -32,9 +32,9 @@ const dayOf = (at: number) => {
 const KEEP = "rapport.keep";
 
 /**
- * Send for transcription, after Stop or from a recording on the phone: the name, the binder, and
+ * Transcribe, after Stop or from a recording on the phone: the name, the binder, and
  * what the last recording in that binder had (its language, interviewer and terms) filled in.
- * Send now puts it on its way; Keep on this phone for now leaves it waiting in Recordings.
+ * Transcribe now puts it on its way; Keep on this phone for now leaves it waiting in Recordings.
  */
 export function PhoneSend({
   recording,
@@ -129,7 +129,7 @@ export function PhoneSend({
 
   return (
     <>
-      <Sheet title={t("Send for transcription")} onClose={onKeep}>
+      <Sheet title={t("Transcribe")} onClose={onKeep}>
         <p className="rapport-send-sub">
           {[
             lengthOf(recording.seconds),
@@ -186,7 +186,14 @@ export function PhoneSend({
             />
           </label>
           <div className="rapport-send-row">
-            <span>{t("Keep the recording")}</span>
+            <span className="rapport-send-keep">
+              <span>{t("Keep the recording in the binder")}</span>
+              <small>
+                {keep
+                  ? t("Listen back to it in Rapport and Binder. It uses your storage.")
+                  : t("Only the transcript stays. The recording is deleted.")}
+              </small>
+            </span>
             <Switch
               checked={keep}
               onChange={setKeep}
@@ -221,8 +228,8 @@ export function PhoneSend({
           onClick={send}
           disabled={noRoom}
         >
-          <Upload aria-hidden />
-          {free ? t("See the plans") : t("Send now")}
+          <FileText aria-hidden />
+          {free ? t("See the plans") : t("Transcribe now")}
         </button>
         <button type="button" className="phone-button" onClick={onKeep}>
           {t("Keep on this phone for now")}

@@ -394,6 +394,23 @@ describe("AccountMenu", () => {
     expect(trigger().title).toBe("Scholarkit account");
   });
 
+  it("marks Buy credits as a link to the browser only when it is one", async () => {
+    const props = {
+      plan: "plus",
+      external: true,
+      onUpgrade: vi.fn(),
+      loadUsage: async () => ({ ...free, plan: "plus", creditsForSale: true }),
+    };
+    await render(props);
+    await open();
+    expect(item("Buy credits")!.querySelectorAll("svg")).toHaveLength(2);
+
+    act(() => root?.unmount());
+    await render({ ...props, sellsInApp: true });
+    await open();
+    expect(item("Buy credits")!.querySelectorAll("svg")).toHaveLength(1);
+  });
+
   it("sits in a row with the name at the foot of a list", async () => {
     await render({ place: "row" });
     expect(trigger().className).toBe("account-menu-row");
@@ -451,6 +468,19 @@ describe("AccountCard", () => {
     expect(props.onManage).toHaveBeenCalledOnce();
     await act(async () => button("Sign out")!.click());
     expect(props.onSignOut).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Buy credits to the phone app's own row where the app sells them", async () => {
+    const onUpgrade = vi.fn();
+    const loadUsage = async () => ({ ...free, plan: "plus", creditsForSale: true });
+    await card({ plan: "plus", loadUsage, onUpgrade });
+    expect(button("Buy credits")).toBeTruthy();
+
+    act(() => root?.unmount());
+    host!.remove();
+    await card({ plan: "plus", loadUsage, onUpgrade, sellsInApp: true });
+    expect(button("Upgrade to Pro")).toBeTruthy();
+    expect(button("Buy credits")).toBeUndefined();
   });
 
   it("links to the account page to add or change the photo", async () => {

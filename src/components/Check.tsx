@@ -7,11 +7,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { currentLanguage, t } from "@scholarkit/i18n";
-import {
-  BUTTON,
-  PRIMARY_BUTTON,
-  messageOf,
-} from "@scholarkit/editor/components/Dialog";
+import { BUTTON, messageOf } from "@scholarkit/editor/components/Dialog";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { projectPage } from "@scholarkit/account-menu/addresses";
 import { server, type Recording } from "@/lib/server";
@@ -21,6 +17,7 @@ import {
   type PlayerControls,
 } from "@scholarkit/editor/components/AudioPlayer";
 import { languageName, lengthOf } from "@/lib/format";
+import { marksIn, type MarkedMoment } from "@/lib/phone";
 import {
   asSrt,
   asText,
@@ -33,6 +30,7 @@ import {
 } from "@/lib/transcript";
 import { asDocx } from "@/lib/docx";
 import { Header } from "./Header";
+import { TurnMarks } from "./TurnMarks";
 
 /** The transcript next to an interview's item (apps/binder/docs/format.md). */
 export const transcriptPathOf = (item: string) =>
@@ -69,6 +67,8 @@ export function Check({
   const itemPath = path.replace(/\.transcript\.md$/i, ".md");
   // A recording kept next to the interview plays above the transcript.
   const itemSource = page.state === "open" ? page.binder.read(itemPath) : null;
+  // What was marked on the phone while recording.
+  const marks = itemSource ? marksIn(itemSource) : new Map<number, MarkedMoment[]>();
   const recordingName = itemSource ? propertyOf(itemSource, "recording") : "";
   const recordingPath = recordingName
     ? `${itemPath.slice(0, itemPath.lastIndexOf("/") + 1)}${recordingName}`
@@ -130,10 +130,7 @@ export function Check({
             href={projectPage("binder", recording.binder.id)}
             target="_blank"
             rel="noopener"
-            className={cn(
-              PRIMARY_BUTTON,
-              "inline-flex h-7 items-center gap-1.5 px-2.5 text-xs",
-            )}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85"
           >
             <ExternalLink className="size-3.5" aria-hidden />
             <span className="max-sm:sr-only">{t("Open in Binder")}</span>
@@ -157,7 +154,7 @@ export function Check({
           ) : (
             <>
               {audioUrl && (
-                <div className="sticky top-0 z-10 -mx-1 mb-4 bg-background px-1 pt-1 pb-2">
+                <div className="sticky top-0 z-10 -mx-1 mb-4 bg-card px-1 pt-1 pb-2">
                   <AudioPlayer
                     ref={player}
                     src={audioUrl}
@@ -176,6 +173,7 @@ export function Check({
                   <TurnRow
                     key={index}
                     turn={turn}
+                    marks={turn.time === null ? [] : (marks.get(turn.time) ?? [])}
                     playing={
                       playing !== null &&
                       turn.time !== null &&
@@ -185,7 +183,7 @@ export function Check({
                     }
                     onPlay={
                       audioUrl && turn.time !== null
-                        ? () => player.current?.playFrom(turn.time!)
+                        ? (from = turn.time!) => player.current?.playFrom(from)
                         : undefined
                     }
                     onText={(text) => {
@@ -302,15 +300,18 @@ function Speakers({
 /** One turn: its time, its speaker, and its words to correct. */
 function TurnRow({
   turn,
+  marks,
   playing,
   onPlay,
   onText,
 }: {
   turn: Turn;
+  /** The moments marked while recording that fall in this turn. */
+  marks: MarkedMoment[];
   /** The recording is at this turn now. */
   playing: boolean;
-  /** Plays the recording from this turn's time. */
-  onPlay?: () => void;
+  /** Plays the recording from this turn's time, or from the seconds given. */
+  onPlay?: (from?: number) => void;
   onText: (text: string) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -343,7 +344,7 @@ function TurnRow({
           type="button"
           className="-mx-1 self-start rounded px-1 pt-0.5 text-left text-xs text-tint-foreground tabular-nums hover:bg-tint-soft"
           title={t("Listen from {time}", { time: clock(turn.time) })}
-          onClick={onPlay}
+          onClick={() => onPlay()}
         >
           {clock(turn.time)}
         </button>
@@ -357,6 +358,11 @@ function TurnRow({
           <p className="text-xs font-semibold text-muted-foreground group-focus-within:text-foreground">
             {turn.speaker}
           </p>
+        )}
+        {marks.length > 0 && (
+          <div className="mt-1 mb-0.5 flex flex-wrap gap-1.5">
+            <TurnMarks marks={marks} className="turn-mark" onPlay={onPlay} />
+          </div>
         )}
         <textarea
           ref={field}

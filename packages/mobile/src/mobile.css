@@ -205,7 +205,11 @@ dialog.phone-sheet-layer::backdrop {
 .phone-sheet-action {
   justify-self: end;
 }
+/* Its padding holds what stands out beside the text, such as the account's rows, which would
+   otherwise make the sheet scroll sideways. */
 .phone-sheet-body {
+  margin: 0 -8px;
+  padding: 0 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -598,8 +602,18 @@ dialog.phone-sheet-layer::backdrop {
   border-radius: 99px;
   background: var(--primary);
 }
+/* A view with nothing in it says so in the middle of the room that is left */
+.phone-scroll:has(> :is(.phone-empty, .phone-none)) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.phone-scroll:has(> :is(.phone-empty, .phone-none)) > * {
+  flex: none;
+}
 .phone-empty {
-  margin: 32px 24px 0;
+  margin: auto 0;
+  padding: 32px 24px;
   color: var(--muted-foreground);
   font-size: 15px;
   text-align: center;
@@ -1117,7 +1131,8 @@ button.phone-plan-row:active {
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding: 96px 32px 24px;
+  margin: auto 0;
+  padding: 24px 32px;
   color: var(--muted-foreground);
   font-size: 16px;
   text-align: center;

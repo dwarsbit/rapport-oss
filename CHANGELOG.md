@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.2 (unreleased)
+
+- **Phone app**: the switch that lets Rapport send recordings to Mistral is now called **Enable AI transcription**.
+- **Phone app**: **Settings** has one row to buy AI credits, **Buy AI credits**. **Buy credits** above it did the same.
+- **Empty views**: with no recordings yet, or nothing to check, Rapport says so in the middle, also on the phone. It said so at the top.
+- **Phone app**: a recording you sent shows once. It stayed under **On this phone** as **Not sent yet** next to the one in your account.
+- **Phone app**: a recording stays on your phone until its transcript is ready. When transcribing fails, you can try again.
+- **Phone app**: the button that sends a recording to be transcribed is called **Transcribe now** instead of **Send now**. **Keep the recording in the binder** says where the recording stays, and what happens to it when it's off.
+- **Phone app**: the length and size at the top of **Transcribe** are no longer cut off.
+- **Marks**: the moments you marked while recording on your phone show in the browser too, as flags on their turns, with the words you gave them. If you kept the recording, select one to listen from there. That works on the phone too.
+- **Marks**: each mark highlights the sentence said at that moment. It highlighted the whole turn, so several marks close together became one highlight. Transcripts you already have stay as they are.
+- **Check**: **Open in Binder** is as high as the buttons next to it. The player no longer sits on a black strip in dark mode.
+- **Phone app**: when a recording's binder is deleted before the recording arrives, the recording stays on your phone. It was deleted from the phone without being transcribed.
+
 ## 0.1.1 (2026-12-22)
 
 - **Phone app**: on the iPhone, the top of the screen stays in place when the keyboard opens. The whole page slid up under the clock.

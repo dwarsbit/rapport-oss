@@ -64,8 +64,14 @@ describe("marksIn", () => {
       "- [00:05](Other.md) not a mark",
     ].join("\n");
     expect([...marksIn(notes)]).toEqual([
-      [707, ["12:04", "12:20"]],
-      [3725, ["1:03:20"]],
+      [
+        707,
+        [
+          { at: "12:04", label: "Waiting list" },
+          { at: "12:20", label: "" },
+        ],
+      ],
+      [3725, [{ at: "1:03:20", label: "" }]],
     ]);
   });
 });

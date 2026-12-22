@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, Flag, Pencil, Share } from "lucide-react";
+import { Check, ChevronLeft, Pencil, Share } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "@scholarkit/i18n";
 import { Sheet } from "@scholarkit/mobile";
@@ -12,7 +12,7 @@ import { toBase64 } from "@scholarkit/editor/lib/project-doc";
 import type { Connect } from "@scholarkit/editor/lib/sync";
 import { propertyOf, useBinderPage } from "@/lib/binder-doc";
 import { asDocx } from "@/lib/docx";
-import { marksIn } from "@/lib/phone";
+import { marksIn, type MarkedMoment } from "@/lib/phone";
 import type { RapportServer, Recording } from "@/lib/server";
 import {
   asSrt,
@@ -24,6 +24,7 @@ import {
   withText,
   type Turn,
 } from "@/lib/transcript";
+import { TurnMarks } from "../TurnMarks";
 
 /** The transcript next to an interview's item (apps/binder/docs/format.md). */
 const transcriptPathOf = (item: string) =>
@@ -72,7 +73,7 @@ export function PhoneCheck({
   const path = page.path;
   const itemPath = path.replace(/\.transcript\.md$/i, ".md");
   const itemSource = page.state === "open" ? page.binder.read(itemPath) : null;
-  const marks = itemSource ? marksIn(itemSource) : new Map<number, string[]>();
+  const marks = itemSource ? marksIn(itemSource) : new Map<number, MarkedMoment[]>();
   const recordingName = itemSource ? propertyOf(itemSource, "recording") : "";
   const recordingPath = recordingName
     ? `${itemPath.slice(0, itemPath.lastIndexOf("/") + 1)}${recordingName}`
@@ -165,7 +166,7 @@ export function PhoneCheck({
                   }
                   onPlay={
                     audioUrl && turn.time !== null
-                      ? () => player.current?.playFrom(turn.time!)
+                      ? (from = turn.time!) => player.current?.playFrom(from)
                       : undefined
                   }
                   onText={(text) => {
@@ -315,10 +316,11 @@ function PhoneTurn({
   onText,
 }: {
   turn: Turn;
-  /** The times marked while recording that fall in this turn. */
-  marks: string[];
+  /** The moments marked while recording that fall in this turn. */
+  marks: MarkedMoment[];
   playing: boolean;
-  onPlay?: () => void;
+  /** Plays the recording from this turn's time, or from the seconds given. */
+  onPlay?: (from?: number) => void;
   onText: (text: string) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -343,19 +345,14 @@ function PhoneTurn({
               type="button"
               className="rapport-turn-time"
               aria-label={t("Listen from {time}", { time: clock(turn.time) })}
-              onClick={onPlay}
+              onClick={() => onPlay()}
             >
               {clock(turn.time)}
             </button>
           ) : (
             <span className="rapport-turn-time">{clock(turn.time)}</span>
           ))}
-        {marks.map((mark) => (
-          <span key={mark} className="rapport-turn-mark">
-            <Flag aria-hidden />
-            {mark}
-          </span>
-        ))}
+        <TurnMarks marks={marks} className="rapport-turn-mark" onPlay={onPlay} />
       </p>
       <textarea
         ref={field}

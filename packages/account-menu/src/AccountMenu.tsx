@@ -62,6 +62,12 @@ export interface AccountMenuProps {
    * Upgrade and Buy credits rows.
    */
   onUpgrade?: (path: string) => void;
+  /**
+   * Whether `onUpgrade` sells plans and credits in the app itself, as the phone apps do through
+   * their store. The Buy credits row then doesn't look like a link to the browser, and the card
+   * in the settings leaves it out: the phone's purchases have their own row under it.
+   */
+  sellsInApp?: boolean;
   /** Opens a web address in the browser, such as the pricing page; the desktop apps pass theirs. */
   openLink?: (url: string) => void;
   /**
@@ -340,6 +346,7 @@ interface CardBodyProps {
   onUpgrade: () => void;
   /** Opens the account page to buy extra AI credits; no row without it. */
   onBuyCredits?: () => void;
+  sellsInApp?: boolean;
   onManage: () => void;
   onSignOut: () => Promise<void> | void;
   /** Opens Contact support; there is no row without it (outside a SupportProvider). */
@@ -366,6 +373,7 @@ function CardBody({
   upgrade,
   onUpgrade,
   onBuyCredits,
+  sellsInApp,
   onManage,
   onSignOut,
   onSupport,
@@ -447,7 +455,7 @@ function CardBody({
         >
           <CreditsIcon />
           <span className="account-menu-grow">{t("Buy credits")}</span>
-          {external && <ExternalIcon />}
+          {external && !sellsInApp && <ExternalIcon />}
         </button>
       )}
       {upgrade && (
@@ -517,6 +525,7 @@ export function AccountMenu({
   onManage,
   external = false,
   onUpgrade,
+  sellsInApp = false,
   openLink,
   upgradeDialog = true,
   onSignOut,
@@ -658,6 +667,7 @@ export function AccountMenu({
                   }
                 : undefined
             }
+            sellsInApp={sellsInApp}
             onManage={() => {
               onManage();
               setOpen(false);
@@ -709,6 +719,7 @@ export function AccountCard({
   onManage,
   external = false,
   onUpgrade,
+  sellsInApp = false,
   openLink,
   upgradeDialog = true,
   onSignOut,
@@ -762,7 +773,9 @@ export function AccountCard({
         run={run}
         upgrade={upgrade}
         onUpgrade={() => (upgradeDialog ? setOffer(upgrade) : onUpgrade?.(planPath()))}
-        onBuyCredits={onUpgrade ? () => onUpgrade(CREDITS_PATH) : undefined}
+        onBuyCredits={
+          onUpgrade && !sellsInApp ? () => onUpgrade(CREDITS_PATH) : undefined
+        }
         onManage={onManage}
         onChangePhoto={onManage}
         onSignOut={onSignOut}

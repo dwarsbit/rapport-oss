@@ -50,7 +50,14 @@ import {
   shouldAsk,
 } from "@/lib/phone-push";
 import { importFile, listImports } from "@/lib/phone-send";
-import { sentPart, type SendDetails, type Sending } from "@/lib/queue";
+import {
+  arrived,
+  failedRemotes,
+  sentPart,
+  shownInAccount,
+  type SendDetails,
+  type Sending,
+} from "@/lib/queue";
 import {
   allowMicrophone,
   defaultName,
@@ -121,20 +128,21 @@ function useRecordings() {
   const [list, setList] = useState<RecordingList | null>(null);
   const [binders, setBinders] = useState<ServerProject[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  const reload = useCallback(() => {
-    void server.recordings().then(
+  /** Done once the recordings are read; the binders follow on their own. */
+  const reload = useCallback(async () => {
+    void server.binders().then(setBinders, () => {});
+    await server.recordings().then(
       (next) => {
         setList(next);
         setProblem(null);
       },
       (error: unknown) => setProblem(messageOf(error)),
     );
-    void server.binders().then(setBinders, () => {});
   }, []);
   useEffect(() => {
-    reload();
+    void reload();
     const onVisible = () => {
-      if (document.visibilityState === "visible") reload();
+      if (document.visibilityState === "visible") void reload();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -167,19 +175,30 @@ function useRecorder() {
     }
   }, []);
 
-  const reload = useCallback(() => {
-    void recorder.list().then(
-      (list) =>
+  /** Reads what is on the phone again: its ids, or null when it can't be read. */
+  const reload = useCallback(async (): Promise<string[] | null> => {
+    void recorder.room().then(setRoom, () => {});
+    const listed = recorder.list().then(
+      (list) => {
         setOnPhone(
           list.filter(
             (recording) =>
               recording.state !== "recording" && recording.state !== "paused",
           ),
-        ),
-      () => {},
+        );
+        return list;
+      },
+      () => null,
     );
-    void listImports().then(setImported, () => {});
-    void recorder.room().then(setRoom, () => {});
+    const files = listImports().then(
+      (list) => {
+        setImported(list);
+        return list;
+      },
+      () => null,
+    );
+    const [recorded, imported] = await Promise.all([listed, files]);
+    return recorded && imported && [...recorded, ...imported].map((kept) => kept.id);
   }, []);
 
   useEffect(() => {
@@ -189,10 +208,10 @@ function useRecorder() {
       // Not the phone app: nothing records here.
       () => live && setAvailable(false),
     );
-    reload();
+    void reload();
     const listening = recorder.onChange((next) => {
       show(next);
-      if (!next.active) reload();
+      if (!next.active) void reload();
     });
     return () => {
       live = false;
@@ -253,7 +272,7 @@ function useRecorder() {
       try {
         const stopped = await recorder.stop();
         show({ active: false });
-        reload();
+        void reload();
         return stopped;
       } catch (error) {
         setProblem(messageOf(error));
@@ -278,8 +297,13 @@ function OpenRapport({
   const [picking, setPicking] = useState<"next" | "default" | "send" | null>(null);
   const { list, setList, binders, problem, reload } = useRecordings();
   const recording = useRecorder();
-  const sending = useSending({ server, onSent: reload });
-  /** The recording Send for transcription is open for, and the binder it goes to there. */
+  const sending = useSending({
+    server,
+    recordings: list?.recordings ?? null,
+    onSent: reload,
+    keptOnPhone: recording.reload,
+  });
+  /** The recording Transcribe is open for, and the binder it goes to there. */
   const [sendFor, setSendFor] = useState<{
     recording: PhoneRecording;
     from: Sending["from"];
@@ -296,7 +320,7 @@ function OpenRapport({
   useEffect(() => {
     void registerPhone(server).catch(() => {});
     return onPush((data) => {
-      if (data.kind === "ready") reload();
+      if (data.kind === "ready") void reload();
     });
   }, [reload]);
   const [importProblem, setImportProblem] = useState<string | null>(null);
@@ -322,12 +346,12 @@ function OpenRapport({
     openAccountPage,
     onPlan: (bought) => {
       setPlan(bought);
-      reload();
+      void reload();
     },
   });
   const shown = plan ? { ...account, plan } : account;
 
-  /** Opens Send for transcription, with what it was sent with before, if anything. */
+  /** Opens Transcribe, with what it was sent with before, if anything. */
   const openSend = (kept: PhoneRecording, from: Sending["from"]) => {
     const before = sending.queue.find((entry) => entry.local === kept.id);
     setSendBinder(before ? before.details.binder : goesTo);
@@ -341,7 +365,7 @@ function OpenRapport({
       setTab("recordings");
       return;
     }
-    sending.send(sendFor.recording, sendFor.from, details);
+    void sending.send(sendFor.recording, sendFor.from, details);
     setSendFor(null);
     setTab("recordings");
     // The first send is the moment to ask about "A transcript is ready to check".
@@ -359,7 +383,7 @@ function OpenRapport({
           ),
         );
       else {
-        recording.reload();
+        void recording.reload();
         openSend(kept, "files");
       }
     } catch (error) {
@@ -381,6 +405,23 @@ function OpenRapport({
     } else setNext(binder);
     setPicking(null);
   };
+
+  const recordings = list?.recordings ?? null;
+  // One row for each recording: the account's once it arrived, the phone's when it has to be
+  // sent again.
+  const onPhone = [
+    ...recording.onPhone.map((kept) => ({ kept, from: "recorder" as const })),
+    ...recording.imported.map((kept) => ({ kept, from: "files" as const })),
+  ]
+    .map((one) => ({
+      ...one,
+      entry: sending.queue.find((entry) => entry.local === one.kept.id),
+    }))
+    .filter(({ entry }) => !entry || !shownInAccount(entry, recordings))
+    .sort((a, b) => b.kept.started - a.kept.started);
+  const again = new Set(
+    onPhone.flatMap(({ entry }) => (entry ? failedRemotes(entry) : [])),
+  );
 
   const waiting = useMemo(() => list?.recordings.filter(toCheck).length ?? 0, [list]);
   const tabs: Tab<PhoneTab>[] = [
@@ -419,7 +460,7 @@ function OpenRapport({
             connect={connectPhone}
             onBack={() => {
               setChecking(null);
-              reload();
+              void reload();
             }}
             onChange={(changed) => {
               setChecking(changed);
@@ -484,48 +525,35 @@ function OpenRapport({
                 />
               ) : (
                 <PhoneRecordings
-                  recordings={list?.recordings ?? null}
+                  recordings={recordings?.filter((one) => !again.has(one.id)) ?? null}
                   problem={problem}
                   onPhone={
-                    recording.onPhone.length + recording.imported.length > 0
-                      ? [
-                          ...recording.onPhone.map((kept) => ({
-                            kept,
-                            from: "recorder" as const,
-                          })),
-                          ...recording.imported.map((kept) => ({
-                            kept,
-                            from: "files" as const,
-                          })),
-                        ]
-                          .sort((a, b) => b.kept.started - a.kept.started)
-                          .map(({ kept, from }) => {
-                            const entry = sending.queue.find(
-                              (one) => one.local === kept.id,
-                            );
-                            const share = sending.progress[kept.id];
-                            return (
-                              <LocalRow
-                                key={kept.id}
-                                recording={kept}
-                                binder={
-                                  entry ? nameOf(entry.details.binder) : undefined
-                                }
-                                note={entry && noteOf(entry, share, sending.waiting)}
-                                progress={
-                                  entry && share !== undefined
-                                    ? sentPart(entry, share)
-                                    : undefined
-                                }
-                                refused={Boolean(entry?.refused)}
-                                onOpen={() => {
-                                  // On its way: it goes on by itself.
-                                  if (entry && !entry.refused) return;
-                                  openSend(kept, from);
-                                }}
-                              />
-                            );
-                          })
+                    onPhone.length > 0
+                      ? onPhone.map(({ kept, from, entry }) => {
+                          const share = sending.progress[kept.id];
+                          const refused =
+                            entry &&
+                            (Boolean(entry.refused) || failedRemotes(entry).length > 0);
+                          return (
+                            <LocalRow
+                              key={kept.id}
+                              recording={kept}
+                              binder={entry ? nameOf(entry.details.binder) : undefined}
+                              note={entry && noteOf(entry, share, sending.waiting)}
+                              progress={
+                                entry && share !== undefined
+                                  ? sentPart(entry, share)
+                                  : undefined
+                              }
+                              refused={refused}
+                              onOpen={() => {
+                                // On its way: it goes on by itself.
+                                if (entry && !refused) return;
+                                openSend(kept, from);
+                              }}
+                            />
+                          );
+                        })
                       : undefined
                   }
                   onOpen={(opened) => {
@@ -543,8 +571,8 @@ function OpenRapport({
                 onSelect={(id) => {
                   setTab(id);
                   if (id === "recordings") {
-                    reload();
-                    recording.reload();
+                    void reload();
+                    void recording.reload();
                   }
                 }}
                 label={t("Views")}
@@ -560,6 +588,7 @@ function OpenRapport({
                     loadUsage={() => server.usage()}
                     onManage={() => openAccountPage("/account")}
                     onUpgrade={purchases.open}
+                    sellsInApp
                     openLink={openLink}
                     external
                     onSignOut={signOut}
@@ -609,7 +638,7 @@ function OpenRapport({
                   </>
                 }
                 recordingsNote={t(
-                  "Mistral transcribes recordings in the EU. A recording leaves this phone once it has reached our server.",
+                  "Mistral transcribes recordings in the EU. A recording leaves this phone once its transcript is ready.",
                 )}
                 usage={
                   list && list.minutes.limit > 0
@@ -729,12 +758,14 @@ const lastIn = (binder: string) => server.lastIn(binder);
 /** What a recording on its way waits for, under its name. */
 function noteOf(entry: Sending, share: number | undefined, waiting: Waiting): string {
   if (entry.refused) return t("Not sent: {problem}", { problem: entry.refused });
+  if (failedRemotes(entry).length) return t("Couldn't transcribe. Tap to try again.");
   if (share !== undefined)
     return t("Sending, {percent}%", {
       percent: Math.floor(sentPart(entry, share) * 100),
     });
+  if (arrived(entry)) return t("Sent");
   if (waiting === "allowed")
-    return t("Waits until you allow sending to Mistral, in Settings");
+    return t("Waits until you turn on AI transcription in Settings");
   if (waiting === "wifi") return t("Waits for Wi-Fi");
   if (waiting === "connection") return t("Waits for a connection");
   if (entry.tries > 0) return t("The connection was lost. Trying again soon.");

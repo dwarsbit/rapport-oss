@@ -107,11 +107,10 @@ const switchLabel = (use: AiUse) => {
   switch (use) {
     case "sources":
     case "pages":
-      return t("Send questions to Mistral");
     case "course":
-      return t("Send courses to Mistral");
+      return t("Enable AI assistant");
     case "recording":
-      return t("Send recordings to Mistral");
+      return t("Enable AI transcription");
   }
 };
 
@@ -127,7 +126,10 @@ export function AiConsentRow({ use }: { use: AiUse }) {
   );
 }
 
-/** The Assistant section of Settings: the switch, and what it is for. */
+/**
+ * The Assistant section of Settings: the switch, and what it sends to whom. Turning it on here
+ * doesn't open `AiConsentSheet`, so the line under it has to say so (guideline 5.1.2).
+ */
 export function AiConsentSettings({ use }: { use: Exclude<AiUse, "recording"> }) {
   return (
     <>
@@ -137,10 +139,8 @@ export function AiConsentSettings({ use }: { use: Exclude<AiUse, "recording"> })
       </div>
       <p className="phone-ai-note">
         {use === "course"
-          ? t(
-              "Needed to read course guides and draft plans. Mistral runs the model in the EU.",
-            )
-          : t("Needed to ask questions. Mistral runs the model in the EU.")}
+          ? t("Sends your course guides and deadlines to Mistral in the EU")
+          : t("Sends your questions to Mistral in the EU")}
       </p>
     </>
   );

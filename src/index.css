@@ -162,6 +162,36 @@ body,
   }
 }
 
+/* A moment marked while recording, on its turn. */
+.turn-mark {
+  display: inline-flex;
+  max-width: 100%;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.turn-mark svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.turn-mark > span {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.turn-mark:hover {
+  background: color-mix(in oklab, var(--tint-soft), var(--foreground) 8%);
+}
+
 /* A turn of the transcript: its words are a field that reads as text. */
 .turn-text {
   display: block;

@@ -1,15 +1,16 @@
 import { t } from "@scholarkit/i18n";
-import type { NewRecording } from "./server";
+import type { NewRecording, Recording } from "./server";
 import type { PhoneRecording, RecordedPart, RecorderMark } from "./recorder";
 
 /**
- * The recordings waiting on the phone to be sent. Send now puts a recording here; the phone sends
+ * The recordings waiting on the phone to be sent. Transcribe now puts a recording here; the phone sends
  * it as soon as it can, one part at a time, and tries again after a lost connection. A recording
- * leaves the phone only once every part has reached the server. The list is kept in the web
- * view's storage, so a recording on its way goes on after the app is closed and opened again.
+ * leaves the phone only once every part is transcribed: when that fails, the server drops its
+ * audio, and the phone has the only copy. The list is kept in the web view's storage, so a
+ * recording on its way goes on after the app is closed and opened again.
  */
 
-/** What Send for transcription asked for. */
+/** What Transcribe asked for. */
 export interface SendDetails {
   name: string;
   /** A binder of the account; null: the default one, which the first recording makes. */
@@ -28,6 +29,8 @@ export interface SendDetails {
 export interface SendingPart extends RecordedPart {
   remote?: string;
   sent?: boolean;
+  /** Its audio arrived, but couldn't be transcribed: the server has it no more. */
+  failed?: boolean;
 }
 
 export interface Sending {
@@ -76,10 +79,10 @@ export function queued(
     from,
     details,
     // Parts already on the server stay sent; the others go again.
-    parts: recording.parts.map((part, index) => ({
-      ...part,
-      ...(before?.parts[index]?.sent ? before.parts[index] : {}),
-    })),
+    parts: recording.parts.map((part, index) => {
+      const old = before?.parts[index];
+      return old?.sent && !old.failed ? { ...part, ...old } : { ...part };
+    }),
     marks: recording.marks,
     tries: 0,
     next: 0,
@@ -131,6 +134,46 @@ export function retryDelay(tries: number): number {
  */
 export const refusedForGood = (status: number) =>
   status >= 400 && status < 500 && status !== 408 && status !== 429;
+
+/** Whether every part reached the server. */
+export const arrived = (entry: Sending) => entry.parts.every((part) => part.sent);
+
+/** The server's recordings of the parts that couldn't be transcribed. */
+export const failedRemotes = (entry: Sending): string[] =>
+  entry.parts.flatMap((part) => (part.failed && part.remote ? [part.remote] : []));
+
+/**
+ * Whether the account's list shows it in place of the phone's: every part arrived and is listed
+ * there, and none failed. The phone still has its copy until the transcript is ready.
+ */
+export const shownInAccount = (entry: Sending, recordings: Recording[] | null) =>
+  arrived(entry) &&
+  !entry.parts.some((part) => part.failed) &&
+  entry.parts.every((part) => recordings?.some((one) => one.id === part.remote));
+
+/** An entry with the parts marked that the server couldn't transcribe. */
+export const withFailures = (
+  entry: Sending,
+  statusOf: (remote: string) => Recording["status"] | undefined,
+): Sending => ({
+  ...entry,
+  parts: entry.parts.map((part) =>
+    part.sent && part.remote && statusOf(part.remote) === "failed"
+      ? { ...part, failed: true }
+      : part,
+  ),
+});
+
+/** Whether every part is transcribed, so the phone's copy can go. */
+export const transcribed = (
+  entry: Sending,
+  statusOf: (remote: string) => Recording["status"] | undefined,
+) =>
+  arrived(entry) &&
+  entry.parts.every((part) => {
+    const status = part.remote && statusOf(part.remote);
+    return status === "done" || status === "checked";
+  });
 
 /** How much of a recording reached the server, 0 to 1, from the part being sent now. */
 export function sentPart(entry: Sending, partProgress: number | undefined): number {

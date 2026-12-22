@@ -40,7 +40,7 @@ export function LocalRow({
   note?: string;
   /** How far sending got, 0 to 1. */
   progress?: number;
-  /** The server refused it: it waits to be sent again. */
+  /** The server refused it or couldn't transcribe it: it waits to be sent again. */
   refused?: boolean;
   onOpen: () => void;
 }) {

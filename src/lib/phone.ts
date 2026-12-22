@@ -92,20 +92,31 @@ export const newestFirst = (recordings: Recording[]): Recording[] =>
       b.createdAt.localeCompare(a.createdAt),
   );
 
+/** A moment marked while recording. */
+export interface MarkedMoment {
+  /** Its time as the notes write it: 12:30. */
+  at: string;
+  /** What was typed with it; empty when nothing was. */
+  label: string;
+}
+
 /**
  * The moments marked while recording, from the list Rapport writes in the interview's notes
  * (apps/api/src/rapport.ts, marksSource): each turn's time with the marks that fall in it.
  */
-export function marksIn(notes: string): Map<number, string[]> {
-  const found = new Map<number, string[]>();
+export function marksIn(notes: string): Map<number, MarkedMoment[]> {
+  const found = new Map<number, MarkedMoment[]>();
   const time = String.raw`\d{1,2}:\d{2}(?::\d{2})?`;
   const line = new RegExp(
-    String.raw`^- \[(${time})\]\([^)\s]*#t=(${time})&highlight=[A-Za-z0-9]+\)`,
+    String.raw`^- \[(${time})\]\([^)\s]*#t=(${time})&highlight=[A-Za-z0-9]+\)[ \t]*(.*)`,
     "gm",
   );
   for (const match of notes.matchAll(line)) {
     const turn = secondsOf(match[2]!);
-    found.set(turn, [...(found.get(turn) ?? []), match[1]!]);
+    found.set(turn, [
+      ...(found.get(turn) ?? []),
+      { at: match[1]!, label: match[3]!.trim() },
+    ]);
   }
   return found;
 }
