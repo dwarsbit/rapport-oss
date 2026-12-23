@@ -174,6 +174,7 @@ export function Editor({
   readOnly = false,
   offers,
   placeholder,
+  phone = false,
 }: {
   /**
    * The page when the editor opens; later edits live in the editor. When
@@ -212,6 +213,11 @@ export function Editor({
   offers?: (item: BlockItem) => boolean;
   /** What a page with nothing on it says, in place of how to add a block. */
   placeholder?: string;
+  /**
+   * The page is in a phone app: selected text has the system's own menu and the app's bar on the
+   * keyboard, so no toolbar shows over it, and blocks have no handle.
+   */
+  phone?: boolean;
 }) {
   const [math, setMath] = useState<MathTarget | null>(null);
   const [note, setNote] = useState<number | null>(null);
@@ -689,6 +695,17 @@ export function Editor({
           onAsk={onAsk}
         />
         {createPortal(menus, document.body)}
+      </>
+    );
+  }
+
+  if (phone) {
+    return (
+      <>
+        {picker}
+        <EditorContent editor={editor} />
+        <Footnotes editor={editor} onOpen={setNote} />
+        {menus}
       </>
     );
   }

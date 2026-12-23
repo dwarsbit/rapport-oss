@@ -51,8 +51,9 @@ export function KeyboardBar({
       role="toolbar"
       aria-label={label}
       style={{ bottom: inset }}
-      // A press on the bar must not take the focus from the text.
-      onPointerDown={(event) => event.preventDefault()}
+      // A press on the bar must not take the focus from the text: the bar would go away before the
+      // click arrives. On the iPhone the focus moves on mousedown, also when pointerdown is stopped.
+      onMouseDown={(event) => event.preventDefault()}
     >
       {children}
     </div>
@@ -78,6 +79,17 @@ export function KeyboardButton({
       aria-label={label}
       title={label}
       aria-pressed={pressed}
+      // A finger presses as it lifts, not on the click after it: iOS makes two quick taps on
+      // buttons beside each other one double tap, and sends both clicks to the first button.
+      // Stopping touchend also stops that click, so a tap presses once.
+      onTouchEnd={(event) => {
+        event.preventDefault();
+        const touch = event.changedTouches[0];
+        const under = document.elementFromPoint(touch.clientX, touch.clientY);
+        // A finger that slid off the button first doesn't press it.
+        if (event.currentTarget.contains(under)) onPress();
+      }}
+      // A mouse, a keyboard or a screen reader.
       onClick={onPress}
     >
       {children}

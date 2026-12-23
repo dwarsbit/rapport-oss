@@ -46,14 +46,16 @@ function fromKeyboard(event: MenuTrigger): boolean {
 
 /**
  * Opens the menu for a contextmenu event (or a click on a ⋯ button). The browser's own
- * menu shows instead when Shift is held, when there is nothing to show, or when the
- * pointer is in a field and the menu isn't for text. Returns whether the menu opened.
+ * menu shows instead when Shift is held, when there is nothing to show, when the
+ * pointer is in a field and the menu isn't for text, or when no ContextMenuHost draws menus, as
+ * in the phone apps. Returns whether the menu opened.
  */
 export function openContextMenu(
   event: MenuTrigger,
   entries: MenuItem[],
   options: OpenOptions = {},
 ): boolean {
+  if (!listeners.size) return false;
   if (event.shiftKey || !entries.some((entry) => entry !== "separator")) return false;
   if (!options.text && editableOf(event.target)) return false;
   event.preventDefault();
@@ -181,7 +183,8 @@ function installLongPress(): () => void {
 /**
  * Draws the open menu. Mount it once, near the root of the app. It also gives every field
  * and editable area the text menu (Cut, Copy, Paste, Select all), and opens menus with a
- * long-press on touch screens.
+ * long-press on touch screens. The phone apps leave it out: a long-press there selects text and
+ * opens the system's own menu.
  */
 export function ContextMenuHost({
   t,

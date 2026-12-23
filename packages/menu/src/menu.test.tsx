@@ -188,6 +188,13 @@ describe("openContextMenu", () => {
     }
   });
 
+  it("leaves the system's menu where no host draws ours, as in the phone apps", () => {
+    act(() => root.render(null));
+    const event = contextmenu(row([{ label: "Rename…" }]));
+    expect(event.defaultPrevented).toBe(false);
+    expect(openMenu()).toBeNull();
+  });
+
   it("doesn't open for a short tap", () => {
     vi.useFakeTimers();
     try {

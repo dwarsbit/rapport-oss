@@ -10,6 +10,28 @@ export function runBlock(editor: Editor, id: string): void {
   if (block) block.run(editor.chain().focus()).run();
 }
 
+/** Turns the text into one of the editor's blocks, or back into plain text when it is one. */
+export function toggleBlock(editor: Editor, id: string): void {
+  const block = BLOCKS.find((item) => item.id === id);
+  runBlock(editor, block?.isActive?.(editor) ? "text" : id);
+}
+
+/**
+ * Opens the list of works to cite, or of pages to link to, after the caret or the selected text.
+ * The text stays, and `@` gets the space before it that it needs to open the list.
+ */
+export function startMention(editor: Editor, id: "citation" | "page-link"): void {
+  const block = BLOCKS.find((item) => item.id === id);
+  if (!block) return;
+  const { $to, to } = editor.state.selection;
+  const at = $to.parentOffset;
+  const before = $to.parent.textBetween(Math.max(0, at - 1), at, "", "\ufffc");
+  const chain = editor.chain().focus().setTextSelection(to);
+  if (id === "citation" && before && !/[\s([]/.test(before))
+    chain.command(({ tr }) => Boolean(tr.insertText(" ")));
+  block.run(chain).run();
+}
+
 /** Redraws whoever reads the editor as it changes; tells whether it has the focus. */
 export function useEditorFocus(editor: Editor | null): boolean {
   const [, setTick] = useState(0);

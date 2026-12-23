@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiConsentRow, AiConsentSettings, AiConsentSheet } from "./AiConsent";
 import { aiAllowed, setAiAllowed, withAiConsent } from "./ai-consent";
+import { KeyboardBar, KeyboardButton } from "./KeyboardBar";
 import { CheckBox, Chips, Switch } from "./Parts";
 import { AnswerFoot, SharedActions } from "./Report";
 import { Sheet } from "./Sheet";
@@ -51,6 +52,52 @@ describe("TabBar", () => {
     ]);
     act(() => buttons[1]!.click());
     expect(onSelect).toHaveBeenCalledWith("deadlines");
+  });
+});
+
+describe("KeyboardBar", () => {
+  it("keeps the focus and the selection in the text when a button is pressed", () => {
+    const press = vi.fn();
+    mount(
+      <KeyboardBar open label="Formatting">
+        <KeyboardButton label="Bold" onPress={press}>
+          B
+        </KeyboardButton>
+      </KeyboardBar>,
+    );
+    const button = document.querySelector<HTMLElement>("[aria-label=Bold]")!;
+    const send = (type: string) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+      act(() => void button.dispatchEvent(event));
+      return event.defaultPrevented;
+    };
+    // The iPhone moves the focus on mousedown.
+    expect(send("mousedown")).toBe(true);
+    send("click");
+    expect(press).toHaveBeenCalledOnce();
+  });
+
+  it("presses once as the finger lifts, and not when it slid off the button", () => {
+    const press = vi.fn();
+    mount(
+      <KeyboardButton label="Bold" onPress={press}>
+        B
+      </KeyboardButton>,
+    );
+    const button = document.querySelector<HTMLElement>("[aria-label=Bold]")!;
+    const lift = (under: Element) => {
+      const at = vi.spyOn(document, "elementFromPoint").mockReturnValue(under);
+      const event = new Event("touchend", { bubbles: true, cancelable: true });
+      Object.assign(event, { changedTouches: [{ clientX: 5, clientY: 5 }] });
+      act(() => void button.dispatchEvent(event));
+      at.mockRestore();
+      // No click follows a touchend that was stopped.
+      expect(event.defaultPrevented).toBe(true);
+    };
+    lift(button);
+    expect(press).toHaveBeenCalledOnce();
+    lift(document.body);
+    expect(press).toHaveBeenCalledOnce();
   });
 });
 
