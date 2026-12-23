@@ -9,8 +9,8 @@ import {
 import { currentLanguage, t } from "@scholarkit/i18n";
 import { BUTTON, messageOf } from "@scholarkit/editor/components/Dialog";
 import { cn } from "@scholarkit/editor/lib/cn";
-import { projectPage } from "@scholarkit/account-menu/addresses";
 import { server, type Recording } from "@/lib/server";
+import { interviewPage } from "@/lib/views";
 import { propertyOf, useBinderPage } from "@/lib/binder-doc";
 import {
   AudioPlayer,
@@ -127,7 +127,7 @@ export function Check({
         />
         {recording.binder && (
           <a
-            href={projectPage("binder", recording.binder.id)}
+            href={interviewPage(recording.binder.id, recording)}
             target="_blank"
             rel="noopener"
             className="inline-flex h-7 items-center gap-1.5 rounded-md border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85"

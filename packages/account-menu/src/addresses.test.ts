@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   accountPage,
   dashboardPage,
+  fromPhone,
+  isFromPhone,
   projectPage,
   signInPage,
   unavailablePage,
@@ -89,6 +91,20 @@ describe("web addresses", () => {
     expect(pageAddress("https://elsewhere.test/x", from)).toBe(
       "https://elsewhere.test/x",
     );
+  });
+
+  it("marks the account page a phone app opens", () => {
+    expect(fromPhone("/account")).toBe("/account?from=phone");
+    expect(fromPhone("/account?confirm=delete")).toBe(
+      "/account?confirm=delete&from=phone",
+    );
+    expect(fromPhone("/account#teams")).toBe("/account?from=phone#teams");
+    expect(fromPhone("/binder/projects/a")).toBe("/binder/projects/a");
+    expect(pageAddress(fromPhone("/account"), "https://api.scholarkit.app")).toBe(
+      "https://account.scholarkit.app/account?from=phone",
+    );
+    expect(isFromPhone({ from: "phone" })).toBe(true);
+    expect(isFromPhone({})).toBe(false);
   });
 
   it("places a page from a desktop app's server", () => {

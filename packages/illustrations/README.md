@@ -29,6 +29,8 @@ The editor's `EmptyState` takes a drawing with `illustration="…"`. The website
 | `signpost`   | Page not found, go elsewhere                    |
 | `window`     | Open source, website scenes                     |
 | `cloud`      | Sync between the desktop and the browser        |
+| `laptop`     | The desktop apps, where you download them       |
+| `phone`      | The phone apps, where you download them         |
 
 ## Drawing a new one
 

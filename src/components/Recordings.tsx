@@ -11,10 +11,10 @@ import {
   messageOf,
 } from "@scholarkit/editor/components/Dialog";
 import { cn } from "@scholarkit/editor/lib/cn";
-import { accountPage, projectPage } from "@scholarkit/account-menu/addresses";
+import { accountPage } from "@scholarkit/account-menu/addresses";
 import { toCheck, type Recording, type RecordingList } from "@/lib/server";
 import { languageName, lengthOf } from "@/lib/format";
-import { go, type View } from "@/lib/views";
+import { go, interviewPage, type View } from "@/lib/views";
 import { WaveIcon } from "./Mark";
 import { Header } from "./Header";
 import type { Start } from "./NewRecording";
@@ -164,7 +164,7 @@ function Row({
             label: t("Open in Binder"),
             onSelect: () =>
               window.open(
-                projectPage("binder", recording.binder!.id),
+                interviewPage(recording.binder!.id, recording),
                 "_blank",
                 "noopener",
               ),
@@ -236,7 +236,7 @@ function Row({
         )}
         {recording.status === "checked" && recording.binder && (
           <a
-            href={projectPage("binder", recording.binder.id)}
+            href={interviewPage(recording.binder.id, recording)}
             target="_blank"
             rel="noopener"
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"

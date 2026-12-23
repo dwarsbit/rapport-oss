@@ -13,6 +13,8 @@
     "./plans": "./src/plans.ts",
     "./addresses": "./src/addresses.ts",
     "./starts": "./src/starts.ts",
+    "./downloads": "./src/downloads.ts",
+    "./qr": "./src/qr.tsx",
     "./account-menu.css": "./src/account-menu.css",
     "./own-domain.css": "./src/own-domain.css"
   },
@@ -23,7 +25,9 @@
   },
   "dependencies": {
     "@scholarkit/i18n": "workspace:*",
-    "@scholarkit/menu": "workspace:*"
+    "@scholarkit/illustrations": "workspace:*",
+    "@scholarkit/menu": "workspace:*",
+    "qrcode-generator": "2.0.4"
   },
   "peerDependencies": {
     "react": "^19.1.0",

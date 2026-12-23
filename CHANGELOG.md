@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- **Recordings**: in the browser, a recording you send, check or remove on your phone or in another window shows right away, and so does a transcript that is ready. You had to reload the page.
+- **Open in Binder**: opens the interview itself, at its transcript, instead of only its binder. It still finds the interview after you rename it in Binder.
+- **Phone app**: **Manage account** opens your account page without plans or AI credits to buy. You buy those in the app, under **Settings**.
+
 ## 0.1.2 (2026-12-22)
 
 - **Phone app**: the switch that lets Rapport send recordings to Mistral is now called **Enable AI transcription**.

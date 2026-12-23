@@ -31,7 +31,7 @@ import {
   systemDetails,
   UpgradeProvider,
 } from "@scholarkit/account-menu";
-import { pageAddress } from "@scholarkit/account-menu/addresses";
+import { fromPhone, pageAddress } from "@scholarkit/account-menu/addresses";
 import {
   RapportServer,
   phoneTransport,
@@ -105,9 +105,10 @@ const openLink = (url: string) =>
 /** Where an older app gets its update: Rapport's page, which links the stores. */
 const openStore = () => openLink("https://scholarkit.app/rapport");
 
+/** Opens a page of the account in the browser, without the plans and credits it sells there. */
 const openAccountPage = (path: string) =>
   void invoke<string>("account_server").then((url) =>
-    invoke("open_in_browser", { url: pageAddress(path, url) }),
+    invoke("open_in_browser", { url: pageAddress(fromPhone(path), url) }),
   );
 
 /** The server's side of store purchases, and the phone's store, loaded once. */

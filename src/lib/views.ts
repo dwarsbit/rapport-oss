@@ -1,3 +1,5 @@
+import { projectPage } from "@scholarkit/account-menu/addresses";
+
 /** Rapport's addresses: every recording at /, those to check, one binder's, one recording. */
 
 /** Where the app is: every recording, those to check, one binder's, or one recording. */
@@ -42,4 +44,18 @@ export const subscribeToAddress = (listener: () => void) => {
 export function go(view: View) {
   window.history.pushState(null, "", pathOf(view));
   window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+/**
+ * A recording's interview in Binder, open at its transcript. The recording's id finds it, also
+ * after a rename there; its path is for transcripts from before they named their recording.
+ */
+export function interviewPage(
+  binder: string,
+  recording: { id: string; item: string | null },
+  from?: string,
+): string {
+  const query = new URLSearchParams({ recording: recording.id });
+  if (recording.item) query.set("item", recording.item);
+  return `${projectPage("binder", binder, from)}?${query.toString()}`;
 }

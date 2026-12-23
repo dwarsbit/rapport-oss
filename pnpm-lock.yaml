@@ -416,9 +416,15 @@ importers:
       '@scholarkit/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@scholarkit/illustrations':
+        specifier: workspace:*
+        version: link:../illustrations
       '@scholarkit/menu':
         specifier: workspace:*
         version: link:../menu
+      qrcode-generator:
+        specifier: 2.0.4
+        version: 2.0.4
     devDependencies:
       '@scholarkit/eslint-config':
         specifier: workspace:*

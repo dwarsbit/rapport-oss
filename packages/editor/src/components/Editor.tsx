@@ -173,6 +173,7 @@ export function Editor({
   onAsk,
   readOnly = false,
   offers,
+  placeholder,
 }: {
   /**
    * The page when the editor opens; later edits live in the editor. When
@@ -209,6 +210,8 @@ export function Editor({
    * fit it. Every one when left out.
    */
   offers?: (item: BlockItem) => boolean;
+  /** What a page with nothing on it says, in place of how to add a block. */
+  placeholder?: string;
 }) {
   const [math, setMath] = useState<MathTarget | null>(null);
   const [note, setNote] = useState<number | null>(null);
@@ -252,6 +255,10 @@ export function Editor({
     onChangeRef.current = onChange;
     onSelectionRef.current = onSelection;
   });
+
+  // The page's Markdown as the editor last gave it, null once a change from elsewhere came in.
+  // Its own housekeeping, such as an empty line under a list at the end, is no edit.
+  const given = useRef<string | null>(null);
 
   const [dropper] = useState(createFileDropController);
 
@@ -298,7 +305,8 @@ export function Editor({
       ),
     ),
     Placeholder.configure({
-      placeholder: ({ node }) => {
+      placeholder: ({ editor: e, node }) => {
+        if (placeholder && e.isEmpty) return placeholder;
         if (node.type.name === "heading")
           return t("Heading {level}", { level: node.attrs.level });
         if (node.type.name === "detailsSummary") return t("Toggle");
@@ -343,8 +351,13 @@ export function Editor({
     },
     onUpdate: ({ editor: e, transaction }) => {
       // A change from elsewhere is already in the page.
-      if (transaction.getMeta(REMOTE_CHANGE)) return;
+      if (transaction.getMeta(REMOTE_CHANGE)) {
+        given.current = null;
+        return;
+      }
       const next = tidyMarkdown(e.getMarkdown());
+      if (next === given.current) return;
+      given.current = next;
       noteWritten(e, next);
       onChangeRef.current({ markdown: next });
       // A new equation is empty: open its field right away.
@@ -376,6 +389,11 @@ export function Editor({
     }
     if (editorRef) editorRef.current = editor;
   }, [editor, focusRef, focusEndRef, editorRef]);
+
+  // Before the menus set themselves up in the editor, which starts its housekeeping.
+  useLayoutEffect(() => {
+    given.current = tidyMarkdown(editor.getMarkdown());
+  }, [editor]);
 
   // Before the page is painted, so a wide block is wide from the start.
   useLayoutEffect(() => followViewWidth(editor.view.dom), [editor]);

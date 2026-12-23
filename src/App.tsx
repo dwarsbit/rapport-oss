@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Menu, Pencil, Plus, Settings as SettingsIcon } from "lucide-react";
+import { Menu, Pencil, Plus, Settings as SettingsIcon, Smartphone } from "lucide-react";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
 import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { BUTTON, messageOf } from "@scholarkit/editor/components/Dialog";
@@ -9,12 +9,14 @@ import {
   AppSwitcher,
   AccountCard,
   AccountMenu,
+  DownloadApps,
   FeedbackProvider,
   formatCredits,
   HelpMenu,
   planName,
   SupportProvider,
   systemDetails,
+  useAccountChanges,
 } from "@scholarkit/account-menu";
 import { CREDITS_PATH, usageLevel } from "@scholarkit/account-menu/plans";
 import { accountPage, signInPage } from "@scholarkit/account-menu/addresses";
@@ -67,7 +69,9 @@ export function App() {
     }
   }, []);
   const refreshBinders = useCallback(async () => {
-    setBinders(await server.binders().catch(() => []));
+    // Without an answer, the binders already shown stay.
+    const next = await server.binders().catch(() => null);
+    if (next) setBinders(next);
   }, []);
 
   useEffect(() => {
@@ -85,13 +89,18 @@ export function App() {
     );
   }, [refresh, refreshBinders]);
 
-  // While a recording is transcribing, look again every few seconds.
+  // Sent, transcribed, checked or removed elsewhere, such as on the phone; a binder's new name too.
+  useAccountChanges(["recordings", "projects"], async () => {
+    if (account) await Promise.all([refresh(), refreshBinders()]);
+  });
+
+  // While a recording is transcribing, look again now and then, should a signal get lost.
   const busy = list?.recordings.some(
     (recording) => recording.status === "transcribing",
   );
   useEffect(() => {
     if (!busy) return;
-    const timer = setInterval(() => void refresh(), 5_000);
+    const timer = setInterval(() => void refresh(), 30_000);
     return () => clearInterval(timer);
   }, [busy, refresh]);
 
@@ -222,23 +231,33 @@ export function App() {
               )}
               <Usage list={list} plan={account.plan} />
             </nav>
-            <div className="flex h-10 flex-none items-center gap-1 border-t px-1">
-              <button
-                type="button"
-                className="row min-w-0 flex-1"
-                onClick={() => setSettings(true)}
-              >
-                <SettingsIcon aria-hidden />
-                {t("Settings")}
-              </button>
-              <HelpMenu
-                start="https://scholarkit.app/docs/rapport/getting-started/"
-                guide={{
-                  label: t("Rapport documentation"),
-                  url: "https://scholarkit.app/docs/rapport/",
-                }}
-                source="https://github.com/dwarsbit/rapport-oss"
-              />
+            <div className="flex-none border-t px-1 py-1.5">
+              <DownloadApps app="rapport">
+                {(open, label) => (
+                  <button type="button" className="row w-full" onClick={open}>
+                    <Smartphone aria-hidden />
+                    {label}
+                  </button>
+                )}
+              </DownloadApps>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="row min-w-0 flex-1"
+                  onClick={() => setSettings(true)}
+                >
+                  <SettingsIcon aria-hidden />
+                  {t("Settings")}
+                </button>
+                <HelpMenu
+                  start="https://scholarkit.app/docs/rapport/getting-started/"
+                  guide={{
+                    label: t("Rapport documentation"),
+                    url: "https://scholarkit.app/docs/rapport/",
+                  }}
+                  source="https://github.com/dwarsbit/rapport-oss"
+                />
+              </div>
             </div>
           </aside>
 

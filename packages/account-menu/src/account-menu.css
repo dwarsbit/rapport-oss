@@ -631,6 +631,237 @@
   text-decoration: underline;
 }
 
+/* The download dialog: the desktop app on the left, the phone app on the right. */
+.download-dialog {
+  width: 620px;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  /* Centered, also under resets that take every margin away. */
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: var(--background, var(--card));
+  color: var(--foreground, var(--card-foreground));
+  box-shadow:
+    0 16px 48px oklch(0 0 0 / 22%),
+    0 0 0 1px var(--border);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.download-dialog[data-columns="1"] {
+  width: 380px;
+}
+.download-dialog:focus {
+  outline: none;
+}
+.download-dialog::backdrop {
+  background: oklch(0 0 0 / 28%);
+}
+.dark .download-dialog::backdrop,
+[data-theme="dark"] .download-dialog::backdrop {
+  background: oklch(0 0 0 / 55%);
+}
+.download-dialog p,
+.download-dialog h2,
+.download-dialog h3 {
+  margin: 0;
+}
+.download-dialog-close {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.download-dialog-close:hover {
+  background: var(--accent);
+  color: inherit;
+}
+.download-dialog-title {
+  padding: 22px 56px 0 24px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.download-dialog-columns {
+  display: grid;
+  padding: 22px 0 26px;
+}
+.download-dialog[data-columns="2"] .download-dialog-columns {
+  grid-template-columns: 1fr 1fr;
+}
+.download-dialog-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 26px;
+  text-align: center;
+}
+.download-dialog-column + .download-dialog-column {
+  border-left: 1px solid var(--border);
+}
+.download-dialog-column h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.download-dialog-column p {
+  color: var(--muted-foreground);
+  text-wrap: balance;
+}
+.download-dialog-picture {
+  display: grid;
+  height: 142px;
+  margin-bottom: 10px;
+  place-items: center;
+}
+.download-dialog-qr {
+  width: 142px;
+  height: 142px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.download-dialog-action {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.download-dialog-column .download-dialog-note {
+  margin-top: 9px;
+  font-size: 12px;
+}
+.download-dialog-soon {
+  display: flex;
+  height: 26px;
+  align-items: center;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.download-dialog-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 4px;
+  color: var(--tint-foreground, var(--primary));
+  font-weight: 500;
+  text-decoration: none;
+}
+.download-dialog-link:hover {
+  text-decoration: underline;
+}
+.download-split {
+  position: relative;
+  display: inline-flex;
+}
+.download-split-main,
+.download-split-more {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.download-split-main + .download-split-more {
+  padding: 0 9px;
+  border-left: 1px solid color-mix(in oklab, var(--primary-foreground) 28%, transparent);
+  border-radius: 0 8px 8px 0;
+}
+.download-split-main:has(+ .download-split-more) {
+  border-radius: 8px 0 0 8px;
+}
+.download-split-main:hover,
+.download-split-more:hover {
+  opacity: 0.9;
+}
+.download-dialog-close:focus-visible,
+.download-dialog-link:focus-visible,
+.download-split-main:focus-visible,
+.download-split-more:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* Above the button: the dialog has its room there. */
+.download-menu {
+  position: absolute;
+  z-index: 1;
+  right: -8px;
+  bottom: calc(100% + 6px);
+  width: 262px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--card-foreground));
+  box-shadow: var(--pop-shadow, 0 8px 24px oklch(0 0 0 / 12%), 0 0 0 1px var(--border));
+  text-align: left;
+}
+.download-menu small {
+  display: block;
+  padding: 7px 9px 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.download-menu a {
+  display: flex;
+  height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.download-menu a:hover,
+.download-menu a:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+.download-menu a span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .download-dialog[data-columns="2"] {
+    width: 380px;
+  }
+  .download-dialog[data-columns="2"] .download-dialog-columns {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .download-dialog-column + .download-dialog-column {
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
 /* The help button next to Settings, and its menu above it: the guide and Contact support. */
 .help-menu {
   position: relative;

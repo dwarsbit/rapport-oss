@@ -1008,6 +1008,10 @@ button.phone-plan-row:active {
   border-top: 1px solid var(--border);
   background: var(--card);
 }
+/* The text scrolls above the bar, not under it, so the line being written stays in view. */
+.phone-shell:has(.phone-keybar) {
+  padding-bottom: 48px;
+}
 .phone-keybar-button {
   display: grid;
   place-items: center;

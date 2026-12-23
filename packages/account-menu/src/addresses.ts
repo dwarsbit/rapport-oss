@@ -125,6 +125,21 @@ export function pageAddress(page: string, from?: string | URL): string {
     : `${String(from).replace(/\/+$/, "")}${page}`;
 }
 
+/**
+ * An account page as the phone apps open it, marked with ?from=phone: Apple lets an app sell only
+ * through the App Store, so a page the app links to doesn't sell plans and credits (App Review
+ * Guidelines, 3.1.1). Every other page stays as it is.
+ */
+export function fromPhone(page: string): string {
+  const [, path = "", query, hash = ""] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(page) ?? [];
+  if (path !== "/account") return page;
+  return `${path}${query ? `${query}&` : "?"}from=phone${hash}`;
+}
+
+/** Whether a phone app opened this page: its address has the mark `fromPhone` gives it. */
+export const isFromPhone = (params: Record<string, string | string[] | undefined>) =>
+  params.from === "phone";
+
 /** Sign-in, coming back to `back` (an address on one of our hosts) afterwards. */
 export const signInPage = (back?: string, from?: string | URL): string =>
   accountPage(back ? `/sign-in?next=${encodeURIComponent(back)}` : "/sign-in", from);

@@ -1,7 +1,8 @@
 import { t } from "@scholarkit/i18n";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ProjectList, type ProjectActions, type ProjectKind } from "./ProjectList";
 import type { ListedProject } from "./projects";
+import { useAccountChanges } from "./signals";
 
 /** The server calls the page needs: every app's account client has them. */
 export interface ProjectsClient {
@@ -67,6 +68,17 @@ export function ProjectsPage({
     [client],
   );
   useEffect(() => void read(), [read]);
+  // The form for the first project, once the reader has begun with it: a project made elsewhere
+  // doesn't take it away.
+  const begun = useRef(false);
+  const begin = () => {
+    begun.current = true;
+  };
+  // Made, renamed, shared or deleted elsewhere, such as on the phone.
+  useAccountChanges(["projects"], async () => {
+    const next = await client.projects();
+    if (!begun.current) setProjects(next);
+  });
 
   const words = {
     project: {
@@ -86,14 +98,24 @@ export function ProjectsPage({
     },
   }[kind];
 
-  const empty = projects !== null && projects.length === 0;
+  // Not under a form that is open over the list.
+  const empty = projects !== null && projects.length === 0 && !creating;
   const title = `${words.title} · ${appName}`;
   useEffect(() => {
     // The form for the first one names the tab itself.
     if (!empty) document.title = title;
   }, [empty, title]);
 
-  if (empty) return start;
+  if (empty)
+    return (
+      <div
+        style={{ display: "contents" }}
+        onInputCapture={begin}
+        onClickCapture={begin}
+      >
+        {start}
+      </div>
+    );
 
   const actions: ProjectActions = {
     rename: async (project, name) => {

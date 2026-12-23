@@ -1013,6 +1013,17 @@ export type PlansResponse = z.infer<typeof plansResponse>;
 export const SYNC_PATH = "/api/sync";
 
 /**
+ * A WebSocket on the apps' own hosts, signed in with the session cookie, that tells an open page
+ * when something its account lists has changed: a SignalMessage, which carries no data. The page
+ * reads the list again.
+ */
+export const SIGNALS_PATH = "/api/signals";
+/** `recordings`: Rapport's list. `projects`: which projects the account can open, a name or a role. */
+export type SignalKind = "recordings" | "projects";
+/** `ready` once, when the page is listening: from then on it hears every change. */
+export type SignalMessage = { ready: true } | { changed: SignalKind };
+
+/**
  * POST /api/projects/:id/sync-ticket (desktop token only): a ticket a desktop app opens the
  * project's live connection at SYNC_PATH with, in place of its token, which stays in the app's
  * native side. Good for one project, for expiresInSeconds; the app asks for a new one on each

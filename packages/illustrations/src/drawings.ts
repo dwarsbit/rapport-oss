@@ -354,6 +354,25 @@ export const DRAWINGS = {
     { el: "path", d: "M104 104l12 -12l12 12M116 92v30", k: "open" },
     { el: "path", d: "M144 116l12 12l12 -12M156 128v-30", k: "open" },
   ],
+  // The desktop apps
+  laptop: [
+    { el: "circle", cx: 164, cy: 62, r: 44, k: "tint" },
+    { el: "rect", x: 52, y: 40, width: 136, height: 92, rx: 8, k: "solid" },
+    { el: "path", d: "M34 146H206L198 132H42Z", k: "solid" },
+    { el: "path", d: "M86 42V130M64 58h10M64 70h10M64 82h10", k: "open", sw: 2.25 },
+    { el: "path", d: "M102 62h52M102 78h68M102 92h60M102 106h38", k: "open", sw: 2.25 },
+  ],
+  // The phone apps
+  phone: [
+    {
+      el: "path",
+      d: "M128 28H180Q188 28 188 36V100H182A62 62 0 0 1 120 38V36Q120 28 128 28Z",
+      k: "tint",
+    },
+    { el: "rect", x: 82, y: 24, width: 76, height: 136, rx: 13, k: "solid" },
+    { el: "path", d: "M110 36h20M108 150h24", k: "open" },
+    { el: "path", d: "M96 62h48M96 76h40M96 90h48M96 104h28", k: "open", sw: 2.25 },
+  ],
 } satisfies Record<string, Shape[]>;
 
 export type IllustrationName = keyof typeof DRAWINGS;

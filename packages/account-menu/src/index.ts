@@ -8,6 +8,7 @@ export {
   type MenuAccount,
   type MenuAction,
 } from "./AccountMenu";
+export { DownloadApps, type DownloadAppsProps } from "./DownloadApps";
 export { AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
 export {
   isPlainClick,
@@ -24,6 +25,7 @@ export {
   type ProjectsClient,
   type ProjectsPageProps,
 } from "./ProjectsPage";
+export { onAccountChange, useAccountChanges, type AccountChange } from "./signals";
 export { dateGroup, type DateGroup, type ListedProject } from "./projects";
 export {
   formatBytes,

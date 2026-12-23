@@ -25,6 +25,14 @@ const shared: ListedProject = {
   updatedAt: new Date().toISOString(),
 };
 
+// The page's signals from the server, without a server.
+const signals = vi.hoisted(() => ({ read: () => Promise.resolve() }));
+vi.mock("./signals", () => ({
+  useAccountChanges: (_changes: unknown, read: () => Promise<void>) => {
+    signals.read = read;
+  },
+}));
+
 let root: Root;
 let host: HTMLElement;
 let list: ListedProject[];
@@ -195,5 +203,33 @@ describe("ProjectsPage", () => {
     await click(button("Leave"));
     expect(client.removeMember).toHaveBeenLastCalledWith("p2", "me");
     expect(names()).toEqual(["Strange loops"]);
+  });
+
+  it("shows a project made elsewhere, and keeps the list when it can't be read", async () => {
+    list = [own];
+    await render();
+    list = [own, shared];
+    await act(() => signals.read());
+    expect(names()).toEqual(["Seminar", "Strange loops"]);
+    client.projects.mockRejectedValue(new Error("offline"));
+    await act(() => signals.read().catch(() => {}));
+    expect(names()).toEqual(["Seminar", "Strange loops"]);
+  });
+
+  it("keeps the form for the first project once the reader has begun with it", async () => {
+    list = [];
+    await render();
+    await click(host.querySelector("p")!);
+    list = [shared];
+    await act(() => signals.read());
+    expect(host.textContent).toBe("First project");
+  });
+
+  it("shows a first project made elsewhere while the form is untouched", async () => {
+    list = [];
+    await render();
+    list = [shared];
+    await act(() => signals.read());
+    expect(names()).toEqual(["Seminar"]);
   });
 });
