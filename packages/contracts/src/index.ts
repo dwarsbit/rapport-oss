@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { mainFileProblem } from "./paths.js";
+import {
+  teacherQuestion,
+  teacherQuestionKind,
+  teacherQuestionKinds,
+} from "./primer-quizzes.js";
+import { siteAddress, sitePagePath } from "./site-address.js";
 
 /** GET /api/health */
 export const healthResponse = z.object({
@@ -446,13 +452,15 @@ export const appReportRequest = z.discriminatedUnion("about", [
 export type AppReportRequest = z.infer<typeof appReportRequest>;
 
 /**
- * What a report is about: a Cursive site, a Waypoint study plan template, an @username page or a
- * review link; unknown when the address matched none of them. From inside an app: an answer of
+ * What a report is about: a Cursive site, a Waypoint study plan template, a quiz or a class in
+ * Primer, an @username page or a review link; unknown when the address matched none of them. From inside an app: an answer of
  * the assistant, or a project shared with the reporter.
  */
 export const reportTargetKind = z.enum([
   "site",
   "template",
+  "quiz",
+  "class",
   "owner",
   "review",
   "unknown",
@@ -468,9 +476,9 @@ export type ReportStatus = z.infer<typeof reportStatus>;
 export const takeDownGround = reportReason;
 export type TakeDownGround = ReportReason;
 
-/** A page admins can take down: a site, a template or a review link. An @username page goes with its account. */
+/** A page admins can take down: a site, a template, a quiz, a class or a review link. An @username page goes with its account. */
 export const takeDownTarget = z.object({
-  kind: z.enum(["site", "template", "review"]),
+  kind: z.enum(["site", "template", "quiz", "class", "review"]),
   id: z.string().min(1).max(200),
 });
 export type TakeDownTarget = z.infer<typeof takeDownTarget>;
@@ -1285,11 +1293,6 @@ export const SITE_THEMES = [
 export const siteTheme = z.enum(SITE_THEMES);
 export type SiteTheme = z.infer<typeof siteTheme>;
 
-/** A site's address below SITES_URL, without the @: "<username>/<slug>". */
-export const siteAddress = z
-  .string()
-  .regex(/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/);
-
 export const siteInfo = z.object({
   slug: z.string(),
   /** <SITES_URL>/@<username>/<slug>/ */
@@ -1657,15 +1660,10 @@ export const sitePreviewResponse = z.object({ html: z.string() });
 export type SitePreviewResponse = z.infer<typeof sitePreviewResponse>;
 
 // Learners: readers of a published tutorial (a site with quizzes or assignments). They start
-// anonymous, with their progress in the browser. Signing in with a Scholarkit account keeps the
-// progress on the server and lets them hand in assignments; the site's owner sees their name,
-// email address, progress and work.
-
-/** A page's address in a site, as site_page.path has it: "" for the home page. */
-export const sitePagePath = z
-  .string()
-  .max(600)
-  .regex(/^(?:[^/\s][^\s]*)?$/, "Not a page of a site");
+// anonymous, with their progress in the browser. Signing in keeps the progress on the server and
+// lets them hand in assignments; the site's owner sees their name, email address, progress and
+// work. They sign in with a student account (students.ts), or with a Scholarkit account on a
+// server without those.
 
 /** GET /api/learn/site?site=<username>/<slug> (public): what the sign-in page says about the site. */
 export const learnSiteResponse = z.object({
@@ -3229,6 +3227,12 @@ export const adminMailRequest = z.object({ viaBrevo: z.boolean() });
 export type AdminMailRequest = z.infer<typeof adminMailRequest>;
 
 export * from "./paths.js";
+export * from "./primer-quizzes.js";
+export * from "./primer-assignments.js";
+export * from "./primer-classes.js";
+export * from "./email-domains.js";
+export * from "./site-address.js";
+export * from "./students.js";
 
 // ---------- Lookups ----------
 
@@ -4950,8 +4954,66 @@ export const quizMasterPlanResponse = z.object({
 export type QuizMasterPlanResponse = z.infer<typeof quizMasterPlanResponse>;
 
 /**
- * 202 from POST /api/primer/quiz and /api/primer/quiz-master/plan with `?respond=async`, and
- * from GET /api/primer/jobs/:id until the quiz is written: writing one can outlast a proxy's
+ * GET /api/primer/material/:project: what a Cursive project or a binder has to draft questions
+ * from: its pages, or its readings, by path or title.
+ */
+export const quizMaterialResponse = z.object({
+  app: z.enum(["cursive", "binder"]),
+  sources: z.array(
+    z.object({
+      source: waypointQuizSource,
+      title: z.string(),
+      /** A page's folder, or a reading's authors and year. */
+      detail: z.string(),
+    }),
+  ),
+});
+export type QuizMaterialResponse = z.infer<typeof quizMaterialResponse>;
+
+/** How many questions Draft questions can write at once. */
+export const QUIZ_DRAFT_COUNTS = [4, 6, 10] as const;
+
+/**
+ * POST /api/primer/quiz-drafts (Plus and Pro): proposals for a teacher's quiz, from their own
+ * notes in Cursive and readings in Binder. Nothing is stored: the app puts the ones the teacher
+ * keeps in the quiz.
+ */
+export const quizDraftsRequest = z.object({
+  topic: waypointQuizTopic,
+  sources: z.array(waypointQuizSource).min(1).max(8),
+  kinds: z
+    .array(teacherQuestionKind)
+    .min(1)
+    .max(teacherQuestionKinds.length)
+    .default([...teacherQuestionKinds]),
+  count: z.number().int().min(1).max(10).default(6),
+  /** The language to write in when the material and the quiz leave it open, as a code: `nl`. */
+  language: z.string().trim().min(2).max(35).default("en"),
+  /** What the quiz asks already, so it isn't asked twice. */
+  asked: z.array(z.string().trim().max(300)).max(100).default([]),
+});
+export type QuizDraftsRequest = z.input<typeof quizDraftsRequest>;
+
+export const quizDraft = z.object({
+  question: teacherQuestion,
+  /** The passage it rests on: the source's place in the request, its page and the words. */
+  from: z.object({
+    source: z.number().int().nonnegative(),
+    page: z.number().int().nullable(),
+    quote: z.string(),
+  }),
+});
+export type QuizDraft = z.infer<typeof quizDraft>;
+
+export const quizDraftsResponse = z.object({
+  drafts: z.array(quizDraft).min(1),
+  usedPercent: z.number().int().min(0).max(100),
+});
+export type QuizDraftsResponse = z.infer<typeof quizDraftsResponse>;
+
+/**
+ * 202 from POST /api/primer/quiz, /api/primer/quiz-master/plan and /api/primer/quiz-drafts with
+ * `?respond=async`, and from GET /api/primer/jobs/:id until the quiz is written: writing one can outlast a proxy's
  * response timeout (Bunny's is 60 s).
  */
 export const primerJob = z.object({
