@@ -1,0 +1,369 @@
+/* The processor agreement (Agreement.tsx), in Primer, Cursive and on the account page. The page's
+   own tokens give the colors, as in account-menu.css, which has the dialog's frame. */
+
+.agreement-icon {
+  flex: none;
+}
+.agreement-notice {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.agreement-notice > .agreement-icon {
+  margin-top: 1px;
+}
+.agreement-notice > div {
+  min-width: 0;
+}
+.agreement-notice h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.agreement-notice p {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.agreement-notice .agreement-note {
+  margin-top: 6px;
+  color: inherit;
+}
+.agreement-problem,
+.agreement-notice .agreement-problem {
+  margin: 6px 0 0;
+  color: var(--destructive, var(--warning));
+  font-size: 12px;
+  font-weight: 500;
+}
+.agreement-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.agreement-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: var(--foreground, inherit);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.agreement-button:not(:disabled):hover {
+  background: var(--accent, var(--muted));
+}
+.agreement-button[data-primary] {
+  border-color: var(--primary-edge, var(--primary-fill, var(--primary)));
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+}
+.agreement-button[data-primary]:not(:disabled):hover {
+  background: var(--primary-fill, var(--primary));
+  opacity: 0.9;
+}
+.agreement-button[data-quiet] {
+  border-color: transparent;
+  background: none;
+  color: var(--muted-foreground);
+}
+.agreement-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.agreement-button:focus-visible,
+.agreement-link:focus-visible,
+.agreement-reader:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.agreement-reader:focus-visible {
+  outline-offset: -2px;
+}
+.agreement-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--foreground, inherit);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.agreement-banner {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--warning, #b5841c) 10%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.agreement-banner p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+/* The dialogs. */
+.agreement-dialog {
+  overflow: hidden;
+}
+.agreement-accept {
+  width: 960px;
+}
+.agreement-dialog form {
+  display: flex;
+  max-height: calc(100vh - 2rem);
+  flex-direction: column;
+}
+.agreement-dialog header {
+  flex: none;
+  padding: 16px 20px 14px;
+}
+.agreement-dialog header .upgrade-dialog-title {
+  font-size: 15px;
+}
+.agreement-dialog footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+.agreement-space {
+  flex: 1;
+}
+.agreement-dialog .agreement-unsure {
+  flex: 1 1 240px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: right;
+}
+.agreement-columns {
+  display: grid;
+  min-height: 0;
+  flex: 0 1 580px;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  border-top: 1px solid var(--border);
+}
+.agreement-reader {
+  overflow-y: auto;
+  padding: 20px 26px 28px;
+  border-right: 1px solid var(--border);
+}
+.agreement-form {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 18px 20px;
+}
+.agreement-ask .agreement-form {
+  padding-top: 0;
+}
+.agreement-intro,
+.agreement-loading,
+.agreement-hint {
+  color: var(--muted-foreground);
+}
+.agreement-hint {
+  font-size: 12px;
+}
+.agreement-dialog fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.agreement-dialog legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.agreement-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.agreement-choice > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agreement-choice input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  accent-color: var(--primary-fill, var(--primary));
+}
+.agreement-choice small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.agreement-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.agreement-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.agreement-field > span {
+  font-size: 12px;
+  font-weight: 500;
+}
+.agreement-field input,
+.agreement-field select,
+.agreement-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.agreement-field textarea {
+  height: auto;
+  padding: 7px 9px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.agreement-field select {
+  padding-right: 28px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+.agreement-field :is(input, select, textarea):focus-visible {
+  border-color: var(--primary-fill, var(--primary));
+  outline: 2px solid
+    color-mix(in oklab, var(--primary-fill, var(--primary)) 25%, transparent);
+  outline-offset: 0;
+}
+.agreement-changes {
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--warning, #b5841c) 10%, transparent);
+}
+.agreement-changes h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.agreement-changes ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+
+/* The text. */
+.agreement-text {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.agreement-text :is(h1, h2, p, ul, table) {
+  margin: 0;
+}
+.agreement-text h1 {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.agreement-text h2 {
+  margin-top: 20px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.agreement-text p,
+.agreement-text ul,
+.agreement-text table {
+  margin-top: 7px;
+}
+.agreement-text .agreement-version {
+  margin: 3px 0 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.agreement-text ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+.agreement-text li + li {
+  margin-top: 4px;
+}
+.agreement-text table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.agreement-text :is(th, td) {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.agreement-text th {
+  font-weight: 600;
+}
+.agreement-text td:first-child {
+  min-width: 96px;
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  /* The text above the form, and the dialog scrolls as a whole. */
+  .agreement-columns {
+    display: block;
+    overflow-y: auto;
+  }
+  .agreement-reader {
+    max-height: 45vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+  }
+  .agreement-accept .agreement-form {
+    overflow: visible;
+  }
+  .agreement-dialog .agreement-unsure {
+    order: -1;
+    flex-basis: 100%;
+    text-align: left;
+  }
+  .agreement-accept footer .agreement-button[data-primary] {
+    margin-left: auto;
+  }
+}

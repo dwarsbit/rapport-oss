@@ -16,7 +16,8 @@
     "./downloads": "./src/downloads.ts",
     "./qr": "./src/qr.tsx",
     "./account-menu.css": "./src/account-menu.css",
-    "./own-domain.css": "./src/own-domain.css"
+    "./own-domain.css": "./src/own-domain.css",
+    "./agreement.css": "./src/agreement.css"
   },
   "scripts": {
     "lint": "eslint .",

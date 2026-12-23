@@ -33,6 +33,10 @@ describe("scrubbing", () => {
       "https://app.polemicapp.com/api/review/[token]/comments",
     );
     expect(scrubUrl("/r/abc123")).toBe("/r/[token]");
+    expect(scrubUrl("/agreement/abc.def")).toBe("/agreement/[token]");
+    expect(scrubUrl("/api/agreements/asked/abc.def/pdf")).toBe(
+      "/api/agreements/asked/[token]/pdf",
+    );
     expect(scrubUrl("/api/projects/42")).toBe("/api/projects/42");
   });
 

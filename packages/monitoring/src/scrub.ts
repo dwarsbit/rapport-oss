@@ -37,7 +37,8 @@ export function isDroppedKey(key: string): boolean {
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b/gi;
 
 /**
- * A URL or path without its query string, with review link tokens and file names replaced:
+ * A URL or path without its query string, with the tokens of review and agreement links and file
+ * names replaced:
  * /api/review/abc?x=1 becomes /api/review/[token], /api/projects/4/assets/Fig%201.png becomes
  * /api/projects/4/assets/[file]. A file name can say whose work it is.
  */
@@ -48,7 +49,7 @@ export function scrubUrl(url: string): string {
   return (
     origin +
     path
-      .replace(/\/(review|r)\/[^/]+/g, "/$1/[token]")
+      .replace(/\/(review|r|agreement|asked)\/[^/]+/g, "/$1/[token]")
       .replace(
         /\/(?:[^/]*%[0-9a-f]{2}[^/]*|[^/.]+\.[a-z0-9]{1,8})(?=\/|$)/gi,
         "/[file]",

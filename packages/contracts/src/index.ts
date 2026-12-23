@@ -2806,6 +2806,9 @@ export const adminActionName = z.enum([
   "unschedule_release_news",
   /** Admin → Store review: the review account got its sample back and a new password. */
   "reset_review_account",
+  /** Admin → Agreements: one signed on paper put in, one ended. */
+  "add_agreement",
+  "end_agreement",
 ]);
 export type AdminActionName = z.infer<typeof adminActionName>;
 
@@ -3228,6 +3231,7 @@ export type AdminMailRequest = z.infer<typeof adminMailRequest>;
 
 export * from "./paths.js";
 export * from "./primer-quizzes.js";
+export * from "./agreements.js";
 export * from "./primer-assignments.js";
 export * from "./primer-classes.js";
 export * from "./email-domains.js";
