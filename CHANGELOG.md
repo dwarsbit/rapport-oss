@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-23)
 
 - **Recordings**: in the browser, a recording you send, check or remove on your phone or in another window shows right away, and so does a transcript that is ready. You had to reload the page.
 - **Open in Binder**: opens the interview itself, at its transcript, instead of only its binder. It still finds the interview after you rename it in Binder.

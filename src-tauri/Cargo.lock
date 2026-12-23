@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "rapport"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "android-native-keyring-store",
  "base64 0.22.1",
