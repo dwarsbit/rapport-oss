@@ -1,6 +1,6 @@
 [package]
 name = "rapport"
-version = "0.3.0"
+version = "0.4.0"
 description = "Rapport - record interviews and lectures, and transcribe them into your binders"
 authors = ["Leon"]
 edition = "2021"
