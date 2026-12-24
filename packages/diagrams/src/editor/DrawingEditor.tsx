@@ -14,7 +14,7 @@ import { isShape, textOf, type Drawing, type Item, type Side } from "../model";
 import { toSvg } from "../picture";
 import { sceneOf, shapesOf } from "../scene";
 import { useDark } from "../use-picture";
-import { boxOfItems, unitOf } from "./arrange";
+import { boxOfItems, only, unitOf } from "./arrange";
 import { keep, read, written } from "./clipboard";
 import { commandsOf } from "./commands";
 import { gesturesOf, type Hint } from "./gestures";
@@ -33,6 +33,11 @@ export interface EditorSession {
   /** The diagram's file: its picture, with the drawing inside. */
   file: () => Promise<string>;
   focus: () => void;
+  /**
+   * Selects these items and brings them in view, left of what covers `aside` pixels of the sheet
+   * at the right.
+   */
+  select: (ids: readonly string[], aside?: number) => void;
 }
 
 export interface DrawingEditorProps {
@@ -72,6 +77,9 @@ export function DrawingEditor({
   /** Said to a screen reader. */
   const [said, setSaid] = useState("");
 
+  /** What of the sheet the app covers, since it last selected something. */
+  const aside = useRef(0);
+
   useEffect(showFonts, []);
   useEffect(() => store.onStep((now) => onChange?.(now)), [store, onChange]);
   const ready = useEffectEvent(() => {
@@ -86,22 +94,40 @@ export function DrawingEditor({
         return toSvg(store.get().drawing);
       },
       focus: () => stage.current?.focus({ preventScroll: true }),
+      select: (ids, room = 0) => {
+        commands.doneTyping();
+        const { drawing: now } = store.get();
+        const items = only(now, new Set(ids));
+        const [item] = items;
+        // One item of a group is selected alone, as after a click in the group.
+        store.select(
+          items.map(({ id }) => id),
+          (items.length === 1 && item!.groups[0]) || null,
+        );
+        aside.current = room;
+        const box = boxOfItems(now, store.get().selected);
+        if (box) viewport.present(box, room);
+      },
     });
     if (autoFocus) stage.current?.focus({ preventScroll: true });
   });
   useEffect(() => ready(), []);
 
-  // The panel opens beside the sheet: what it is about must not end up behind it.
-  const { width } = viewport.size;
-  const seen = useRef(width);
+  // The panel opens beside or under the sheet: what it is about must not end up behind it.
+  const { width, height } = viewport.size;
+  const seen = useRef({ width, height });
   useEffect(() => {
-    if (dragging || seen.current === width) return;
-    const shrunk = width < seen.current;
-    seen.current = width;
+    const before = seen.current;
+    if (dragging || (before.width === width && before.height === height)) return;
+    const shrunk = width < before.width || height < before.height;
+    seen.current = { width, height };
     const box = shrunk ? boxOfItems(drawing, selected) : null;
-    const { width: room, height } = viewport.shown();
-    if (box && box.width < room && box.height < height) viewport.reveal(box);
-  }, [width, dragging, drawing, selected, viewport]);
+    const shown = viewport.shown();
+    if (box && aside.current) viewport.present(box, aside.current);
+    else if (box && box.width < shown.width && box.height < shown.height)
+      viewport.reveal(box);
+    aside.current = 0;
+  }, [width, height, dragging, drawing, selected, viewport]);
 
   /* ---------- Copying ---------- */
 

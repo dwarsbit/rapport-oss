@@ -1,7 +1,8 @@
+import { BringToFront, SendToBack, Shapes } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Head, LineStyle, Route, ShapeKind } from "../model";
 
-/** Our own icons, on lucide's 24 by 24 sheet and in its lines. */
+/** Our own icons for what Lucide has no icon for, on its 24 by 24 sheet and in its lines. */
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg
     viewBox="0 0 24 24"
@@ -35,12 +36,7 @@ const SHAPES: Record<ShapeKind, ReactNode> = {
 };
 export const ShapeIcon = ({ kind }: { kind: ShapeKind }) => <Icon>{SHAPES[kind]}</Icon>;
 
-export const MoreShapesIcon = () => (
-  <Icon>
-    <rect x="3.5" y="10" width="10.5" height="10.5" rx="1.5" />
-    <path d="M10.3 7A5 5 0 1 1 17 13.7" />
-  </Icon>
-);
+export const MoreShapesIcon = () => <Shapes aria-hidden />;
 
 const ROUTES: Record<Route, ReactNode> = {
   straight: <path d="M5 19 19 5" />,
@@ -90,23 +86,5 @@ export const DashIcon = ({ style }: { style: LineStyle }) => (
 );
 
 /** A shape in front of or behind another. */
-export const OrderIcon = ({ to }: { to: "front" | "back" }) => (
-  <Icon>
-    <rect
-      x="4"
-      y="4"
-      width="11"
-      height="11"
-      rx="1.5"
-      fill={to === "front" ? "currentColor" : "none"}
-    />
-    <path
-      d={
-        to === "front"
-          ? "M18.5 10H19a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5h-7.5A1.5 1.5 0 0 1 10 19v-.5"
-          : "M15 9.5h4A1.5 1.5 0 0 1 20.5 11v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 9.5 19v-4Z"
-      }
-      fill={to === "back" ? "currentColor" : "none"}
-    />
-  </Icon>
-);
+export const OrderIcon = ({ to }: { to: "front" | "back" }) =>
+  to === "front" ? <BringToFront aria-hidden /> : <SendToBack aria-hidden />;

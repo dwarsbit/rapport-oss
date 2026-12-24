@@ -66,8 +66,13 @@ export interface Viewport {
   move: (view: View) => void;
   fit: () => void;
   zoom: (to: number, at?: Point) => void;
-  /** Moves the sheet as little as needed to have this box in view. */
-  reveal: (box: Box) => void;
+  /**
+   * Moves the sheet as little as needed to have this box in view, left of what covers `aside`
+   * pixels of it at the right.
+   */
+  reveal: (box: Box, aside?: number) => void;
+  /** The same, and zooms out when the box doesn't fit. */
+  present: (box: Box, aside?: number) => void;
 }
 
 /**
@@ -152,10 +157,11 @@ export function useViewport(
     return { x: -x / k, y: -y / k, width: width / k, height: height / k };
   }, []);
   const reveal = useCallback(
-    (box: Box) => {
+    (box: Box, aside = 0) => {
       if (!known.current) return;
       const { x, y, k } = latest.current;
-      const { width, height } = known.current;
+      const { height } = known.current;
+      const width = known.current.width - aside;
       const along = (start: number, length: number, room: number, now: number) => {
         const [low, high] = [now + start * k, now + (start + length) * k];
         if (low < 24 || length * k > room - 48) return now + 24 - low;
@@ -170,9 +176,20 @@ export function useViewport(
     },
     [move],
   );
+  const present = useCallback(
+    (box: Box, aside = 0) => {
+      if (!known.current) return;
+      const { width, height } = known.current;
+      const { k } = latest.current;
+      const fits = box.width * k < width - aside - 48 && box.height * k < height - 48;
+      if (fits) reveal(box, aside);
+      else move(viewOf(box, { width: width - aside, height }));
+    },
+    [move, reveal],
+  );
 
   return useMemo(
-    () => ({ view, size, latest, at, shown, move, fit, zoom, reveal }),
-    [view, size, at, shown, move, fit, zoom, reveal],
+    () => ({ view, size, latest, at, shown, move, fit, zoom, reveal, present }),
+    [view, size, at, shown, move, fit, zoom, reveal, present],
   );
 }

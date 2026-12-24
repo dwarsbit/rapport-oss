@@ -21,6 +21,7 @@ export const WEB_HOSTS = [
   "primer",
   "automata",
   "figure",
+  "logic",
 ] as const;
 
 export type WebHost = (typeof WEB_HOSTS)[number];
@@ -90,6 +91,7 @@ const APP_NAMES: readonly string[] = [
   "primer",
   "automata",
   "figure",
+  "logic",
 ];
 
 /**

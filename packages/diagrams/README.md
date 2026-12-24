@@ -7,6 +7,7 @@ The diagram editor in Figure, Cursive and Polemic, and everything around it: the
 - `scene.ts`: a drawing as marks (paths and lines of text). The screen, the SVG, the PNG and the PDF all draw these marks, so they look the same.
 - `fonts.ts`, `ttf.ts`: DM Sans, STIX Two Text and JetBrains Mono, with Arimo and Noto Sans Math for signs they don't have. A file gets only the letters it uses.
 - `picture.ts`, `png.ts`, `pdf.ts`: the files. `svg.ts` finds the drawing in a picture without loading any of the rest.
+- `drawio/`: reads .drawio files, and pictures with one inside, and says what we draw in another way. Written from the public description of the format, without code from draw.io. Import it from `@scholarkit/diagrams/drawio` when it is needed.
 - `editor/`: the editor itself.
 
 Text is measured with a table of letter widths, `widths.json`, so lines break at the same place on every computer and on the server. Run `pnpm widths` after an update of a font package.

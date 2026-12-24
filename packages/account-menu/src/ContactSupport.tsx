@@ -406,7 +406,7 @@ export function useContactSupport(): (() => void) | null {
 const HelpIcon = () => (
   <svg {...ICON} width={16} height={16} strokeWidth={2}>
     <circle cx="12" cy="12" r="10" />
-    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
     <path d="M12 17h.01" />
   </svg>
 );
@@ -414,13 +414,13 @@ const SignpostIcon = () => (
   <svg {...ICON} width={14} height={14} strokeWidth={2}>
     <path d="M12 13v8" />
     <path d="M12 3v3" />
-    <path d="M18 6a2 2 0 0 1 1.387.56l2.307 2.22a1 1 0 0 1 0 1.44l-2.307 2.22A2 2 0 0 1 18 13H6a2 2 0 0 1-1.387-.56l-2.306-2.22a1 1 0 0 1 0-1.44l2.306-2.22A2 2 0 0 1 6 6z" />
+    <path d="M2.354 10.354a1.207 1.207 0 0 1 0-1.708l2.06-2.06A2 2 0 0 1 5.828 6h12.344a2 2 0 0 1 1.414.586l2.06 2.06a1.207 1.207 0 0 1 0 1.708l-2.06 2.06a2 2 0 0 1-1.414.586H5.828a2 2 0 0 1-1.414-.586z" />
   </svg>
 );
 const BookIcon = () => (
   <svg {...ICON} width={14} height={14} strokeWidth={2}>
-    <path d="M12 7v14" />
-    <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+    <path d="M12 5v16" />
+    <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
   </svg>
 );
 const BuoyIcon = () => (
@@ -435,8 +435,15 @@ const BuoyIcon = () => (
 );
 const KeysIcon = () => (
   <svg {...ICON} width={14} height={14} strokeWidth={2}>
-    <rect x="2" y="5" width="20" height="14" rx="2" />
-    <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M7 16h10" />
+    <path d="M10 8h.01" />
+    <path d="M12 12h.01" />
+    <path d="M14 8h.01" />
+    <path d="M16 12h.01" />
+    <path d="M18 8h.01" />
+    <path d="M6 8h.01" />
+    <path d="M7 16h10" />
+    <path d="M8 12h.01" />
+    <rect width="20" height="16" x="2" y="4" rx="2" />
   </svg>
 );
 const CodeIcon = () => (
@@ -448,7 +455,8 @@ const CodeIcon = () => (
 const InfoIcon = () => (
   <svg {...ICON} width={14} height={14} strokeWidth={2}>
     <circle cx="12" cy="12" r="10" />
-    <path d="M12 16v-4M12 8h.01" />
+    <path d="M12 16v-4" />
+    <path d="M12 8h.01" />
   </svg>
 );
 const ExternalIcon = () => (

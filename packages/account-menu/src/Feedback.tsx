@@ -77,14 +77,14 @@ const BadIcon = () => (
   <svg {...ICON} strokeWidth={2}>
     <path d="M15 10V9" />
     <path d="M9 10V9" />
-    <path d="M9 16a5 5 0 016 0" />
+    <path d="M9 16a5 5 0 0 1 6 0" />
     <circle cx="12" cy="12" r="10" />
   </svg>
 );
 const GoodIcon = () => (
   <svg {...ICON} strokeWidth={2}>
     <path d="M15 10V9" />
-    <path d="M16.472 15a6 6 0 01-8.943 0" />
+    <path d="M16.472 15a6 6 0 0 1-8.943 0" />
     <path d="M9 10V9" />
     <circle cx="12" cy="12" r="10" />
   </svg>
@@ -92,7 +92,7 @@ const GoodIcon = () => (
 const GreatIcon = () => (
   <svg {...ICON} strokeWidth={2}>
     <path d="M15 10V9" />
-    <path d="M7.084 14.302a5.12 5.12 0 009.833 0 .24.24 0 00-.235-.302H7.32a.24.24 0 00-.235.302" />
+    <path d="M7.084 14.302a5.12 5.12 0 0 0 9.833 0 .24.24 0 0 0-.235-.302H7.32a.24.24 0 0 0-.235.302" />
     <path d="M9 10V9" />
     <circle cx="12" cy="12" r="10" />
   </svg>

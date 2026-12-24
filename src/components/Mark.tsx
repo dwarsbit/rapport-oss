@@ -1,3 +1,5 @@
+import { AudioLines } from "lucide-react";
+
 // Rapport's mark: the apps' tile and page with a sound wave, in the slate blue of the theme. The
 // same drawing as public/favicon.svg.
 export function Mark(props: { className?: string }) {
@@ -25,15 +27,5 @@ export function Mark(props: { className?: string }) {
 
 /** The wave before a recording's name. */
 export function WaveIcon(props: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={props.className}>
-      <path
-        d="M2 7v2M4.5 5v6M7 3v10M9.5 5.5v5M12 4v8M14.5 6.5v3"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  );
+  return <AudioLines aria-hidden className={props.className} />;
 }

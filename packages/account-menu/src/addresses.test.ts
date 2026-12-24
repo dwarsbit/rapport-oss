@@ -84,6 +84,10 @@ describe("web addresses", () => {
       "https://cursive.scholarkit.app/projects/b?page=p.md",
     );
     expect(pageAddress("/binder", from)).toBe("https://binder.scholarkit.app/");
+    expect(pageAddress("/logic/", from)).toBe("https://logic.scholarkit.app/");
+    expect(pageAddress("/", "https://logic.scholarkit.app/")).toBe(
+      "https://app.scholarkit.app/",
+    );
     expect(pageAddress("/account#plan", from)).toBe(
       "https://account.scholarkit.app/account#plan",
     );

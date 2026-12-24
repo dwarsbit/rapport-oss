@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- **App list**: the list behind Rapport's icon at the top left has Automata, Figure and Logic too.
+- **Recordings**: the sound wave beside a recording has the same line as the other icons in Rapport.
+
 ## 0.3.0 (2026-12-24)
 
 - **Loading screen**: the four shapes of the Scholarkit icon go round while Rapport opens. A ring turned there. They stand still when your device asks for less motion.

@@ -2,37 +2,49 @@ import { t } from "@scholarkit/i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { pageAddress, type WebApp } from "./addresses";
 
+/** The apps in the list: those with projects, and the small ones that keep work in the browser. */
+export type ListedApp = WebApp | "automata" | "figure" | "logic";
+
 /** Each app's start page, as a page of Scholarkit (see pageAddress). */
-const START: Record<WebApp, string> = {
+const START: Record<ListedApp, string> = {
   binder: "/binder/projects",
   polemic: "/polemic/projects",
   cursive: "/cursive/projects",
   waypoint: "/waypoint/projects",
   primer: "/primer/",
   rapport: "/rapport/",
+  automata: "/automata/",
+  figure: "/figure/",
+  logic: "/logic/",
 };
 
 /** The apps in the order of the Scholarkit home, with what each is for. */
-const apps = (): Array<{ app: WebApp; name: string; about: string }> => [
+const apps = (): Array<{ app: ListedApp; name: string; about: string }> => [
   { app: "binder", name: "Binder", about: t("Collect and read your sources") },
   { app: "polemic", name: "Polemic", about: t("Write papers in LaTeX") },
   { app: "cursive", name: "Cursive", about: t("Notes, slides and tutorials") },
   { app: "waypoint", name: "Waypoint", about: t("Plan your courses and deadlines") },
   { app: "primer", name: "Primer", about: t("Practice for your exams") },
   { app: "rapport", name: "Rapport", about: t("Transcribe your interviews") },
+  { app: "automata", name: "Automata", about: t("Build automata and grammars") },
+  { app: "figure", name: "Figure", about: t("Draw diagrams for your papers") },
+  { app: "logic", name: "Logic", about: t("Write proofs and truth tables") },
 ];
 
-const COLORS: Record<WebApp, string> = {
+const COLORS: Record<ListedApp, string> = {
   binder: "#0F5B62",
   polemic: "#623E64",
   cursive: "#9A4A1C",
   waypoint: "#B5841C",
   primer: "#4E6B2A",
   rapport: "#34508A",
+  automata: "#6C5BB3",
+  figure: "#B64466",
+  logic: "#2C7899",
 };
 
-/** What stands on the page of each app's icon, as in its assets/app-icon.svg. */
-const DRAWINGS: Record<WebApp, ReactNode> = {
+/** What stands on the icon of each app with a page on it, as in its assets/app-icon.svg. */
+const ON_PAGE: Record<WebApp, ReactNode> = {
   binder: [386, 512, 638].map((cy) => (
     <circle key={cy} cx="372" cy={cy} r="34" fill="currentColor" stroke="none" />
   )),
@@ -74,8 +86,31 @@ const DRAWINGS: Record<WebApp, ReactNode> = {
   ),
 };
 
+/** The small apps' icons have no page: an off-white sign on the tile, on a grid of 32. */
+const ON_TILE: Record<Exclude<ListedApp, WebApp>, ReactNode> = {
+  automata: (
+    <g transform="translate(6 6) scale(.2)" fill="#FAFAFA" stroke="none">
+      <path
+        fillRule="evenodd"
+        d="M0 50a50 50 0 1 1 100 0a50 50 0 1 1-100 0zM15 50a35 35 0 1 0 70 0a35 35 0 1 0-70 0z"
+      />
+      <circle cx="50" cy="50" r="22" />
+    </g>
+  ),
+  figure: (
+    <g stroke="#FAFAFA" strokeWidth="2.3" strokeLinejoin="round">
+      <rect x="6.5" y="7" width="10" height="8" rx="1.8" />
+      <circle cx="21.5" cy="21.5" r="4.2" />
+      <path d="M11.5 15v3.5a3 3 0 0 0 3 3h2.5" />
+    </g>
+  ),
+  logic: <path d="M10 7v18M10 16h13" stroke="#FAFAFA" strokeWidth="3" />,
+};
+
+const hasPage = (app: ListedApp): app is WebApp => app in ON_PAGE;
+
 /** An app's icon in its own color, in light and in dark mode. */
-export function AppIcon({ app }: { app: WebApp }) {
+export function AppIcon({ app }: { app: ListedApp }) {
   return (
     <svg
       viewBox="100 100 824 824"
@@ -95,16 +130,22 @@ export function AppIcon({ app }: { app: WebApp }) {
         fill="currentColor"
         stroke="none"
       />
-      <rect
-        x="256.56"
-        y="256.56"
-        width="510.88"
-        height="510.88"
-        rx="85.828"
-        fill="#FAFAFA"
-        stroke="none"
-      />
-      {DRAWINGS[app]}
+      {hasPage(app) ? (
+        <>
+          <rect
+            x="256.56"
+            y="256.56"
+            width="510.88"
+            height="510.88"
+            rx="85.828"
+            fill="#FAFAFA"
+            stroke="none"
+          />
+          {ON_PAGE[app]}
+        </>
+      ) : (
+        <g transform="translate(100 100) scale(25.75)">{ON_TILE[app]}</g>
+      )}
     </svg>
   );
 }
@@ -159,7 +200,7 @@ const FolderIcon = () => (
 
 export interface AppSwitcherProps {
   /** The app that is open. */
-  app: WebApp;
+  app: ListedApp;
   /** Its icon, as it shows at the top left. */
   children: ReactNode;
   /**
@@ -169,13 +210,13 @@ export interface AppSwitcherProps {
   openPage?: (path: string) => void;
   /** The desktop app's own list, such as All binders, as the first row. */
   list?: { label: string; onSelect: () => void };
-  /** Where the icon sits: the head of a sidebar, or Polemic's header. */
+  /** Where the icon sits: the head of a sidebar, or a header across the window. */
   place?: "sidebar" | "header";
 }
 
 /**
  * The app's icon at the top left, the same in every app: it opens a list with the Scholarkit
- * home and the six apps, the open one checked. In the browser each row is a link, so it also
+ * home and all the apps, the open one checked. In the browser each row is a link, so it also
  * opens in a new tab. In the desktop apps the first row is the app's own list of projects, and
  * the other apps open in the browser.
  */

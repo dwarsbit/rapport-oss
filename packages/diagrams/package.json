@@ -10,6 +10,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./drawio": "./src/drawio/index.ts",
     "./svg": "./src/svg.ts",
     "./diagrams.css": "./src/diagrams.css"
   },

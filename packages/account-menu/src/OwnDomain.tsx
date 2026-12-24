@@ -82,6 +82,31 @@ function ago(iso: string, now: number): string {
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : t("Something went wrong. Try again.");
 
+const ICON = {
+  width: 11,
+  height: 11,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2.4,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+// Lucide's check and copy (ISC).
+const CheckIcon = () => (
+  <svg {...ICON}>
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+const CopyIcon = () => (
+  <svg {...ICON}>
+    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </svg>
+);
+
 function Copy({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -97,32 +122,7 @@ function Copy({ value }: { value: string }) {
         })
       }
     >
-      {copied ? (
-        <svg
-          width="11"
-          height="11"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <path d="M3 8.5l3.2 3L13 4.5" />
-        </svg>
-      ) : (
-        <svg
-          width="11"
-          height="11"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          aria-hidden="true"
-        >
-          <rect x="5" y="5" width="9" height="9" rx="1.5" />
-          <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" />
-        </svg>
-      )}
+      {copied ? <CheckIcon /> : <CopyIcon />}
     </button>
   );
 }
@@ -173,7 +173,15 @@ function Checks({ info }: { info: OwnDomainInfo }) {
   const line = (state: "ok" | "wait" | "bad" | "next", label: string, text: string) => (
     <li className={`own-domain-check own-domain-check-${state}`}>
       <span aria-hidden="true">
-        {state === "ok" ? "✓" : state === "bad" ? "!" : state === "next" ? "3" : "…"}
+        {state === "ok" ? (
+          <CheckIcon />
+        ) : state === "bad" ? (
+          "!"
+        ) : state === "next" ? (
+          "3"
+        ) : (
+          "…"
+        )}
       </span>
       <span>
         <b>{label}</b> · {text}

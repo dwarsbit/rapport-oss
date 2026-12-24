@@ -42,7 +42,7 @@ const press = (key: string) =>
   });
 
 describe("AppSwitcher in the browser", () => {
-  it("lists the Scholarkit home and the six apps as links", async () => {
+  it("lists the Scholarkit home and all the apps as links", async () => {
     await render();
     expect(menu()).toBeNull();
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
@@ -55,6 +55,9 @@ describe("AppSwitcher in the browser", () => {
       "/waypoint/projects",
       "/primer/",
       "/rapport/",
+      "/automata/",
+      "/figure/",
+      "/logic/",
     ]);
     expect(item("Cursive").textContent).toContain("Notes, slides and tutorials");
   });
@@ -67,6 +70,14 @@ describe("AppSwitcher in the browser", () => {
     ]);
   });
 
+  it("checks a small app when that is open", async () => {
+    await render({ app: "logic", place: "header" });
+    await open();
+    expect(items().filter((i) => i.hasAttribute("aria-current"))).toEqual([
+      item("Logic"),
+    ]);
+  });
+
   it("moves with the arrow keys and closes with Escape", async () => {
     await render();
     trigger().focus();
@@ -74,7 +85,7 @@ describe("AppSwitcher in the browser", () => {
     await press("ArrowDown");
     expect(document.activeElement).toBe(items()[0]);
     await press("ArrowUp");
-    expect(document.activeElement).toBe(items()[6]);
+    expect(document.activeElement).toBe(items().at(-1));
     await press("ArrowDown");
     expect(document.activeElement).toBe(items()[0]);
     await press("Escape");
@@ -87,7 +98,7 @@ describe("AppSwitcher in the browser", () => {
     trigger().focus();
     await open();
     await press("ArrowUp");
-    expect(document.activeElement).toBe(items()[6]);
+    expect(document.activeElement).toBe(items().at(-1));
   });
 
   it("closes on a press outside it", async () => {
@@ -106,7 +117,7 @@ describe("AppSwitcher in a desktop app", () => {
     const onSelect = vi.fn();
     await render({ openPage, list: { label: "All binders", onSelect } });
     await open();
-    expect(items()).toHaveLength(7);
+    expect(items()).toHaveLength(10);
     expect(host!.querySelector("a")).toBeNull();
     expect(menu()!.textContent).not.toContain("Scholarkit home");
     await act(async () => item("All binders").click());
@@ -122,7 +133,7 @@ describe("AppSwitcher in a desktop app", () => {
     const openPage = vi.fn();
     await render({ openPage });
     await open();
-    expect(items()).toHaveLength(6);
+    expect(items()).toHaveLength(9);
     await act(async () => item("Binder").click());
     expect(openPage).not.toHaveBeenCalled();
     expect(menu()).toBeNull();
