@@ -65,6 +65,19 @@ export interface ArgumentHost {
 }
 
 /**
+ * How an app draws diagrams: pictures in the project that open again in the diagram editor.
+ * Apps without it, and the phone apps, show a diagram as any other picture.
+ */
+export interface DiagramHost {
+  /** Opens the editor for a new diagram. Gives its path and name once it is saved, null when not. */
+  create(): Promise<{ path: string; name: string } | null>;
+  /** Opens the diagram at `path` in the editor. */
+  edit(path: string): void;
+  /** The first name of someone else who has the diagram open in the editor now. */
+  editing(path: string): string | null;
+}
+
+/**
  * What a page's blocks need from the project around it: the other
  * pages, to link to and open, and the project's files, to show.
  */
@@ -91,6 +104,12 @@ export interface Workspace {
   canAddFiles: boolean;
   databases?: DatabaseHost;
   arguments?: ArgumentHost;
+  diagrams?: DiagramHost;
+  /**
+   * Opens a picture in the small app it was made in, such as Automata. Missing where the project
+   * isn't in the account, as that app reads it from there.
+   */
+  openWork?: (path: string) => void;
   /**
    * Checks spelling and grammar, with corrections in the right-click menu. Without it the
    * browser's or the phone's own check is on.

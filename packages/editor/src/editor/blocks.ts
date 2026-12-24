@@ -30,6 +30,7 @@ import {
   Table,
   Target,
   TextCursorInput,
+  Workflow,
 } from "lucide-react";
 import { msg, t } from "@scholarkit/i18n";
 
@@ -39,6 +40,12 @@ import { msg, t } from "@scholarkit/i18n";
  */
 function requestFiles(kind: "image" | "file"): boolean {
   window.dispatchEvent(new CustomEvent("cursive:add-files", { detail: kind }));
+  return true;
+}
+
+/** Asks the open editor for a new diagram, where the caret is. */
+function requestDiagram(): boolean {
+  window.dispatchEvent(new CustomEvent("cursive:new-diagram"));
   return true;
 }
 
@@ -60,6 +67,8 @@ export interface BlockItem {
   needsDatabases?: boolean;
   /** The block only works in an app that maps arguments. */
   needsArguments?: boolean;
+  /** The block only works in an app with the diagram editor. */
+  needsDiagrams?: boolean;
   isActive?: (editor: Editor) => boolean;
   run: (chain: ChainedCommands) => ChainedCommands;
 }
@@ -241,6 +250,18 @@ export const BLOCKS: BlockItem[] = [
     opensField: true,
     turnInto: false,
     run: (chain) => chain.command(() => requestFiles("image")),
+  },
+  {
+    id: "diagram",
+    title: t("Diagram"),
+    description: t("A drawing of boxes and arrows"),
+    keywords: ["draw", "flowchart", "chart", "figure", "model"],
+    group: msg("Media"),
+    glyph: Workflow,
+    opensField: true,
+    turnInto: false,
+    needsDiagrams: true,
+    run: (chain) => chain.command(requestDiagram),
   },
   {
     id: "file",

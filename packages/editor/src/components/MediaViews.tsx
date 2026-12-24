@@ -5,20 +5,24 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import {
+  ExternalLink,
   File,
   FileArchive,
   FileImage,
   FileSpreadsheet,
   FileText,
   ImageOff,
+  Workflow,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useEditorState } from "@tiptap/react";
 import { newTargetId, numberingOf } from "../editor/numbering";
 import { useFile, useWorkspace } from "../lib/workspace";
 import { cn } from "../lib/cn";
 import { PageLinkView } from "./PageLinks";
+import { isDiagramPath, useDiagramPicture } from "@scholarkit/diagrams";
 import { t } from "@scholarkit/i18n";
+import { madeIn } from "@scholarkit/account-menu/work";
 import { rich } from "@scholarkit/i18n/react";
 
 /** The name of the file at the end of an address. */
@@ -54,7 +58,18 @@ export function ImageView({
     editor,
     selector: ({ editor: e }) => (id ? numberingOf(e.state).get(id)?.label : undefined),
   });
-  const { url } = useFile(src);
+  const file = useFile(src);
+  const figure = useRef<HTMLDivElement>(null);
+  const url = useDiagramPicture(src, file.url, figure);
+  const { diagrams, openWork } = useWorkspace();
+  const diagram =
+    diagrams && editor.isEditable && file.path && file.url && isDiagramPath(file.path)
+      ? file.path
+      : null;
+  const drawing = diagram ? diagrams!.editing(diagram) : null;
+  // A diagram that this app draws itself doesn't need another app to change it.
+  const work =
+    openWork && !diagram && editor.isEditable && file.path ? madeIn(file.path) : null;
   const [broken, setBroken] = useState<string | null>(null);
   const failed = url === null || (url !== undefined && broken === url);
   return (
@@ -81,15 +96,46 @@ export function ImageView({
           </span>
         </div>
       ) : (
-        <img
-          src={url}
-          alt={alt}
-          // The project file, so an export can name the image it checks.
-          data-file={src}
-          title={(node.attrs.title as string) || undefined}
-          draggable={false}
-          onError={() => setBroken(url)}
-        />
+        <div
+          ref={figure}
+          className={cn("image-shown", diagram && "diagram-block")}
+          onDoubleClick={diagram ? () => diagrams!.edit(diagram) : undefined}
+        >
+          <img
+            src={url}
+            alt={alt}
+            // The project file, so an export can name the image it checks.
+            data-file={src}
+            title={(node.attrs.title as string) || undefined}
+            draggable={false}
+            onError={() => setBroken(url)}
+          />
+          {diagram && (
+            <button
+              type="button"
+              className="diagram-edit"
+              onClick={() => diagrams!.edit(diagram)}
+            >
+              <Workflow aria-hidden />
+              {t("Edit diagram")}
+            </button>
+          )}
+          {drawing && (
+            <span className="diagram-drawing">
+              {t("{name} is editing this diagram", { name: drawing })}
+            </span>
+          )}
+          {work && (
+            <button
+              type="button"
+              className="image-open"
+              onClick={() => openWork!(file.path!)}
+            >
+              <ExternalLink aria-hidden />
+              {t("Open in {app}", { app: work.name })}
+            </button>
+          )}
+        </div>
       )}
       {label && !(editor.isEditable && selected) && (
         <figcaption className="figure-caption">

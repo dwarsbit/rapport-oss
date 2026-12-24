@@ -75,7 +75,7 @@ const DRAWINGS: Record<WebApp, ReactNode> = {
 };
 
 /** An app's icon in its own color, in light and in dark mode. */
-function AppIcon({ app }: { app: WebApp }) {
+export function AppIcon({ app }: { app: WebApp }) {
   return (
     <svg
       viewBox="100 100 824 824"

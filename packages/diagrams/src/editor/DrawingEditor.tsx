@@ -1,0 +1,335 @@
+import { t } from "@scholarkit/i18n";
+import { openContextMenu } from "@scholarkit/menu";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
+import { showFonts } from "../fonts";
+import { isShape, textOf, type Drawing, type Item, type Side } from "../model";
+import { toSvg } from "../picture";
+import { sceneOf, shapesOf } from "../scene";
+import { useDark } from "../use-picture";
+import { boxOfItems, unitOf } from "./arrange";
+import { keep, read, written } from "./clipboard";
+import { commandsOf } from "./commands";
+import { gesturesOf, type Hint } from "./gestures";
+import { menuOf } from "./menu";
+import { isMod, shapeName } from "./names";
+import { Panel } from "./Panel";
+import { Sheet } from "./Sheet";
+import { DrawingStore, type Tool } from "./store";
+import { TextBox } from "./TextBox";
+import { TOOL_KEYS, Tools, ZoomBar } from "./Tools";
+import { useViewport } from "./viewport";
+
+/** An open editor, for the app around it. */
+export interface EditorSession {
+  drawing: () => Drawing;
+  /** The diagram's file: its picture, with the drawing inside. */
+  file: () => Promise<string>;
+  focus: () => void;
+}
+
+export interface DrawingEditorProps {
+  /** The drawing to start with. Another one later needs another `key`. */
+  drawing: Drawing;
+  onReady?: (session: EditorSession) => void;
+  /** After each step, also a step back. */
+  onChange?: (drawing: Drawing) => void;
+  /** Whether the keyboard goes to the sheet when the editor opens. */
+  autoFocus?: boolean;
+}
+
+/** Draws diagrams. It fills the box it is in. */
+export function DrawingEditor({
+  drawing: first,
+  onReady,
+  onChange,
+  autoFocus = false,
+}: DrawingEditorProps) {
+  const stage = useRef<HTMLDivElement>(null);
+  const [store] = useState(() => new DrawingStore(first));
+  const state = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const { drawing, selected, editing, tool } = state;
+  const dark = useDark();
+  const viewport = useViewport(stage, () => {
+    const now = store.get().drawing;
+    return now.items.length ? sceneOf(now).box : null;
+  });
+  const [hint, setHint] = useState<Hint>({});
+  const commands = useMemo(() => commandsOf(store, viewport), [store, viewport]);
+  const gestures = useMemo(
+    () => gesturesOf(store, viewport, commands, setHint),
+    [store, viewport, commands],
+  );
+  const [panning, setPanning] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  /** Said to a screen reader. */
+  const [said, setSaid] = useState("");
+
+  useEffect(showFonts, []);
+  useEffect(() => store.onStep((now) => onChange?.(now)), [store, onChange]);
+  const ready = useEffectEvent(() => {
+    onReady?.({
+      drawing: () => {
+        // What is being typed belongs to it too.
+        commands.doneTyping();
+        return store.get().drawing;
+      },
+      file: () => {
+        commands.doneTyping();
+        return toSvg(store.get().drawing);
+      },
+      focus: () => stage.current?.focus({ preventScroll: true }),
+    });
+    if (autoFocus) stage.current?.focus({ preventScroll: true });
+  });
+  useEffect(() => ready(), []);
+
+  // The panel opens beside the sheet: what it is about must not end up behind it.
+  const { width } = viewport.size;
+  const seen = useRef(width);
+  useEffect(() => {
+    if (dragging || seen.current === width) return;
+    const shrunk = width < seen.current;
+    seen.current = width;
+    const box = shrunk ? boxOfItems(drawing, selected) : null;
+    const { width: room, height } = viewport.shown();
+    if (box && box.width < room && box.height < height) viewport.reveal(box);
+  }, [width, dragging, drawing, selected, viewport]);
+
+  /* ---------- Copying ---------- */
+
+  const onCopy = (event: ClipboardEvent, cut: boolean) => {
+    if (!selected.size || !event.clipboardData || inField(event.target)) return;
+    event.preventDefault();
+    const copy = written(drawing, selected);
+    keep(copy);
+    event.clipboardData.setData("text/html", copy.html);
+    event.clipboardData.setData("text/plain", copy.text);
+    commands.copied();
+    if (cut) commands.remove();
+  };
+  const onPaste = (event: ClipboardEvent) => {
+    if (!event.clipboardData || inField(event.target)) return;
+    const data = event.clipboardData;
+    const items = read(data.getData("text/html"), data.getData("text/plain"));
+    if (!items.length) return;
+    event.preventDefault();
+    commands.paste(items);
+  };
+  const clip = useEffectEvent((event: Event) => {
+    // The page around the editor may copy and paste things of its own.
+    event.stopPropagation();
+    if (event.type === "paste") onPaste(event as ClipboardEvent);
+    else if (event.type === "beforecopy" || event.type === "beforecut") {
+      // Safari only copies without selected text when it is told that it can.
+      if (selected.size && !inField(event.target)) event.preventDefault();
+    } else onCopy(event as ClipboardEvent, event.type === "cut");
+  });
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const kinds = ["copy", "cut", "paste", "beforecopy", "beforecut"];
+    const listen = (event: Event) => clip(event);
+    kinds.forEach((kind) => element.addEventListener(kind, listen));
+    return () => kinds.forEach((kind) => element.removeEventListener(kind, listen));
+  }, []);
+  const copyFromMenu = (cut: boolean) => {
+    stage.current?.focus({ preventScroll: true });
+    document.execCommand(cut ? "cut" : "copy");
+  };
+
+  /* ---------- The keyboard ---------- */
+
+  const say = (item: Item | null) => {
+    if (!item) return;
+    const name = isShape(item) ? shapeName(item.kind) : t("Arrow");
+    const text = textOf(item.text).replaceAll("\n", " ");
+    setSaid(text ? `${name}: ${text}` : name);
+  };
+
+  /** What a key does. False leaves it to the browser. */
+  const press = (event: KeyboardEvent): boolean => {
+    const { shiftKey, altKey } = event;
+    const mod = isMod(event);
+    const name = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const { selection } = store;
+    const [item] = selection;
+    const single = selection.length === 1 && item ? item : null;
+    const move = ARROWS[name];
+
+    if (mod && altKey) {
+      // With Alt, a Mac types another letter: the key itself counts.
+      if (event.code === "KeyC") commands.copyStyle();
+      else if (event.code === "KeyV") commands.pasteStyle();
+      else return false;
+      return true;
+    }
+    if (mod) {
+      if (move) {
+        if (!single || !isShape(single)) return false;
+        commands.extend(single, move.side);
+        return true;
+      }
+      const does: Record<string, (() => void) | undefined> = {
+        z: shiftKey ? commands.redo : commands.undo,
+        y: commands.redo,
+        a: commands.selectAll,
+        d: commands.duplicate,
+        g: shiftKey ? commands.ungroup : commands.group,
+        b: () => commands.toggle("bold"),
+        i: () => commands.toggle("italic"),
+        "]": () => commands.order("forward"),
+        "[": () => commands.order("backward"),
+        "0": viewport.fit,
+        "+": () => viewport.zoom(viewport.view.k * 1.25),
+        "=": () => viewport.zoom(viewport.view.k * 1.25),
+        "-": () => viewport.zoom(viewport.view.k / 1.25),
+      };
+      if (!does[name]) return false;
+      does[name]();
+      return true;
+    }
+    if (altKey) return false;
+    if (move) {
+      const by = shiftKey ? 10 : 1;
+      if (!selection.length) return false;
+      commands.move({ x: move.x * by, y: move.y * by });
+      return true;
+    }
+    switch (name) {
+      case "Delete":
+      case "Backspace":
+        commands.remove();
+        return true;
+      case "Tab": {
+        const next = commands.next(shiftKey);
+        say(next);
+        // After the last one, the keyboard goes on to the tools and the panel.
+        return next !== null;
+      }
+      case "Enter":
+      case "F2":
+        if (!single) return false;
+        commands.type(single.id);
+        return true;
+      case "Escape":
+        // Nothing left to let go of: Escape is for the window around the editor.
+        if (tool === "select" && !selection.length) return false;
+        if (tool !== "select") store.set({ tool: "select" });
+        else if (state.inside && item) store.select(unitOf(drawing, item.id, null).ids);
+        else store.select([]);
+        return true;
+      case " ":
+        setPanning(true);
+        return true;
+      case "]":
+        commands.order("front");
+        return true;
+      case "[":
+        commands.order("back");
+        return true;
+    }
+    if (event.key.length !== 1 || event.nativeEvent.isComposing) return false;
+    // On a shape, a letter starts its text. Without one, it picks a tool.
+    if (single) {
+      commands.type(single.id, event.key);
+      return true;
+    }
+    const picked = (Object.keys(TOOL_KEYS) as Tool[]).find(
+      (one) => TOOL_KEYS[one]!.toLowerCase() === name,
+    );
+    if (!picked || shiftKey || selection.length) return false;
+    store.set({ tool: picked });
+    return true;
+  };
+
+  const { selection } = store;
+  const typed =
+    editing === null ? undefined : drawing.items.find(({ id }) => id === editing);
+  return (
+    <div ref={root} className="sk-figure">
+      <Sheet
+        stage={stage}
+        state={state}
+        viewport={viewport}
+        gestures={gestures}
+        commands={commands}
+        hint={hint}
+        dark={dark}
+        panning={panning}
+        dragging={dragging}
+        setDragging={setDragging}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget || !press(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onKeyUp={(event) => {
+          if (event.key === " ") setPanning(false);
+        }}
+        onBlur={() => setPanning(false)}
+        onContextMenu={(event) => {
+          if (inField(event.target)) return;
+          const pointer = event.clientX !== 0 || event.clientY !== 0;
+          const at = viewport.at(event);
+          const item = pointer ? gestures.under(at) : null;
+          if (pointer && !(item && store.get().selected.has(item.id)))
+            store.select(item ? unitOf(drawing, item.id, state.inside).ids : []);
+          openContextMenu(
+            event,
+            menuOf(
+              store.get(),
+              store.selection,
+              commands,
+              copyFromMenu,
+              pointer && !item ? at : undefined,
+            ),
+          );
+        }}
+      >
+        {typed && (
+          <TextBox
+            key={typed.id}
+            item={typed}
+            shapes={shapesOf(drawing)}
+            view={viewport.view}
+            dark={dark}
+            first={state.first}
+            commands={commands}
+            onDone={() => {
+              commands.doneTyping();
+              stage.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+      </Sheet>
+      <Tools store={store} state={state} commands={commands} />
+      <ZoomBar state={state} commands={commands} viewport={viewport} />
+      {selection.length > 0 && (
+        <Panel state={state} selection={selection} commands={commands} dark={dark} />
+      )}
+      <div className="sk-figure-said" role="status">
+        {said}
+      </div>
+    </div>
+  );
+}
+
+const ARROWS: Record<string, { x: number; y: number; side: Side }> = {
+  ArrowUp: { x: 0, y: -1, side: "top" },
+  ArrowRight: { x: 1, y: 0, side: "right" },
+  ArrowDown: { x: 0, y: 1, side: "bottom" },
+  ArrowLeft: { x: -1, y: 0, side: "left" },
+};
+
+const inField = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches("input, textarea"));

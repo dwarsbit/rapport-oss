@@ -1,0 +1,566 @@
+import { distance, distanceTo, isLevel, OUT } from "../geometry";
+import {
+  isArrow,
+  isShape,
+  newArrow,
+  newShape,
+  onShape,
+  SIDES,
+  SIZES,
+  type Arrow,
+  type Box,
+  type Drawing,
+  type End,
+  type Item,
+  type Point,
+  type Shape,
+  type ShapeKind,
+  type Side,
+} from "../model";
+import { nearestLength, lengthOfAll, pointAt, routed } from "../route";
+import { drawnArrow, shapesOf } from "../scene";
+import { onSide } from "../shapes";
+import {
+  added,
+  boxOfItems,
+  changed,
+  loosened,
+  moved,
+  resized,
+  shapeLike,
+  unitOf,
+  withInside,
+} from "./arrange";
+import { placed } from "./clipboard";
+import type { Commands } from "./commands";
+import { itemAt, itemsIn, shapeAt } from "./hit";
+import { snapped, snappedPoint, toGrid } from "./snap";
+import type { DrawingStore } from "./store";
+import type { Viewport } from "./viewport";
+
+/** What a drag shows beside the drawing itself. */
+export interface Hint {
+  /** The box drawn to select what is in it. */
+  marquee?: Box;
+  /** The shape an arrow would end on. */
+  target?: string;
+  /** Where letting go adds a shape. */
+  ghost?: Shape;
+  /** What letting go does. */
+  tip?: { kind: "connect" | "add"; at: Point };
+}
+
+export interface Keys {
+  shiftKey: boolean;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+}
+
+/** A drag that is going on. Places are on the sheet. */
+export interface Drag {
+  move: (at: Point, keys: Keys) => void;
+  /** Letting go. `far` is false for a click. */
+  done: (at: Point, far: boolean, keys: Keys) => void;
+  /** Escape, or a second finger. */
+  cancel?: () => void;
+}
+
+/** How near, in pixels of the window, counts as on it. */
+const NEAR = 6;
+/** How near a shape's edge an arrow holds on to that place. */
+const HOLD = 12;
+
+export type Corner = readonly [-1 | 0 | 1, -1 | 0 | 1];
+
+export function gesturesOf(
+  store: DrawingStore,
+  viewport: Viewport,
+  commands: Commands,
+  setHint: (hint: Hint) => void,
+) {
+  const state = () => store.get();
+  const near = () => NEAR / viewport.latest.current.k;
+  const others = (drawing: Drawing, ids: ReadonlySet<string>) => {
+    const seen = viewport.shown();
+    return drawing.items.filter(isShape).filter(
+      (shape) =>
+        !ids.has(shape.id) &&
+        // Lining up with something out of sight looks like a mistake.
+        shape.x < seen.x + seen.width &&
+        shape.x + shape.width > seen.x &&
+        shape.y < seen.y + seen.height &&
+        shape.y + shape.height > seen.y,
+    );
+  };
+  const free = (keys: Keys) => keys.ctrlKey || keys.metaKey;
+
+  /* ---------- Selecting and moving ---------- */
+
+  /** Pressing on an item: a click selects it, a drag moves what is selected. */
+  function press(item: Item, start: Point, keys: Keys): Drag {
+    const { drawing, selected, inside } = state();
+    const unit = unitOf(drawing, item.id, inside);
+    const was = selected.has(item.id);
+    const within = inside && item.groups.includes(inside) ? inside : null;
+    if (keys.shiftKey) {
+      const next = new Set(selected);
+      if (!was) unit.ids.forEach((id) => next.add(id));
+      else unit.ids.forEach((id) => next.delete(id));
+      store.select(next, inside);
+    } else if (!was) store.select(unit.ids, within);
+    if (isArrow(item) && state().selected.size === 1 && state().selected.has(item.id)) {
+      const line = pressLine(item, start);
+      if (line) return line;
+    }
+    const drag = moving(keys.altKey);
+    return {
+      ...drag,
+      done: (at, far, last) => {
+        // A click on one of several selects only that one.
+        if (!far && was && !keys.shiftKey) store.select(unit.ids, within);
+        drag.done(at, far, last);
+      },
+    };
+
+    function moving(copy: boolean): Drag {
+      let base = drawing;
+      let ids = withInside(drawing, state().selected);
+      let chosen = state().selected;
+      if (copy) {
+        const part = drawing.items.filter(({ id }) => ids.has(id));
+        const copies = placed(part, { by: 0 });
+        base = added(drawing, ...copies);
+        const twin = new Map(part.map(({ id }, i) => [id, copies[i]!.id]));
+        ids = new Set(copies.map(({ id }) => id));
+        chosen = new Set([...chosen].flatMap((id) => twin.get(id) ?? []));
+      }
+      const shapes = new Set(
+        base.items.filter((one) => isShape(one) && ids.has(one.id)).map(({ id }) => id),
+      );
+      const box = boxOfItems(base, shapes.size ? shapes : ids);
+      const rest = others(base, ids);
+      return {
+        move: (at, now) => {
+          if (!box) return;
+          let by = { x: at.x - start.x, y: at.y - start.y };
+          if (now.shiftKey)
+            by =
+              Math.abs(by.x) > Math.abs(by.y) ? { x: by.x, y: 0 } : { x: 0, y: by.y };
+          const to = free(now) ? { by, guides: [] } : snapped(box, by, rest, near());
+          store.preview(moved(base, ids, to.by), {
+            guides: to.guides,
+            selected: chosen,
+          });
+        },
+        done: () => store.finish(),
+      };
+    }
+  }
+
+  /** Dragging a line that is held by its shapes bends it. */
+  function pressLine(arrow: Arrow, start: Point): Drag | null {
+    const { drawing } = state();
+    const drawn = drawnArrow(arrow, shapesOf(drawing));
+    const { label } = drawn;
+    if (
+      arrow.text.length &&
+      start.x >= label.x &&
+      start.x <= label.x + label.width &&
+      start.y >= label.y &&
+      start.y <= label.y + label.height
+    )
+      return moveLabel(arrow);
+    if (!onShape(arrow.from) && !onShape(arrow.to)) return null;
+    if (arrow.route === "corners") {
+      const inner = drawn.tracks.map((_, i) =>
+        distanceTo(start, drawn.corners[i]!, drawn.corners[i + 1]!),
+      );
+      const at = inner.indexOf(Math.min(...inner));
+      return at >= 0 && inner[at]! <= near() ? moveTrack(arrow, at) : still;
+    }
+    const points = [drawn.pieces[0]!.from, ...arrow.through, drawn.pieces.at(-1)!.to];
+    const parts = drawn.pieces.map((_, i) => offLine(drawn.pieces[i]!, start));
+    const at = parts.indexOf(Math.min(...parts));
+    return points.length - 1 === drawn.pieces.length ? bend(arrow, at, true) : still;
+  }
+  const still: Drag = { move: () => {}, done: () => store.finish() };
+
+  /** Pressing on the empty sheet. */
+  function select(start: Point, keys: Keys): Drag {
+    const { drawing, selected } = state();
+    const kept = keys.shiftKey ? selected : new Set<string>();
+    if (!keys.shiftKey) store.select([]);
+    return {
+      move: (at) => {
+        const marquee = boxFrom(start, at);
+        const found = itemsIn(drawing, marquee).flatMap(
+          (id) => unitOf(drawing, id, null).ids,
+        );
+        store.select([...kept, ...found]);
+        setHint({ marquee });
+      },
+      done: () => setHint({}),
+      cancel: () => {
+        store.select(selected);
+        setHint({});
+      },
+    };
+  }
+
+  /* ---------- Resizing ---------- */
+
+  function resize([dx, dy]: Corner, start: Point): Drag {
+    const { drawing, selected } = state();
+    const from = boxOfItems(drawing, selected);
+    const rest = others(drawing, selected);
+    const [only] = store.selection;
+    const single = selected.size === 1 && only && isShape(only) ? only : null;
+    if (!from) return still;
+    const corner = {
+      x: from.x + (dx > 0 ? from.width : 0),
+      y: from.y + (dy > 0 ? from.height : 0),
+    };
+    return {
+      move: (at, keys) => {
+        const raw = { x: corner.x + at.x - start.x, y: corner.y + at.y - start.y };
+        const { point, guides } = free(keys)
+          ? { point: raw, guides: [] }
+          : snappedPoint(raw, rest, near());
+        const least = 8;
+        let width = dx
+          ? Math.max(least, (point.x - from.x) * dx + (dx < 0 ? from.width : 0))
+          : from.width;
+        let height = dy
+          ? Math.max(least, (point.y - from.y) * dy + (dy < 0 ? from.height : 0))
+          : from.height;
+        if (keys.shiftKey && dx && dy) {
+          const by = Math.max(width / from.width, height / from.height);
+          [width, height] = [from.width * by, from.height * by];
+        }
+        const boxOf = (w: number, h: number): Box => ({
+          x: dx < 0 ? from.x + from.width - w : from.x,
+          y: dy < 0 ? from.y + from.height - h : from.y,
+          width: w,
+          height: h,
+        });
+        let next = resized(drawing, selected, from, boxOf(width, height));
+        const now = single && next.items.find(({ id }) => id === single.id);
+        // It stays as large as its text needs, with the other side where it was.
+        if (now && isShape(now) && (now.height !== height || now.width !== width)) {
+          const box = boxOf(Math.max(now.width, width), now.height);
+          next = changed(next, selected, (item) => ({ ...item, x: box.x, y: box.y }));
+        }
+        store.preview(next, {
+          guides: guides.filter(({ axis }) => (axis === "x" ? dx : dy)),
+        });
+      },
+      done: () => store.finish(),
+    };
+  }
+
+  /* ---------- Drawing ---------- */
+
+  function draw(kind: ShapeKind, start: Point, keys: Keys): Drag {
+    const { drawing } = state();
+    const rest = others(drawing, new Set());
+    const first = free(keys) ? start : snappedPoint(start, rest, near()).point;
+    const shape = newShape(kind, { ...first, width: 1, height: 1 });
+    return {
+      move: (at, now) => {
+        const { point, guides } = free(now)
+          ? { point: at, guides: [] }
+          : snappedPoint(at, rest, near());
+        let box = boxFrom(first, point);
+        if (now.shiftKey) {
+          const side = Math.max(box.width, box.height);
+          box = {
+            x: point.x < first.x ? first.x - side : first.x,
+            y: point.y < first.y ? first.y - side : first.y,
+            width: side,
+            height: side,
+          };
+        }
+        const next = { ...shape, ...box, ...(kind === "text" ? { wraps: true } : {}) };
+        store.preview(box.width && box.height ? added(drawing, next) : drawing, {
+          guides,
+          selected: new Set([shape.id]),
+        });
+      },
+      done: (_, far) => {
+        const made = state().drawing.items.find(({ id }) => id === shape.id);
+        if (!far || !made) {
+          const [width, height] = SIZES[kind];
+          const text = kind === "text";
+          const box = {
+            x: text ? start.x : toGrid(start.x - width / 2),
+            y: text ? start.y - height / 2 : toGrid(start.y - height / 2),
+            width,
+            height,
+          };
+          store.preview(added(drawing, { ...shape, ...box }), {
+            selected: new Set([shape.id]),
+          });
+        }
+        store.set({ tool: "select", guides: [] });
+        // Typing goes on in the same step: a text without words was never there.
+        if (kind === "text") commands.type(shape.id);
+        else store.finish();
+      },
+      cancel: () => store.cancel(),
+    };
+  }
+
+  /** A text where someone double-clicked. */
+  function write(at: Point) {
+    const drag = draw("text", at, {
+      shiftKey: false,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+    });
+    drag.done(at, false, {
+      shiftKey: false,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+    });
+  }
+
+  /* ---------- Arrows ---------- */
+
+  /** What an arrow's end holds on to at a point: a place on a shape, a shape, or the sheet. */
+  function endAt(drawing: Drawing, at: Point, from: string | null, keys: Keys): End {
+    const hold = HOLD / viewport.latest.current.k;
+    const shape = free(keys) ? null : shapeAt(drawing, at, hold);
+    if (!shape) return free(keys) ? at : snappedPoint(at, [], near()).point;
+    const places = SIDES.map((side) => {
+      const level = isLevel(side);
+      const length = level ? shape.height : shape.width;
+      const along = level
+        ? (at.y - shape.y) / shape.height
+        : (at.x - shape.x) / shape.width;
+      const middle = Math.abs(along - 0.5) * length < hold;
+      const part = middle
+        ? 0.5
+        : Math.min(0.95, Math.max(0.05, Math.round(along * 20) / 20));
+      return { side, part, off: distance(onSide(shape, side, part), at) };
+    }).sort((a, b) => a.off - b.off);
+    const [{ side, part, off }] = places as [(typeof places)[0]];
+    if (off <= hold || shape.id === from)
+      return { shape: shape.id, side, ...(part === 0.5 ? {} : { at: part }) };
+    return { shape: shape.id };
+  }
+
+  /** Draws an arrow from a place. From a dot beside a shape, letting go on the sheet adds one. */
+  function connect(from: End, start: Point, source: Shape | null = null): Drag {
+    const { drawing, arrow: style } = state();
+    const arrow = newArrow(from, start, style);
+    let to: End = start;
+    let ghost: Shape | null = null;
+    const own = onShape(from) ? from.shape : null;
+    const show = (at: Point) => {
+      const next = { ...arrow, to };
+      const shapes = shapesOf(drawing);
+      ghost = null;
+      if (source && !onShape(to) && distance(start, at) > 30) {
+        const [, side] = routed(next, shapes).sides;
+        const [width, height] = sizeLike(source);
+        const out = OUT[side ?? "left"];
+        ghost = shapeLike(source, {
+          x: to.x - width / 2 - (out.x * width) / 2,
+          y: to.y - height / 2 - (out.y * height) / 2,
+          width,
+          height,
+        });
+      }
+      store.preview(added(drawing, next), { selected: new Set([arrow.id]) });
+      setHint({
+        ...(onShape(to) ? { target: to.shape, tip: { kind: "connect", at } } : {}),
+        ...(ghost ? { ghost, tip: { kind: "add", at } } : {}),
+      });
+    };
+    return {
+      move: (at, keys) => {
+        to = endAt(drawing, at, own, keys);
+        show(at);
+      },
+      done: (_, far) => {
+        setHint({});
+        if (!far) {
+          store.cancel();
+          if (source && onShape(from) && from.side) commands.extend(source, from.side);
+          return;
+        }
+        store.set({ tool: "select" });
+        if (ghost) {
+          const shape = ghost;
+          const next = { ...arrow, to: { shape: shape.id } };
+          const shapes = new Map(shapesOf(drawing)).set(shape.id, shape);
+          store.preview(added(drawing, loosened(next, shapes), shape), {
+            selected: new Set([shape.id]),
+          });
+        } else
+          store.preview(added(drawing, loosened({ ...arrow, to }, shapesOf(drawing))));
+        store.finish();
+      },
+      cancel: () => {
+        setHint({});
+        store.cancel();
+      },
+    };
+  }
+
+  /** Takes an end of an arrow somewhere else. */
+  function reconnect(arrow: Arrow, which: "from" | "to"): Drag {
+    const { drawing } = state();
+    const other = arrow[which === "from" ? "to" : "from"];
+    return {
+      move: (at, keys) => {
+        const end = endAt(drawing, at, onShape(other) ? other.shape : null, keys);
+        store.preview(
+          changed(drawing, new Set([arrow.id]), () => ({
+            ...arrow,
+            [which]: end,
+            tracks: [],
+          })),
+        );
+        setHint(
+          onShape(end) ? { target: end.shape, tip: { kind: "connect", at } } : {},
+        );
+      },
+      done: () => {
+        setHint({});
+        store.finish();
+      },
+      cancel: () => {
+        setHint({});
+        store.cancel();
+      },
+    };
+  }
+
+  /** Moves an inner part of a line with corners. Its ends then keep their sides. */
+  function moveTrack(arrow: Arrow, index: number): Drag {
+    const { drawing } = state();
+    const { tracks, sides } = routed(arrow, shapesOf(drawing));
+    const hold = (end: End, side: Side | null): End =>
+      side && onShape(end) ? { ...end, side } : end;
+    const level = isLevel(sides[0] ?? "right") === (index % 2 === 0);
+    const rest = others(drawing, new Set());
+    return {
+      move: (at, keys) => {
+        const { point, guides } = free(keys)
+          ? { point: at, guides: [] }
+          : snappedPoint(at, rest, near());
+        const place = level ? point.x : point.y;
+        store.preview(
+          changed(drawing, new Set([arrow.id]), () => ({
+            ...arrow,
+            from: hold(arrow.from, sides[0]),
+            to: hold(arrow.to, sides[1]),
+            tracks: tracks.map((track, i) => (i === index ? place : track)),
+          })),
+          { guides: guides.filter(({ axis }) => (axis === "x") === level) },
+        );
+      },
+      done: () => store.finish(),
+    };
+  }
+
+  /** Moves a place a straight or curved line passes, or adds one. */
+  function bend(arrow: Arrow, index: number, add: boolean): Drag {
+    const { drawing } = state();
+    const shapes = shapesOf(drawing);
+    const ids = new Set([arrow.id]);
+    const withPoint = (at: Point) => {
+      const through = [...arrow.through];
+      through.splice(index, add ? 0 : 1, at);
+      return through;
+    };
+    let last: Point | null = null;
+    return {
+      move: (at, keys) => {
+        last = free(keys) ? at : snappedPoint(at, [], near()).point;
+        const through = withPoint(last);
+        store.preview(changed(drawing, ids, () => ({ ...arrow, through })));
+      },
+      done: () => {
+        // Dropped on the line between its neighbors, it bends nothing: it goes.
+        if (last) {
+          const without = {
+            ...arrow,
+            through: withPoint(last).filter((_, i) => i !== index),
+          };
+          const { pieces } = routed({ ...without, route: "straight" }, shapes);
+          const part = pieces[index];
+          if (part && distanceTo(last, part.from, part.to) < near())
+            store.preview(changed(drawing, ids, () => without));
+        }
+        store.finish();
+      },
+    };
+  }
+
+  function moveLabel(arrow: Arrow): Drag {
+    const { drawing } = state();
+    const { pieces } = drawnArrow(arrow, shapesOf(drawing));
+    const length = lengthOfAll(pieces);
+    return {
+      move: (at) => {
+        const part = length ? nearestLength(pieces, at) / length : 0.5;
+        // In the middle is where most labels go.
+        const labelAt =
+          Math.abs(part - 0.5) * length < near()
+            ? 0.5
+            : Math.min(0.95, Math.max(0.05, part));
+        store.preview(
+          changed(drawing, new Set([arrow.id]), () => ({ ...arrow, labelAt })),
+        );
+      },
+      done: () => store.finish(),
+    };
+  }
+
+  return {
+    press,
+    select,
+    resize,
+    draw,
+    write,
+    connect,
+    reconnect,
+    moveTrack,
+    bend,
+    cancel: () => store.cancel(),
+    /** The arrow tool pressed on the sheet. */
+    arrow: (at: Point, keys: Keys) =>
+      connect(endAt(state().drawing, at, null, keys), at),
+    /** What is under a point. */
+    under: (at: Point) => itemAt(state().drawing, at, near()),
+    target: (at: Point) =>
+      shapeAt(state().drawing, at, HOLD / viewport.latest.current.k),
+  };
+}
+export type Gestures = ReturnType<typeof gesturesOf>;
+
+const sizeLike = (shape: Shape): readonly [number, number] => {
+  const { width, height } = shapeLike(shape, shape);
+  return shape.kind === "text" || shape.kind === "frame" || shape.kind === "brace"
+    ? SIZES.rounded
+    : [width, height];
+};
+
+const boxFrom = (a: Point, b: Point): Box => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  width: Math.abs(a.x - b.x),
+  height: Math.abs(a.y - b.y),
+});
+
+/** How far a point is from one part of a line. */
+const offLine = (piece: Parameters<typeof lengthOfAll>[0][number], at: Point) => {
+  const pieces = [piece];
+  const place = pointAt(pieces, nearestLength(pieces, at));
+  return distance(place, at);
+};

@@ -120,6 +120,7 @@
     "@scholarkit/account-menu": "workspace:*",
     "@scholarkit/argdown": "workspace:*",
     "@scholarkit/collab": "workspace:*",
+    "@scholarkit/diagrams": "workspace:*",
     "@scholarkit/i18n": "workspace:*",
     "@scholarkit/illustrations": "workspace:*",
     "@scholarkit/menu": "workspace:*",

@@ -3230,6 +3230,7 @@ export const adminMailRequest = z.object({ viaBrevo: z.boolean() });
 export type AdminMailRequest = z.infer<typeof adminMailRequest>;
 
 export * from "./paths.js";
+export * from "./project-files.js";
 export * from "./primer-quizzes.js";
 export * from "./agreements.js";
 export * from "./primer-assignments.js";

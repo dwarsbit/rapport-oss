@@ -9,7 +9,7 @@ export {
   type MenuAction,
 } from "./AccountMenu";
 export { DownloadApps, type DownloadAppsProps } from "./DownloadApps";
-export { AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
+export { AppIcon, AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
 export {
   isPlainClick,
   ProjectList,

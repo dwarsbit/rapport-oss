@@ -1,0 +1,23 @@
+# @scholarkit/diagrams
+
+The diagram editor in Figure, Cursive and Polemic, and everything around it: the file format, and the pictures it makes (SVG, PNG and PDF). It has no diagram library in it: shapes, arrows and text are drawn by the code here, with React and SVG.
+
+- `model.ts`: what a drawing is made of, and reading and writing it. [docs/format.md](docs/format.md) describes the file.
+- `text.ts`, `shapes.ts`, `route.ts`: where lines of text break, what shapes look like and which way arrows go.
+- `scene.ts`: a drawing as marks (paths and lines of text). The screen, the SVG, the PNG and the PDF all draw these marks, so they look the same.
+- `fonts.ts`, `ttf.ts`: DM Sans, STIX Two Text and JetBrains Mono, with Arimo and Noto Sans Math for signs they don't have. A file gets only the letters it uses.
+- `picture.ts`, `png.ts`, `pdf.ts`: the files. `svg.ts` finds the drawing in a picture without loading any of the rest.
+- `editor/`: the editor itself.
+
+Text is measured with a table of letter widths, `widths.json`, so lines break at the same place on every computer and on the server. Run `pnpm widths` after an update of a font package.
+
+```tsx
+import { DiagramEditor, useDiagramEditor } from "@scholarkit/diagrams";
+import "@scholarkit/diagrams/diagrams.css";
+```
+
+`DiagramEditor` is the editor alone, as Figure uses it. `useDiagramEditor` gives the dialog around it, as Cursive and Polemic use it: tell it how to read and save the files.
+
+## Try it
+
+`pnpm dev` starts the editor on its own page with a sample drawing. Add `?theme=dark` for the dark version, `?empty` for an empty sheet and `?dialog` for the dialog.

@@ -26,6 +26,8 @@ export interface SelectOption<T extends string = string> {
   /** Shown after the label in gray, in the button and in the list, such as an example. */
   note?: string;
   disabled?: boolean;
+  /** How many steps the list indents the option, as for a page in a folder. */
+  depth?: number;
   /** The language of the label, as a language list names each language in its own. */
   lang?: string;
 }
@@ -264,6 +266,9 @@ export function Select<T extends string>({
                 aria-selected={option.value === value}
                 aria-disabled={option.disabled || undefined}
                 className={cn("select-option", index === active && "select-active")}
+                style={
+                  option.depth ? { paddingLeft: 8 + option.depth * 14 } : undefined
+                }
                 onPointerMove={() => !option.disabled && setActive(index)}
                 onClick={() => pick(index)}
               >

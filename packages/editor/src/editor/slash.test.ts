@@ -43,6 +43,7 @@ const EXPECTED: Record<string, string> = {
   "numbered-list": "orderedList",
   "page-link": "paragraph",
   image: "paragraph",
+  diagram: "paragraph",
   file: "paragraph",
   toggle: "details",
   quote: "blockquote",

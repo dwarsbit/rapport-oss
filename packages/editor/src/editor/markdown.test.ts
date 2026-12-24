@@ -151,6 +151,7 @@ describe("Markdown round trip", () => {
     image: "![Scores per week](attachments/scores.png)",
     "image with a title": '![Scores](../attachments/scores.png "Week 46")',
     "image with a space in its name": "![](<attachments/my chart.png>)",
+    diagram: "![Study design](../attachments/Study%20design.figure.svg)",
     "image in the text": "The logo ![logo](logo.svg) is ours.",
     "image with brackets in its description":
       "![Item [3] of the scale](attachments/item.png)",

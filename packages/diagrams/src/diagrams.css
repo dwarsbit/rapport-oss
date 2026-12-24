@@ -1,0 +1,583 @@
+/* The diagram editor and its dialog. Plain CSS on the page's own tokens, so each app shows it in
+   its tint and in dark mode. Import it in the app's CSS. */
+
+.sk-diagram {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 48px);
+  max-width: 1600px;
+  height: calc(100dvh - 48px);
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.sk-diagram:not([open]) {
+  display: none;
+}
+.sk-diagram::backdrop {
+  background: rgb(0 0 0 / 0.36);
+}
+
+.sk-diagram-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 10px 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sk-diagram-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-diagram-name {
+  flex: 0 1 260px;
+  min-width: 80px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+}
+.sk-diagram-note {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+
+.sk-diagram-button {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sk-diagram-button:hover {
+  background: var(--muted);
+}
+.sk-diagram-button:focus-visible,
+.sk-diagram-name:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.sk-diagram-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sk-diagram-primary {
+  border-color: var(--primary-edge);
+  background: var(--primary-fill);
+  color: var(--primary-foreground);
+}
+.sk-diagram-primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary-fill) 88%, var(--background));
+}
+.sk-diagram-danger {
+  color: var(--destructive);
+}
+
+.sk-diagram-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.sk-diagram-wait {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+/* ---------- The editor ---------- */
+
+.sk-figure {
+  --sk-canvas: oklch(98.7% 0.002 326);
+  --sk-dots: oklch(86% 0.006 326);
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--sk-canvas);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.dark .sk-figure {
+  --sk-canvas: oklch(17% 0.01 326);
+  --sk-dots: oklch(31% 0.012 326);
+}
+.sk-figure button,
+.sk-figure input {
+  color: inherit;
+  font: inherit;
+}
+.sk-figure :is(button, input):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.sk-figure-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The sheet */
+.sk-figure-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    var(--sk-dots) 1px,
+    transparent 1.2px
+  );
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Only with the Tab key: a ring around the whole sheet would be in the way of drawing. */
+.sk-figure-stage[data-ring]:focus::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--ring);
+  opacity: 0.35;
+  content: "";
+  pointer-events: none;
+}
+.sk-figure-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.sk-figure-sheet text {
+  font-kerning: none;
+  font-variant-ligatures: none;
+  white-space: pre;
+}
+
+/* What is around the selection */
+.sk-figure-frame,
+.sk-figure-member,
+.sk-figure-target,
+.sk-figure-line,
+.sk-figure-label,
+.sk-figure-guide {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.sk-figure-member {
+  stroke-width: 1;
+}
+.sk-figure-line {
+  opacity: 0.55;
+  vector-effect: none;
+}
+.sk-figure-target {
+  stroke-width: 2.5;
+}
+.sk-figure-guide {
+  stroke-width: 1;
+}
+.sk-figure-marquee {
+  fill: var(--tint-soft);
+  stroke: var(--tint);
+  stroke-width: 1;
+}
+.sk-figure-handle,
+.sk-figure-point,
+.sk-figure-grip {
+  fill: var(--background);
+  stroke: var(--tint);
+  stroke-width: 1.5;
+}
+.sk-figure-handle[data-slant="down"] {
+  cursor: nwse-resize;
+}
+.sk-figure-handle[data-slant="up"] {
+  cursor: nesw-resize;
+}
+.sk-figure-point {
+  cursor: grab;
+}
+.sk-figure-point[data-faint] {
+  opacity: 0.55;
+}
+.sk-figure-grip {
+  cursor: ew-resize;
+}
+.sk-figure-grip[data-level] {
+  cursor: ns-resize;
+}
+.sk-figure-edge {
+  stroke: transparent;
+  stroke-width: 9;
+  pointer-events: stroke;
+  cursor: ew-resize;
+}
+.sk-figure-edge[data-level] {
+  cursor: ns-resize;
+}
+.sk-figure-dot {
+  cursor: crosshair;
+}
+.sk-figure-dot circle:first-of-type {
+  fill: transparent;
+}
+.sk-figure-dot circle:last-of-type {
+  fill: var(--tint);
+  opacity: 0.45;
+}
+.sk-figure-dot:hover circle:last-of-type {
+  opacity: 1;
+}
+.sk-figure-tip {
+  position: absolute;
+  z-index: 2;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Typing */
+.sk-figure-typing {
+  position: absolute;
+  display: flex;
+  transform-origin: 0 0;
+}
+.sk-figure-field {
+  position: relative;
+  flex: none;
+  min-width: 2px;
+  outline: none;
+  cursor: text;
+  font-kerning: none !important;
+  font-variant-ligatures: none !important;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sk-figure-field :is(b, strong) {
+  font-weight: 600;
+}
+
+/* Bars that float over the sheet */
+.sk-figure-float {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--popover);
+  box-shadow: var(--pop-shadow);
+}
+.sk-figure-tools {
+  top: 14px;
+  left: 14px;
+  flex-direction: column;
+}
+.sk-figure-zoom {
+  bottom: 14px;
+  left: 14px;
+}
+.sk-figure-float hr {
+  width: 18px;
+  height: 1px;
+  margin: 4px 7px;
+  border: 0;
+  background: var(--border);
+}
+.sk-figure-zoom hr {
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+}
+.sk-figure-tool {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted-foreground) !important;
+  cursor: default;
+}
+.sk-figure-tool svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+.sk-figure-tool:hover:not(:disabled) {
+  background: var(--muted);
+  color: var(--foreground) !important;
+}
+.sk-figure-tool[aria-pressed="true"] {
+  background: var(--tint-soft);
+  color: var(--tint-foreground) !important;
+}
+.sk-figure-tool:disabled {
+  opacity: 0.4;
+}
+.sk-figure-tool.has-more::after {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  border: 2.5px solid currentColor;
+  border-top-color: transparent;
+  border-left-color: transparent;
+  opacity: 0.7;
+  content: "";
+}
+.sk-figure-more {
+  position: relative;
+}
+.sk-figure-flyout {
+  top: -4px;
+  left: calc(100% + 10px);
+  display: grid;
+  grid-template-columns: repeat(4, 32px);
+}
+.sk-figure-percent {
+  min-width: 48px;
+  height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted-foreground) !important;
+  font-size: 12.5px !important;
+  font-variant-numeric: tabular-nums;
+}
+.sk-figure-percent:hover {
+  background: var(--muted);
+}
+
+/* The panel */
+.sk-figure-panel {
+  flex: none;
+  width: 264px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--background);
+}
+.sk-figure-panel section {
+  padding: 14px 16px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sk-figure-panel h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sk-figure-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+}
+.sk-figure-panel h3 + .sk-figure-row {
+  margin-top: 0;
+}
+.sk-figure-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.sk-figure-swatches button {
+  display: grid;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid;
+  border-radius: 7px;
+  background: none;
+}
+.sk-figure-swatches button.is-new {
+  border: 1px dashed var(--muted-foreground);
+  color: var(--muted-foreground);
+}
+.sk-figure-swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+.sk-figure-swatches svg {
+  width: 14px;
+  height: 14px;
+}
+.sk-figure-choice {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--muted);
+}
+.sk-figure-choice .sk-figure-tool {
+  width: 30px;
+  height: 24px;
+  border-radius: 5px;
+}
+.sk-figure-choice .sk-figure-tool svg {
+  width: 16px;
+  height: 16px;
+}
+.sk-figure-choice .sk-figure-tool[aria-pressed="true"] {
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--foreground) !important;
+}
+.sk-figure-pick,
+.sk-figure-size,
+.sk-figure-color,
+.sk-figure-input {
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--background);
+}
+.sk-figure-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 9px;
+  color: var(--foreground) !important;
+}
+.sk-figure-pick:hover {
+  background: var(--muted);
+}
+.sk-figure-pick svg {
+  width: 12px;
+  height: 12px;
+  color: var(--muted-foreground);
+}
+.sk-figure-size {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+}
+.sk-figure-size input {
+  width: 40px;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  text-align: center;
+  outline-offset: -1px !important;
+}
+.sk-figure-input {
+  width: 100%;
+  padding: 0 9px;
+}
+.sk-figure-own {
+  margin-top: 12px;
+}
+.sk-figure-own .sk-figure-row:first-child {
+  margin-top: 0;
+}
+.sk-figure-own input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--tint);
+}
+.sk-figure-color {
+  display: inline-flex;
+  align-items: center;
+  padding-right: 3px;
+}
+.sk-figure-color[data-off] {
+  opacity: 0.5;
+}
+.sk-figure-color input[type="text"] {
+  width: 74px;
+  padding: 0 4px 0 9px;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.sk-figure-color input[type="color"] {
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: none;
+}
+.sk-figure-color input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.sk-figure-color input[type="color"]::-webkit-color-swatch {
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+/* A narrow window: the panel lies under the sheet instead of beside it. */
+@media (max-width: 720px) {
+  .sk-figure {
+    flex-direction: column;
+  }
+  .sk-figure-stage {
+    min-height: 0;
+  }
+  .sk-figure-panel {
+    width: 100%;
+    max-height: 40%;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+  .sk-figure-tools {
+    max-height: calc(100% - 90px);
+  }
+  .sk-figure-zoom {
+    top: 14px;
+    right: 14px;
+    bottom: auto;
+    left: auto;
+  }
+}

@@ -74,6 +74,11 @@ export function ContextMenu({ menu, onClose }: { menu: MenuAt; onClose: () => vo
     };
   }, []);
 
+  // A modal dialog lies over the whole page: a menu opened in one has to be inside it.
+  const [place] = useState(
+    () => [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body,
+  );
+
   return createPortal(
     <div
       ref={layer}
@@ -86,7 +91,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuAt; onClose: () => vo
         onClose={onClose}
       />
     </div>,
-    document.body,
+    place,
   );
 }
 

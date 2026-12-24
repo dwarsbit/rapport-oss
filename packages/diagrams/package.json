@@ -1,0 +1,52 @@
+{
+  "name": "@scholarkit/diagrams",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Diagrams: the editor in Figure, Cursive and Polemic, its file format, and the pictures it makes (SVG, PNG and PDF).",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./svg": "./src/svg.ts",
+    "./diagrams.css": "./src/diagrams.css"
+  },
+  "scripts": {
+    "dev": "vite demo",
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "widths": "node scripts/widths.mjs"
+  },
+  "dependencies": {
+    "@expo-google-fonts/arimo": "^0.4.3",
+    "@expo-google-fonts/dm-sans": "^0.4.2",
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/noto-sans-math": "^0.4.2",
+    "@expo-google-fonts/stix-two-text": "^0.4.2",
+    "@scholarkit/i18n": "workspace:*",
+    "@scholarkit/menu": "workspace:*",
+    "fflate": "catalog:",
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "catalog:",
+    "happy-dom": "catalog:",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "catalog:",
+    "vite": "^8.4.2",
+    "vitest": "catalog:"
+  }
+}

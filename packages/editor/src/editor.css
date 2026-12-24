@@ -1443,6 +1443,60 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+.doc .image-shown {
+  position: relative;
+  max-width: 100%;
+}
+/* A diagram offers its editor, and a picture made in a small app opens there again, while you
+   point at it or have it selected. */
+.doc .diagram-block {
+  width: 100%;
+  min-height: 38px;
+}
+.doc .diagram-edit,
+.doc .image-open,
+.doc .diagram-drawing {
+  position: absolute;
+  top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.doc .diagram-edit,
+.doc .image-open {
+  right: 6px;
+  opacity: 0;
+  cursor: pointer;
+}
+.doc .diagram-edit:hover,
+.doc .image-open:hover {
+  background: var(--muted);
+}
+.doc .image-shown:hover :is(.diagram-edit, .image-open),
+.doc .is-selected :is(.diagram-edit, .image-open),
+.doc :is(.diagram-edit, .image-open):focus-visible {
+  opacity: 1;
+}
+.doc :is(.diagram-edit, .image-open) svg {
+  width: 13px;
+  height: 13px;
+}
+.doc .diagram-drawing {
+  left: 6px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
 .doc .image-missing {
   display: flex;
   align-items: center;

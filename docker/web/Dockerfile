@@ -17,6 +17,7 @@ COPY packages/tsconfig packages/tsconfig
 COPY packages/eslint-config/package.json packages/eslint-config/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/editor/package.json packages/editor/
+COPY packages/diagrams/package.json packages/diagrams/
 COPY packages/argdown/package.json packages/argdown/
 COPY packages/passages/package.json packages/passages/
 COPY packages/i18n/package.json packages/i18n/
@@ -35,6 +36,7 @@ COPY apps/rapport/package.json apps/rapport/
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @scholarkit/rapport...
 COPY packages/contracts packages/contracts
 COPY packages/editor packages/editor
+COPY packages/diagrams packages/diagrams
 COPY packages/argdown packages/argdown
 COPY packages/passages packages/passages
 COPY packages/i18n packages/i18n

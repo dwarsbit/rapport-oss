@@ -1,0 +1,49 @@
+@import "../src/diagrams.css";
+@import "@scholarkit/menu/menu.css";
+
+/* The tokens an app gives the editor, as Figure has them. */
+:root {
+  --background: #fff;
+  --foreground: oklch(14.5% 0.008 326);
+  --popover: #fff;
+  --popover-foreground: oklch(14.5% 0.008 326);
+  --muted: oklch(96% 0.003 325.6);
+  --accent: oklch(96% 0.003 325.6);
+  --muted-foreground: oklch(54.2% 0.034 322.5);
+  --border: oklch(92.2% 0.005 325.62);
+  --input: oklch(92.2% 0.005 325.62);
+  --destructive: oklch(57.7% 0.245 27.325);
+  --ring: oklch(55% 0.15 5);
+  --tint: oklch(55% 0.15 5);
+  --tint-foreground: oklch(49% 0.14 5);
+  --tint-soft: oklch(55% 0.15 5 / 8%);
+  --pop-shadow: 0 8px 24px oklch(14.5% 0.008 326 / 12%), 0 0 0 1px var(--border);
+}
+.dark {
+  color-scheme: dark;
+  --background: oklch(14.5% 0.008 326);
+  --foreground: oklch(98.5% 0 0);
+  --popover: oklch(21.2% 0.019 322.12);
+  --popover-foreground: oklch(98.5% 0 0);
+  --muted: oklch(26.3% 0.024 320.12);
+  --accent: oklch(26.3% 0.024 320.12);
+  --muted-foreground: oklch(71.1% 0.019 323.02);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --destructive: oklch(70.4% 0.191 22.216);
+  --ring: oklch(77% 0.105 5);
+  --tint: oklch(77% 0.105 5);
+  --tint-foreground: oklch(84% 0.075 5);
+  --tint-soft: oklch(77% 0.105 5 / 15%);
+  --pop-shadow: 0 8px 24px oklch(0 0 0 / 40%), 0 0 0 1px var(--border);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  font-family: "DM Sans", sans-serif;
+}

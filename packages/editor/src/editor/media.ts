@@ -234,6 +234,8 @@ export interface AddedFile {
   href: string;
   name: string;
   image: boolean;
+  /** What an image shows, when that is known. */
+  alt?: string;
 }
 
 /**
@@ -263,7 +265,7 @@ export function insertFiles(editor: Editor, files: AddedFile[], pos?: number): v
   const blocks = [
     ...images.map((file) => ({
       type: "image",
-      attrs: { src: file.href, alt: "", title: "" },
+      attrs: { src: file.href, alt: file.alt ?? "", title: "" },
     })),
     ...(inText
       ? []

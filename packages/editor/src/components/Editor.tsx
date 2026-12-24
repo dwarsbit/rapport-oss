@@ -238,15 +238,17 @@ export function Editor({
   // The Database block only where the app has databases, the Argument map where it maps arguments.
   const hasDatabases = Boolean(workspace.databases);
   const hasArguments = Boolean(workspace.arguments);
+  const hasDiagrams = Boolean(workspace.diagrams);
   useEffect(
     () =>
       controller.setOffers(
         (item) =>
           (!item.needsDatabases || hasDatabases) &&
           (!item.needsArguments || hasArguments) &&
+          (!item.needsDiagrams || hasDiagrams) &&
           (!offers || offers(item)),
       ),
-    [controller, hasDatabases, hasArguments, offers],
+    [controller, hasDatabases, hasArguments, hasDiagrams, offers],
   );
   const fileInput = useRef<HTMLInputElement>(null);
   const fileKind = useRef<"image" | "file">("image");
@@ -448,6 +450,29 @@ export function Editor({
     };
     window.addEventListener("cursive:add-files", pick);
     return () => window.removeEventListener("cursive:add-files", pick);
+  }, [editor]);
+
+  // The Diagram block of the slash menu opens the app's diagram editor. What it saves goes
+  // where the caret was, as a picture.
+  useEffect(() => {
+    const draw = () => {
+      const { diagrams } = workspaceRef.current;
+      if (!editor.view.hasFocus() || !diagrams) return;
+      queueMicrotask(() => {
+        const { active } = workspaceRef.current;
+        void diagrams.create().then((made) => {
+          if (editor.isDestroyed) return;
+          // Read now: a co-author may have written above the caret in the meantime.
+          const at = editor.state.selection.from;
+          if (!made) return void editor.commands.focus();
+          const href = relativeHref(active ? parentOf(active) : "", made.path);
+          const file = { href, name: made.name, image: true, alt: made.name };
+          insertFiles(editor, [file], at);
+        });
+      });
+    };
+    window.addEventListener("cursive:new-diagram", draw);
+    return () => window.removeEventListener("cursive:new-diagram", draw);
   }, [editor]);
 
   // Blocks move with the pointer, not the browser's drag and drop: the
