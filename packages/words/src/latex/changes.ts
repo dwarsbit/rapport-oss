@@ -422,6 +422,45 @@ export function parseAuthors(source: string): ChangeAuthor[] {
   return authors;
 }
 
+const TITLE_COMMANDS = new Set(["title", "author", "date"]);
+
+/**
+ * The text of every `\title`, `\author` and `\date` before `limit`,
+ * inside its braces. Ones in a comment, or inside another command's
+ * argument (a macro's definition), do not count.
+ */
+export function titleRanges(source: string, limit = source.length): SourceRange[] {
+  const out: SourceRange[] = [];
+  let i = 0;
+  while (i < limit) {
+    const ch = source[i];
+    if (ch === "%") i = lineEnd(source, i, limit);
+    else if (ch === "{") {
+      const end = groupEnd(source, i, limit);
+      i = end === -1 ? i + 1 : end;
+    } else if (ch !== "\\") i++;
+    else {
+      let end = i + 1;
+      while (end < limit && isLetter(source[end])) end++;
+      const name = source.slice(i + 1, end);
+      i = name === "" ? i + 2 : end;
+      if (!TITLE_COMMANDS.has(name)) continue;
+      let open = skipSpace(source, end, limit);
+      if (source[open] === "[") {
+        const close = groupEnd(source, open, limit);
+        if (close === -1) continue;
+        open = skipSpace(source, close, limit);
+      }
+      if (source[open] !== "{") continue;
+      const close = groupEnd(source, open, limit);
+      if (close === -1) continue;
+      out.push({ from: open + 1, to: close - 1 });
+      i = close;
+    }
+  }
+  return out;
+}
+
 /**
  * What resolving a suggestion keeps: a source range of its text (null
  * for nothing), or "markup" to leave the command as it is (its nested

@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn a_crash_is_read_once() {
-        let dir = std::env::temp_dir().join(format!("rapport-crash-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("scholarkit-crash-{}", std::process::id()));
         let path = dir.join("last-crash.json");
         let crash = Crash {
             message: "index out of bounds".into(),

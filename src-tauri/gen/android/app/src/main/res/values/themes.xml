@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Theme.rapport" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <!-- What shows while the app starts, and the splash screen on Android 12 and later:
+             the app's own background, so the first screen doesn't flash in. -->
+        <item name="android:windowBackground">@color/launch_background</item>
     </style>
 </resources>

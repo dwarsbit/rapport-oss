@@ -1,5 +1,14 @@
 import { t } from "@scholarkit/i18n";
-import type { ColorName, FontName, Head, LineStyle, Route, ShapeKind } from "../model";
+import type {
+  ColorName,
+  FontName,
+  Head,
+  LabelView,
+  LineStyle,
+  Mask,
+  Route,
+  ShapeKind,
+} from "../model";
 
 const mac =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -40,8 +49,20 @@ export const shapeName = (kind: ShapeKind): string => {
       return t("Frame");
     case "text":
       return t("Text");
+    case "picture":
+      return t("Picture");
   }
 };
+
+export const maskName = (mask: Mask): string =>
+  mask === "rectangle"
+    ? t("Rectangle")
+    : mask === "rounded"
+      ? t("Rounded rectangle")
+      : t("Circle");
+
+export const viewName = (view: LabelView): string =>
+  view === "lines" ? t("Lines") : view === "numbers" ? t("Numbers") : t("On top");
 
 export const colorName = (color: ColorName): string => {
   switch (color) {

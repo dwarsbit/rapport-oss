@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Check } from "lucide-react";
+import { haptic } from "./haptics";
 
 /**
  * A titled group of rows, as on the phone's settings screens: the title in small muted type,
@@ -47,6 +48,7 @@ export function CheckBox({
       className="phone-check"
       onClick={(event) => {
         event.stopPropagation();
+        haptic("light");
         onChange();
       }}
     >
@@ -96,7 +98,10 @@ export function Chips<Id extends string>({
           type="button"
           className="phone-chip"
           aria-pressed={chip.id === chosen}
-          onClick={() => onChoose(chip.id)}
+          onClick={() => {
+            if (chip.id !== chosen) haptic("select");
+            onChoose(chip.id);
+          }}
         >
           {chip.dot && (
             <span className="phone-dot" style={{ background: chip.dot }} aria-hidden />
@@ -129,7 +134,10 @@ export function Segmented<Id extends string>({
           type="button"
           role="radio"
           aria-checked={option.id === chosen}
-          onClick={() => onChoose(option.id)}
+          onClick={() => {
+            if (option.id !== chosen) haptic("select");
+            onChoose(option.id);
+          }}
         >
           {option.label}
         </button>
@@ -177,7 +185,10 @@ export function Switch({
       aria-label={label}
       disabled={disabled}
       className="phone-switch"
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        haptic("select");
+        onChange(!checked);
+      }}
     />
   );
 }

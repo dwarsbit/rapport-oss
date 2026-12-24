@@ -1,0 +1,11 @@
+{
+  "name": "@scholarkit/tauri-shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What the Scholarkit apps built on Tauri share in Rust: the account, crash reports, links and pushes. The apps' src-tauri use it by path.",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "lint:rust": "cargo fmt --check && cargo clippy --all-targets --all-features --locked -- -D warnings",
+    "test:rust": "cargo test --all-features --locked"
+  }
+}

@@ -8,4 +8,6 @@ export {
   type MenuTrigger,
   type OpenOptions,
 } from "./host";
+export { useAnchoredMenu } from "./anchored";
 export { editableOf, editEntries } from "./edit";
+export { TooltipHost } from "./tooltip";

@@ -168,6 +168,7 @@ dialog.phone-sheet-layer::backdrop {
   position: absolute;
   inset: 0;
   background: oklch(14.5% 0.008 326 / 35%);
+  transition: opacity 0.25s ease-out;
   animation: phone-fade 0.2s ease-out;
 }
 .phone-sheet {
@@ -181,14 +182,35 @@ dialog.phone-sheet-layer::backdrop {
   background: var(--card);
   color: var(--card-foreground);
   outline: none;
-  animation: phone-rise 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: phone-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* A closed sheet's picture slides away from where it stood (Sheet.tsx). */
+.phone-sheet-layer[data-leaving] {
+  pointer-events: none;
+}
+.phone-sheet-layer[data-leaving] .phone-sheet {
+  animation: phone-fall 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.phone-sheet-layer[data-leaving] .phone-scrim {
+  animation: phone-fade-out 0.26s ease-out forwards;
+}
+/* The handle: a bar to see, and a taller strip to take hold of (Sheet.tsx). */
 .phone-grab {
+  position: relative;
+  height: 26px;
+  margin: -8px 0 -7px;
+  touch-action: none;
+}
+.phone-grab::before {
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 20px);
   width: 40px;
   height: 5px;
-  margin: 0 auto 6px;
   border-radius: 3px;
   background: var(--muted-foreground);
+  content: "";
   opacity: 0.4;
 }
 .phone-sheet-head {
@@ -220,6 +242,16 @@ dialog.phone-sheet-layer::backdrop {
 }
 @keyframes phone-fade {
   from {
+    opacity: 0;
+  }
+}
+@keyframes phone-fall {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes phone-fade-out {
+  to {
     opacity: 0;
   }
 }
@@ -1297,4 +1329,443 @@ button.phone-plan-row:active {
   .phone-switch::after {
     transition: none;
   }
+}
+
+/*
+ * Every touch answers: what is pressed darkens at once and fades back when let go. Rows, cards
+ * and round buttons take the muted background, a filled button darkens, and a link or a tab
+ * dims. The phone's own gray flash is off, so the two don't show together.
+ */
+:root[data-phone] :is(button, a, label, summary, [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+.phone-row,
+.phone-item,
+.phone-round,
+.phone-button,
+.phone-small,
+.phone-chip,
+.phone-place,
+.phone-resume,
+.phone-plan-row,
+.phone-plan-option,
+.phone-segmented > button {
+  transition:
+    background-color 0.25s ease-out,
+    filter 0.25s ease-out;
+}
+.phone-link,
+.phone-tab,
+.phone-answer-foot > button {
+  transition: opacity 0.25s ease-out;
+}
+:is(
+  .phone-row,
+  .phone-item,
+  .phone-round,
+  .phone-button,
+  .phone-small,
+  .phone-chip,
+  .phone-place,
+  .phone-resume,
+  .phone-plan-row,
+  .phone-plan-option,
+  .phone-segmented > button,
+  .phone-link,
+  .phone-tab,
+  .phone-answer-foot > button
+):active {
+  transition-duration: 0.05s;
+}
+:is(.phone-round, .phone-button, .phone-small):active:not(:disabled),
+button.phone-place:active {
+  background-color: var(--muted);
+}
+.phone-chip:active:not([aria-pressed="true"]),
+.phone-plan-option:active:not([aria-checked="true"]) {
+  background-color: var(--muted);
+}
+.phone-segmented > button:active:not([aria-checked="true"]) {
+  background-color: color-mix(in oklab, var(--card) 60%, transparent);
+}
+:is(.phone-primary, .phone-danger):active:not(:disabled) {
+  background-color: var(--primary);
+  filter: brightness(0.92);
+}
+.phone-danger:active:not(:disabled) {
+  background-color: var(--destructive);
+}
+:is(.phone-link, .phone-tab, .phone-answer-foot > button):active:not(:disabled) {
+  opacity: 0.45;
+}
+/* The place in the header is pressed as a whole, a little wider than its words. */
+button.phone-place {
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: 10px;
+}
+
+/* A button that shows what its tap is doing (ActionButton.tsx) */
+.phone-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.phone-action[data-state] {
+  opacity: 1;
+}
+.phone-action[data-state="done"] > svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+  animation: phone-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.phone-spinner {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: phone-spin 0.7s linear infinite;
+}
+@keyframes phone-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes phone-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* The message at the foot of the screen (Toast.tsx): above the tab bar and the keyboard */
+.phone-toasts {
+  position: fixed;
+  inset: auto 0 calc(var(--phone-tabs) + 12px);
+  z-index: 70;
+  display: grid;
+  justify-items: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+:root[data-keyboard] .phone-toasts {
+  bottom: 60px;
+}
+.phone-toast {
+  display: flex;
+  max-width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  pointer-events: auto;
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.2s ease-out;
+  animation: phone-toast-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.phone-toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.phone-toast > button {
+  flex: none;
+  min-height: 44px;
+  margin: -10px -6px -10px 0;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 0.25s ease-out;
+}
+.phone-toast > button:active {
+  opacity: 0.45;
+  transition-duration: 0.05s;
+}
+@keyframes phone-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-toast,
+  .phone-action[data-state="done"] > svg,
+  .phone-spinner {
+    animation: none;
+    transition: none;
+  }
+}
+
+/*
+ * Screens, one over the other (Stack.tsx). The one that shows is the last; the ones under it
+ * wait a little to the left, dimmed, and out of sight once the move is over. A screen that is
+ * added slides in from the right and one that is taken away slides out.
+ */
+.phone-stack {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--background);
+}
+.phone-stack-screen {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.3s ease-out;
+}
+.phone-stack-screen:not([data-first]) {
+  box-shadow: -12px 0 32px rgb(0 0 0 / 10%);
+}
+.phone-stack-screen[data-under] {
+  visibility: hidden;
+  filter: brightness(0.93);
+  transform: translateX(-24%);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.3s ease-out,
+    visibility 0s 0.3s;
+}
+.phone-stack-screen[data-entering] {
+  animation: phone-slide-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.phone-stack-screen[data-leaving] {
+  animation: phone-slide-out 0.28s cubic-bezier(0.4, 0, 0.9, 0.7) forwards;
+}
+@keyframes phone-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes phone-slide-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The views of a screen's tabs (TabViews.tsx): the open one shows, the others keep their place. */
+.phone-tabviews {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.phone-tabview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  visibility: hidden;
+  flex-direction: column;
+  opacity: 0;
+  transition:
+    opacity 0.2s ease-out,
+    visibility 0s 0.2s;
+}
+.phone-tabview[data-open] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-stack-screen,
+  .phone-tabview,
+  .phone-tabview[data-open],
+  .phone-sheet,
+  .phone-scrim {
+    transition: none;
+    animation: none;
+  }
+  .phone-stack-screen[data-under] {
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* A screen that is still opening (Skeleton.tsx): grey rows where its list comes. */
+.phone-skeleton-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.phone-bone {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--muted);
+  animation: phone-pulse 1.6s ease-in-out infinite;
+}
+.phone-bone-title {
+  width: 42%;
+  height: 26px;
+  margin: 10px 20px 10px;
+  border-radius: 8px;
+}
+.phone-bone-small {
+  height: 9px;
+  opacity: 0.7;
+}
+.phone-bones {
+  margin: 14px 16px 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.phone-bone-row {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px;
+}
+.phone-bone-row + .phone-bone-row {
+  border-top: 1px solid var(--border);
+}
+.phone-bone-tile {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+}
+.phone-bone-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+}
+.phone-skeleton-out {
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+@keyframes phone-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* What comes in the place of the grey rows fades in, a little from below. */
+.phone-appear {
+  animation: phone-appear 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes phone-appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* A line under the top of a screen whose list is scrolled (scrolled.ts). */
+.phone-top {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 1px 0 transparent;
+  transition: box-shadow 0.15s ease-out;
+}
+.phone-top[data-scrolled] {
+  box-shadow: 0 1px 0 var(--border);
+}
+
+/* A list that loads again when pulled down (PullToRefresh.tsx): the mark comes with the finger. */
+.phone-pull {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.phone-pull-mark {
+  position: absolute;
+  z-index: 2;
+  top: -40px;
+  left: 50%;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 2px 8px oklch(14.5% 0.008 326 / 12%);
+  color: var(--muted-foreground);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.2s ease-out;
+}
+.phone-pull-mark svg {
+  width: 18px;
+  height: 18px;
+}
+.phone-pull-mark[data-ready] {
+  color: var(--primary);
+}
+.phone-pull-mark[data-busy] {
+  color: var(--primary);
+  opacity: 1;
+  transform: translateY(56px);
+}
+.phone-pull-mark[data-busy] svg {
+  animation: phone-spin 0.8s linear infinite;
+}
+
+/* A box that was ticked: the check comes in. */
+.phone-check {
+  transition:
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out;
+}
+.phone-check[aria-checked="true"] svg {
+  animation: phone-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-bone,
+  .phone-appear,
+  .phone-check[aria-checked="true"] svg {
+    animation: none;
+  }
+  .phone-pull-mark,
+  .phone-top,
+  .phone-check {
+    transition: none;
+  }
+}
+
+/* Why the sign-in screen shows again: the sign-in ended while the app was open. */
+.phone-signin-notice {
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
 }

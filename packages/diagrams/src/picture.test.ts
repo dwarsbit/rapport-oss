@@ -76,14 +76,34 @@ describe("a diagram's file", () => {
     expect(svg.length).toBeLessThan(30_000);
   });
 
+  it("puts small letters above and below the others", async () => {
+    const box = { x: 0, y: 0, width: 100, height: 40 };
+    const text = [
+      { text: "x" },
+      { text: "1", small: "down" as const },
+      { text: "2", small: "up" as const },
+    ];
+    const svg = await toSvg({ items: [newShape("rectangle", box, { text })] });
+    const read = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const [x, low, high] = [...read.querySelectorAll("text")].map((one) => ({
+      y: Number(one.getAttribute("y")),
+      size: Number(one.getAttribute("font-size")),
+      text: one.textContent,
+    }));
+    expect([x!.text, low!.text, high!.text]).toEqual(["x", "1", "2"]);
+    expect(low!.size).toBe(9.8);
+    expect(low!.y).toBeGreaterThan(x!.y);
+    expect(high!.y).toBeLessThan(x!.y);
+  });
+
   it("has a dark version with the same fonts", async () => {
     const svg = await toSvg(studyDesign());
-    const dark = inDark(svg)!;
+    const dark = (await inDark(svg))!;
     expect(dark.includes(PALETTE.white.dark[0])).toBe(true);
     expect(svg.includes(PALETTE.white.dark[0])).toBe(false);
     expect(dark.match(/@font-face/g)).toHaveLength(2);
     expect(hasSource(dark)).toBe(false);
-    expect(inDark("<svg/>")).toBeNull();
+    expect(await inDark("<svg/>")).toBeNull();
   });
 });
 

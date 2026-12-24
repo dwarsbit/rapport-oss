@@ -2,9 +2,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ServerError, type Account } from "@scholarkit/editor/lib/account";
+import {
+  AccountServer,
+  ServerError,
+  type Account,
+} from "@scholarkit/editor/lib/account";
 import type { DocCache } from "./offline-store";
 import { NewProjectSheet } from "./NewProject";
+import { aiAllowed, setAiAllowed } from "./ai-consent";
 import { PhoneApp, type PhoneAccount, type PhoneProject } from "./PhoneApp";
 import type { Resume } from "./ProjectList";
 
@@ -41,18 +46,22 @@ const PROJECTS: PhoneProject[] = [
 
 let root: Root | null = null;
 let host: HTMLElement;
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  cleared.mockClear();
+});
 afterEach(() => {
   act(() => root?.unmount());
   host.remove();
 });
 
+const cleared = vi.fn(async () => {});
 const cache: DocCache = {
   get: async () => null,
   set: async () => {},
   remove: async () => {},
   ids: async () => [],
-  clear: async () => {},
+  clear: cleared,
 };
 
 async function start({
@@ -138,6 +147,9 @@ async function start({
   return { make };
 }
 
+/** The screen that shows: the last of the stack, over the list it was opened from. */
+const shown = () => host.querySelector(".phone-stack")?.lastElementChild?.textContent;
+
 const press = async (label: string) => {
   const button = [...host.querySelectorAll("button")].find((one) =>
     one.textContent?.includes(label),
@@ -187,7 +199,7 @@ describe("the list of projects", () => {
       "Continue writingWeek 3Thesis · just now",
     );
     await press("Continue writing");
-    expect(host.textContent).toBe("Thesis at Week 3.md on free");
+    expect(shown()).toBe("Thesis at Week 3.md on free");
   });
 
   it("has nothing to go on with in a project that went away", async () => {
@@ -205,7 +217,7 @@ describe("the list of projects", () => {
     await start();
     await press("Ada on free");
     await press("Thesis");
-    expect(host.textContent).toBe("Thesis at the start on plus");
+    expect(shown()).toBe("Thesis at the start on plus");
   });
 });
 
@@ -259,7 +271,7 @@ describe("without a connection", () => {
         .disabled,
     ).toBe(true);
     await press("Thesis");
-    expect(host.textContent).toBe("Thesis at the start on free");
+    expect(shown()).toBe("Thesis at the start on free");
   });
 
   it("asks again once the phone is back online", async () => {
@@ -279,11 +291,11 @@ describe("without a connection", () => {
     expect(host.textContent).not.toContain("Thesis");
   });
 
-  it("asks to sign in once the sign-in ended, and keeps nothing of the account", async () => {
+  it("asks to sign in once the sign-in ended, and keeps only whose copies it holds", async () => {
     await start();
     await again({ me: async () => null });
     expect(host.textContent).toContain("One account");
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage)).toEqual(["scholarkit.phone.owner"]);
   });
 
   it("asks to sign in after signing out, also offline", async () => {
@@ -303,5 +315,86 @@ describe("without a connection", () => {
     up = true;
     await press("Try again");
     expect(host.textContent).toContain("Your projects");
+  });
+});
+
+describe("the account whose copies are on the phone", () => {
+  const NOOR = {
+    id: "n",
+    name: "Noor",
+    email: "noor@example.com",
+    plan: "free",
+  } as Account;
+  const signInButton = () =>
+    [...host.querySelectorAll("button")].find((one) => one.textContent === "Sign in")!;
+
+  /** Ada was signed in and allowed AI; then her sign-in ended by itself. */
+  async function afterAdaLeft(next: Account) {
+    await start();
+    setAiAllowed(true);
+    act(() => root?.unmount());
+    host.remove();
+    cleared.mockClear();
+    let signedIn = false;
+    await start({
+      side: {
+        signedIn: async () => signedIn,
+        me: async () => next,
+        signIn: async () => ((signedIn = true), next),
+      },
+    });
+    expect(cleared).not.toHaveBeenCalled();
+    await act(async () => {
+      signInButton().click();
+      await tick(20);
+    });
+  }
+
+  it("stay for the same account, with its yes to AI", async () => {
+    await afterAdaLeft(ADA);
+    expect(cleared).not.toHaveBeenCalled();
+    expect(aiAllowed()).toBe(true);
+    expect(host.textContent).toContain("Ada on free");
+  });
+
+  it("go before another account sees the app, and it is asked about AI itself", async () => {
+    await afterAdaLeft(NOOR);
+    expect(cleared).toHaveBeenCalledOnce();
+    expect(aiAllowed()).toBe(false);
+    expect(host.textContent).toContain("Noor on free");
+  });
+
+  it("stay when the server ends the sign-in, and the sign-in screen says so", async () => {
+    let signedIn = true;
+    await start({ side: { signedIn: async () => signedIn } });
+    expect(host.textContent).toContain("Ada on free");
+    // Any request of the app that the server answers with 401.
+    const server = new AccountServer(
+      async () => ({ status: 401, body: "" }),
+      "cursive",
+    );
+    signedIn = false;
+    await act(async () => {
+      await server.projects().catch(() => {});
+      await tick(20);
+    });
+    expect(signInButton()).toBeTruthy();
+    expect(host.querySelector('[role="status"]')?.textContent).toContain(
+      "Your sign-in ended.",
+    );
+    expect(cleared).not.toHaveBeenCalled();
+  });
+
+  it("stays in the app when a 401 came while the sign-in still holds", async () => {
+    await start();
+    const server = new AccountServer(
+      async () => ({ status: 401, body: "" }),
+      "cursive",
+    );
+    await act(async () => {
+      await server.projects().catch(() => {});
+      await tick(20);
+    });
+    expect(host.textContent).toContain("Ada on free");
   });
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { haptic } from "./haptics";
 
 export interface Tab<Id extends string> {
   id: Id;
@@ -34,7 +35,10 @@ export function TabBar<Id extends string>({
           aria-current={tab.id === active ? "page" : undefined}
           // The label first, then the count: "Deadlines, 4", not "4Deadlines".
           aria-label={tab.badge ? `${tab.label}, ${tab.badge}` : undefined}
-          onClick={() => onSelect(tab.id)}
+          onClick={() => {
+            if (tab.id !== active) haptic("select");
+            onSelect(tab.id);
+          }}
         >
           <span className="phone-tab-icon">
             {tab.icon}

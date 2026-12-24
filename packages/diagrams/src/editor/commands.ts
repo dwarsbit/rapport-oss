@@ -1,23 +1,38 @@
 import {
   isArrow,
+  isPicture,
   isShape,
+  newPicture,
   newShape,
   SIZES,
+  styleFields,
   textOf,
   tidyText,
+  MOST_LABELS,
   type Drawing,
   type Item,
+  type LabelView,
+  type Mask,
+  type Picture,
+  type PictureShape,
   type Point,
   type Run,
   type Shape,
-  type ShapeKind,
+  type DrawnKind,
   type Side,
+  type Small,
+  type TextStyle,
 } from "../model";
+import { formulaOf, hasFormulas, loadFormulas, readyFor } from "../formula";
+import { onSheet, wholeBox } from "../crop";
+import { labelsOf } from "../labels";
 import { boundsOf, shapesOf } from "../scene";
+import { bringIn, MOST_TEXT, newBox, PictureProblem, type Pixels } from "../pixels";
 import { fitted } from "../shapes";
 import {
   added,
   aligned,
+  changed,
   boxOfItems,
   extended,
   grouped,
@@ -32,10 +47,27 @@ import {
   type Order,
 } from "./arrange";
 import { copiedStyle, copyStyle, placed, readClipboard } from "./clipboard";
+import {
+  dragFrame,
+  dragUnder,
+  replacedBy,
+  uncropped,
+  withMask,
+  withoutHidden,
+} from "./crop";
+import {
+  freeSpot,
+  spotAt,
+  withLabel,
+  withLabels,
+  withoutLabel,
+  withWords,
+  wordsOf,
+} from "./labels";
 import { toGrid } from "./snap";
 import type { DrawingStore } from "./store";
-import { type Style } from "./store";
-import { trimmed } from "./type";
+import type { OpenFormula, Style } from "./store";
+import { aroundCaret, mayHoldTex, trimmed, withTypedFormulas } from "./type";
 import type { Viewport } from "./viewport";
 
 /** Everything the buttons, the menu and the keyboard do, in one place. */
@@ -48,7 +80,51 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
     const box = boxOfItems(drawing, ids);
     if (box) viewport.reveal(box);
   };
+  const pictureNow = (id: string | null | undefined) =>
+    state().drawing.items.find(
+      (item): item is PictureShape => item.id === id && isPicture(item),
+    );
+  /** The one picture that is selected. */
+  const pictureHere = () => {
+    const [item, more] = store.selection;
+    return item && !more && isPicture(item) ? item : undefined;
+  };
+  /** Changes some of what is known about the pictures that are selected. */
+  const about = (fields: Partial<Picture>, key?: string) => {
+    const { drawing, selected } = state();
+    const next = changed(drawing, selected, (item) =>
+      isPicture(item) ? { ...item, picture: { ...item.picture, ...fields } } : item,
+    );
+    store.change(next, {}, key);
+  };
+  const withPicture = (next: PictureShape) =>
+    changed(state().drawing, new Set([next.id]), () => next);
+  /** Reads files as pictures, and says over the sheet how that goes. */
+  const readPictures = async (files: readonly Blob[], drawing: () => Drawing) => {
+    store.set({ notice: { is: "adding" } });
+    const read: Pixels[] = [];
+    const problems: { reason: PictureProblem["reason"]; name: string | null }[] = [];
+    for (const file of files)
+      try {
+        read.push(await bringIn(file, roomIn(drawing(), read)));
+      } catch (error) {
+        const name = (file instanceof File && file.name) || null;
+        problems.push({ reason: reasonOf(error), name });
+      }
+    const [problem, more] = problems;
+    store.set({
+      notice: problem
+        ? { is: "problem", ...problem, ...(more ? { name: null } : {}) }
+        : null,
+    });
+    // Something may have been typed or dragged while they were read.
+    commands.doneTyping();
+    return read;
+  };
   let pastes = 0;
+  /** What sets formulas was loaded for an earlier paste. */
+  let pasted = false;
+  let waiting = Promise.resolve();
 
   const commands = {
     undo: store.undo,
@@ -78,6 +154,13 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
     /** Pastes items: at a place, or a little over from where they were copied. */
     paste(items: readonly Item[], at?: Point) {
       if (!items.length) return;
+      if (hasFormulas({ items }) && !pasted) {
+        void readyFor({ items }).then(() => {
+          pasted = true;
+          commands.paste(items, at);
+        });
+        return;
+      }
       const { drawing } = state();
       pastes += 1;
       let copies = placed(items, at ?? { by: 20 * pastes });
@@ -95,12 +178,30 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
         });
       show(added(drawing, ...copies), copies);
     },
+    /** Adds a template: on an empty sheet all of it in view, else beside what is drawn. */
+    insert(template: Drawing) {
+      commands.doneTyping();
+      const { drawing } = state();
+      if (!drawing.items.length) {
+        store.change({ items: placed(template.items, { by: 0 }) }, { tool: "select" });
+        return viewport.fit();
+      }
+      const all = boxOfItems(drawing, new Set(drawing.items.map(({ id }) => id)))!;
+      const box = boxOfItems(template, new Set(template.items.map(({ id }) => id)))!;
+      const copies = placed(template.items, {
+        x: all.x + all.width + BESIDE + box.width / 2,
+        y: all.y + box.height / 2,
+      });
+      show(added(drawing, ...copies), copies);
+    },
     /** A copy starts the count again: the first paste lands beside it. */
     copied() {
       pastes = 0;
     },
     async pasteFromMenu(at?: Point) {
-      commands.paste(await readClipboard(), at);
+      const { items, files } = await readClipboard();
+      if (files.length) await commands.addPictures(files, at);
+      else commands.paste(items, at);
     },
 
     move(by: Point) {
@@ -131,13 +232,15 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
     size(size: { width?: number; height?: number }) {
       const { drawing, selected } = state();
       const items = drawing.items.map((item) =>
-        isShape(item) && selected.has(item.id)
-          ? fitted({
-              ...item,
-              ...size,
-              ...(item.kind === "text" && size.width ? { wraps: true } : {}),
-            })
-          : item,
+        !isShape(item) || !selected.has(item.id)
+          ? item
+          : isPicture(item)
+            ? sized(item, size)
+            : fitted({
+                ...item,
+                ...size,
+                ...(item.kind === "text" && size.width ? { wraps: true } : {}),
+              }),
       );
       store.change({ items });
     },
@@ -151,10 +254,10 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
       const from = copiedStyle();
       if (!from) return;
       const { color, lineWidth, lineStyle, font, size } = from;
+      // A picture without a border has no line to give to a shape.
+      const lined = lineWidth > 0 || store.selection.every(isPicture);
       store.style({
-        color,
-        lineWidth,
-        lineStyle,
+        ...(lined ? { color, lineWidth, lineStyle } : {}),
         font,
         // An arrow's label is smaller than a shape's text, and stays so.
         ...(store.selection.every((item) => isArrow(item) === isArrow(from))
@@ -165,20 +268,51 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
           : { align: from.align }),
       });
     },
-    /** Bold or italic for all of the text, or off when all of it is already. */
-    toggle(style: "bold" | "italic") {
-      const { drawing, selected } = state();
-      const on = !hasStyle(store.selection, style);
+    /** A look for all of the text, or off when all of it has it already. */
+    toggle(look: TextLook) {
+      commands.doneTyping();
+      const { drawing, selected, label } = state();
+      const on = !hasLook(store.selection, look, label);
+      const next: TextStyle & { small?: Small | undefined } =
+        look === "up" || look === "down"
+          ? { small: on ? look : undefined }
+          : { [look]: on };
       const items = drawing.items.map((item) => {
-        if (!selected.has(item.id) || !item.text.length) return item;
-        const text = tidyText(item.text.map((run) => ({ ...run, [style]: on })));
-        return isShape(item) ? fitted({ ...item, text }) : { ...item, text };
+        const words = wordsOf(item, label);
+        if (!selected.has(item.id) || !words.length) return item;
+        const text = tidyText(words.map((run) => ({ ...run, ...next })));
+        const changed = withWords(item, label, text);
+        return isShape(changed) ? fitted(changed) : changed;
       });
       store.change({ items });
     },
 
+    /** Gives an item or a label other words, from a field in the panel. */
+    rewrite(id: string, label: number | null, text: Run[], key = "") {
+      const { drawing } = state();
+      const next = changed(drawing, new Set([id]), (item) => {
+        const changed = withWords(item, label, text);
+        return isShape(changed) ? fitted(changed) : changed;
+      });
+      store.change(next, { label }, key);
+    },
+    /** Writes something after the text of the one thing that is selected. */
+    write(text: string) {
+      commands.doneTyping();
+      const [item] = store.selection;
+      if (!item) return;
+      const { label } = state();
+      const words = wordsOf(item, label);
+      const { bold, italic } = words.at(-1) ?? {};
+      const next = {
+        text,
+        ...styleFields({ bold: bold ?? false, italic: italic ?? false }),
+      };
+      commands.rewrite(item.id, label, tidyText([...words, next]));
+    },
+
     /** A shape of the usual size in the middle of the window, for the keyboard. */
-    add(kind: ShapeKind) {
+    add(kind: DrawnKind) {
       const { drawing } = state();
       const seen = viewport.shown();
       const [width, height] = SIZES[kind];
@@ -195,6 +329,133 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
       show(added(drawing, shape), [shape]);
       if (kind === "text") commands.type(shape.id);
     },
+    /**
+     * Adds files as pictures: with their middle at a place, or in the middle of the window. Several
+     * stand beside each other.
+     */
+    async addPictures(files: readonly Blob[], at?: Point) {
+      if (!files.length) return;
+      commands.doneTyping();
+      const read = await readPictures(files, () => state().drawing);
+      if (!read.length) return;
+      const seen = viewport.shown();
+      const center = at ?? {
+        x: seen.x + seen.width / 2,
+        y: seen.y + seen.height / 2,
+      };
+      const pictures = inRow(read, center, !at);
+      show(added(state().drawing, ...pictures), pictures);
+    },
+    quiet() {
+      store.set({ notice: null });
+    },
+    /** Puts another picture in the place of this one. */
+    async replace(id: string, file: Blob) {
+      const others = () => removed(state().drawing, new Set([id]));
+      const [pixels] = await readPictures([file], others);
+      const shape = pictureNow(id);
+      if (pixels && shape) store.change(withPicture(replacedBy(shape, pixels)));
+    },
+
+    /* ---------- Labels and what else is said about a picture ---------- */
+
+    describe(description: string) {
+      about({ description }, "description");
+    },
+    letter(letter: string) {
+      about({ letter });
+    },
+    showLabels(show: LabelView) {
+      about({ show });
+    },
+    selectLabel(label: number | null) {
+      if (state().label !== label) store.set({ label });
+    },
+    /** Turns on the tool that labels each spot someone clicks, or off again. */
+    labelSpots() {
+      commands.doneTyping();
+      store.set({ tool: state().tool === "label" ? "select" : "label" });
+    },
+    /** Puts a label on a place of the picture that is selected, and starts typing its words. */
+    addLabel(at?: Point) {
+      commands.doneTyping();
+      const shape = pictureHere();
+      if (!shape || shape.picture.labels.length >= MOST_LABELS) return;
+      const spot = { ...spotAt(shape, at ?? freeSpot(shape)), text: [] };
+      const label = shape.picture.labels.length;
+      store.preview(withPicture(withLabels(shape, [...shape.picture.labels, spot])));
+      commands.type(shape.id, null, label);
+    },
+    removeLabel(label: number) {
+      const shape = pictureHere();
+      if (shape) store.change(withPicture(withoutLabel(shape, label)), { label: null });
+    },
+    /** Puts its words where we would. */
+    placeLabel(label: number) {
+      const shape = pictureHere();
+      if (!shape) return;
+      const next = withLabel(shape, label, ({ x, y, text }) => ({ x, y, text }));
+      store.change(withPicture(next));
+    },
+    moveSpot(by: Point) {
+      const { label } = state();
+      const shape = pictureHere();
+      const old = label === null ? undefined : shape?.picture.labels[label];
+      if (!shape || !old) return;
+      const at = onSheet(shape, old);
+      const to = spotAt(shape, { x: at.x + by.x, y: at.y + by.y });
+      const next = withLabel(shape, label!, (one) => ({ ...one, ...to }));
+      store.change(withPicture(next), {}, "move spot");
+    },
+
+    /* ---------- Cropping ---------- */
+
+    /** Shows all of a picture, with a frame around the part to keep. */
+    crop(id: string) {
+      commands.doneTyping();
+      const shape = pictureNow(id);
+      if (!shape) return;
+      store.set({ crop: id, selected: new Set([id]), tool: "select" });
+      const box = wholeBox(shape);
+      const room = CROP_BAR / viewport.latest.current.k;
+      viewport.reveal({ ...box, height: box.height + room });
+    },
+    /** Moves the picture under its frame. */
+    cropUnder(by: Point) {
+      const shape = pictureNow(state().crop);
+      if (shape) store.preview(withPicture(dragUnder(shape, by)));
+    },
+    /** Makes the frame larger or smaller, at its right or its bottom. */
+    cropSize(by: Point) {
+      const shape = pictureNow(state().crop);
+      const corner = [by.x ? 1 : 0, by.y ? 1 : 0] as const;
+      if (shape) store.preview(withPicture(dragFrame(shape, corner, by)));
+    },
+    cropNothing() {
+      const shape = pictureNow(state().crop);
+      if (shape) store.preview(withPicture(uncropped(shape)));
+    },
+    cancelCrop() {
+      store.set({ crop: null });
+      store.cancel();
+    },
+    /** Cuts what is selected to a shape. */
+    mask(mask: Mask) {
+      const { drawing, selected, crop } = state();
+      const next = changed(drawing, selected, (item) =>
+        isPicture(item) ? withMask(item, mask) : item,
+      );
+      if (crop) store.preview(next);
+      else store.change(next);
+    },
+    /** Leaves out the pixels that don't show, for good. */
+    async deleteHidden(id: string) {
+      commands.doneTyping();
+      const shape = pictureNow(id);
+      if (!shape) return;
+      const next = await withoutHidden(shape);
+      if (pictureNow(id) === shape) store.change(withPicture(next));
+    },
     /** Adds a shape beside this one, with an arrow to it. */
     extend(shape: Shape, side: Side) {
       const { drawing, arrow } = state();
@@ -205,40 +466,156 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
     /* ---------- Typing ---------- */
 
     /** Starts typing in an item. */
-    type(id: string, first: string | null = null) {
-      const { drawing } = state();
+    type(id: string, first: string | null = null, label: number | null = null) {
+      const { drawing, tool } = state();
       const item = drawing.items.find((one) => one.id === id);
       if (!item) return;
-      store.set({ editing: id, first, selected: new Set([id]), tool: "select" });
-      const box = isShape(item) ? item : boundsOf(item, shapesOf(drawing));
-      viewport.reveal(box);
+      const [only, more] = wordsOf(item, label);
+      const now = {
+        selected: new Set([id]),
+        label,
+        // The next click labels another spot.
+        tool: tool === "label" && label !== null ? tool : ("select" as const),
+      };
+      // A text that is one formula has nothing else to type in.
+      if (first === null && only?.formula && !more) {
+        store.set(now);
+        return commands.openFormula(id, { before: [], after: [], tex: only.formula });
+      }
+      store.set({ ...now, editing: id, first, after: null, formula: null });
+      const words =
+        label !== null && isPicture(item)
+          ? labelsOf(item).labels.find(({ index }) => index === label)?.words
+          : undefined;
+      viewport.reveal(
+        words ?? (isShape(item) ? item : boundsOf(item, shapesOf(drawing))),
+      );
     },
     typed(id: string, text: Run[]) {
-      const { drawing } = state();
-      store.preview({
-        items: drawing.items.map((item) =>
-          item.id !== id
-            ? item
-            : isShape(item)
-              ? fitted({ ...item, text })
-              : { ...item, text },
-        ),
+      const { drawing, label } = state();
+      const next = changed(drawing, new Set([id]), (item) => {
+        const changed = withWords(item, label, text);
+        return isShape(changed) ? fitted(changed) : changed;
       });
+      store.preview(next);
     },
-    /** Typing is done. A text without words goes. */
+    /** Typing is done, also of a formula, and so is cropping. A text without words goes. */
     doneTyping() {
-      const { editing: id, drawing } = state();
-      if (id === null) return;
+      const { editing, formula, drawing, crop, label } = state();
+      if (crop) {
+        store.set({ crop: null });
+        return store.finish();
+      }
+      const id = editing ?? formula?.id;
+      if (id === undefined) return;
       const item = drawing.items.find((one) => one.id === id);
-      store.set({ editing: null });
+      store.set({ editing: null, formula: null });
       if (!item) return store.finish();
-      const text = trimmed(item.text);
+      const words = wordsOf(item, label);
+      const text = trimmed(formula ? textWith(formula) : words);
       if (item.kind === "text" && !text.length) {
         store.preview(removed(drawing, new Set([id])), { selected: new Set() });
         return store.finish();
       }
-      if (textOf(text) !== textOf(item.text)) commands.typed(id, text);
+      if (label !== null && isPicture(item) && !text.length) {
+        const old = store.before.items.find((one) => one.id === id);
+        // A new one without words was never there.
+        if (old && isPicture(old) && !old.picture.labels[label]) return store.cancel();
+        store.preview(withPicture(withoutLabel(item, label)), { label: null });
+        return store.finish();
+      }
+      const set = withTypedFormulas(text, (tex) => formulaOf(tex) !== null);
+      if (!sameText(set, words)) commands.typed(id, set);
       store.finish();
+      if (mayHoldTex(set)) commands.setTyped(id, label);
+    },
+    /** Makes formulas of the LaTeX typed between dollar signs, once we can set it. */
+    setTyped(id: string, label: number | null = null) {
+      const wordsNow = () => {
+        const item = state().drawing.items.find((one) => one.id === id);
+        return item && wordsOf(item, label);
+      };
+      const before = wordsNow();
+      if (!before || !mayHoldTex(before)) return;
+      waiting = loadFormulas().then(
+        () => {
+          const { editing, formula } = state();
+          if (wordsNow() !== before || editing === id || formula?.id === id) return;
+          const text = withTypedFormulas(before, (tex) => formulaOf(tex) !== null);
+          if (sameText(text, before)) return;
+          const next = changed(state().drawing, new Set([id]), (item) => {
+            const changed = withWords(item, label, text);
+            return isShape(changed) ? fitted(changed) : changed;
+          });
+          store.preview(next);
+          store.finish();
+        },
+        // It stays as it was typed.
+        () => {},
+      );
+    },
+    /** Waits for the formulas that were typed last. */
+    settled: () => waiting,
+
+    /* ---------- Formulas ---------- */
+
+    /** Adds a formula where someone is typing, or after the text of what is selected. */
+    addFormula() {
+      const { editing, formula, label } = state();
+      if (formula) return;
+      if (editing !== null) {
+        const around = aroundCaret();
+        if (around) commands.openFormula(editing, { ...around, tex: "", typing: true });
+        return;
+      }
+      const [item] = store.selection;
+      if (!item) return;
+      const words = wordsOf(item, label);
+      const [only, more] = words;
+      if (only?.formula && !more) return commands.type(item.id, null, label);
+      const space = words.length && !/\s$/.test(textOf(words));
+      const before = space ? [...words, { text: " " }] : words;
+      commands.openFormula(item.id, { before, after: [], tex: "" });
+    },
+    /** Opens the field for a formula below its item. */
+    openFormula(
+      id: string,
+      formula: Omit<OpenFormula, "id" | "typing"> & { typing?: boolean },
+    ) {
+      const { drawing, label } = state();
+      const item = drawing.items.find((one) => one.id === id);
+      if (!item) return;
+      store.set({
+        editing: null,
+        formula: { typing: false, ...formula, id },
+        selected: new Set([id]),
+        label,
+        tool: "select",
+      });
+      const box = isShape(item) ? item : boundsOf(item, shapesOf(drawing));
+      const room = FIELD_HEIGHT / viewport.latest.current.k;
+      viewport.reveal({ ...box, height: box.height + room });
+    },
+    /** What is in the field now. The drawing follows as long as it can be set. */
+    typedFormula(tex: string) {
+      const { formula } = state();
+      if (!formula) return;
+      const now = { ...formula, tex };
+      store.set({ formula: now });
+      if (!tex.trim() || formulaOf(tex.trim())) commands.typed(now.id, textWith(now));
+    },
+    /** The formula is done: typing goes on after it, where it was. */
+    doneFormula(remove = false) {
+      const { formula: open } = state();
+      if (!open) return;
+      const formula = remove ? { ...open, tex: "" } : open;
+      if (remove) store.set({ formula });
+      if (!formula.typing) return commands.doneTyping();
+      commands.typed(formula.id, textWith(formula));
+      const text = tidyText(formula.before);
+      const after =
+        text.filter((run) => run.formula).length + (formula.tex.trim() ? 1 : 0);
+      store.set({ formula: null, editing: formula.id, first: null, after });
     },
 
     /* ---------- The keyboard's way through the drawing ---------- */
@@ -276,8 +653,74 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
 }
 export type Commands = ReturnType<typeof commandsOf>;
 
-/** Whether all text of these items is in a style. */
-export const hasStyle = (items: readonly Item[], style: "bold" | "italic"): boolean => {
-  const runs = items.flatMap(({ text }) => text).filter(({ text }) => text.trim());
-  return runs.length > 0 && runs.every((run) => run[style]);
+const sameText = (one: readonly Run[], other: readonly Run[]) =>
+  JSON.stringify(one) === JSON.stringify(other);
+/** The text of an item with the formula as it is in the field. */
+const textWith = ({ before, tex, after }: OpenFormula): Run[] =>
+  tidyText([...before, { text: "", formula: tex }, ...after]);
+const reasonOf = (error: unknown): PictureProblem["reason"] =>
+  error instanceof PictureProblem ? error.reason : "unreadable";
+
+/** How many characters pictures may still take. The same one twice counts once. */
+const roomIn = ({ items }: Drawing, more: readonly Pixels[] = []): number => {
+  const all = new Set([
+    ...items.filter(isPicture).map(({ picture }) => picture.src),
+    ...more.map(({ src }) => src),
+  ]);
+  return Math.max(0, MOST_TEXT - [...all].reduce((sum, { length }) => sum + length, 0));
+};
+
+const APART = 20;
+
+/** New pictures beside each other, around a place. */
+export function inRow(
+  read: readonly Pixels[],
+  { x, y }: Point,
+  grid = false,
+): PictureShape[] {
+  const boxes = read.map(({ natural }) => newBox(natural));
+  const all = boxes.reduce((sum, { width }) => sum + width + APART, -APART);
+  const place = (value: number) => (grid ? toGrid(value) : Math.round(value));
+  let left = place(x - all / 2);
+  return read.map(({ src, width, height }, i) => {
+    const box = { ...boxes[i]!, x: left, y: place(y - boxes[i]!.height / 2) };
+    left += box.width + APART;
+    return newPicture({ src, width, height }, box);
+  });
+}
+
+/** A picture with one of its sides as typed: the other follows. */
+const sized = (
+  item: PictureShape,
+  { width, height }: { width?: number; height?: number },
+): PictureShape => {
+  const by = width ? width / item.width : height ? height / item.height : 1;
+  return { ...item, width: item.width * by, height: item.height * by };
+};
+
+/** Between a drawing and a template that is added to it. */
+const BESIDE = 80;
+/** About as high as the field for a formula, with the space above it. */
+const FIELD_HEIGHT = 250;
+/** As high as the bar below a picture that is cropped, with the space around it. */
+const CROP_BAR = 80;
+
+/** What the buttons for text turn on and off. */
+export type TextLook = "bold" | "italic" | Small;
+
+/** Whether all text of these items has a look. */
+export const hasLook = (
+  items: readonly Item[],
+  look: TextLook,
+  label: number | null = null,
+): boolean => {
+  const runs = items
+    .flatMap((item) => wordsOf(item, label))
+    .filter(({ text }) => text.trim());
+  return (
+    runs.length > 0 &&
+    runs.every((run) =>
+      look === "up" || look === "down" ? run.small === look : run[look],
+    )
+  );
 };

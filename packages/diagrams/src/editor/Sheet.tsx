@@ -9,22 +9,26 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { distance, OUT, pathData, pathOf } from "../geometry";
+import { distance, grown, holds, OUT, pathData, pathOf, touches } from "../geometry";
+import { labelAt, labelsOf, paperOf, roomOfLabels } from "../labels";
 import {
   isArrow,
+  isPicture,
   isShape,
   onShape,
   SIDES,
   type Arrow,
   type Box,
+  type PictureShape,
   type Point,
   type Shape,
 } from "../model";
 import { drawnArrow, shapeMarks, shapesOf } from "../scene";
-import { onSide, outline } from "../shapes";
+import { onSide, outline, outlineOfShape, textIn } from "../shapes";
 import { lengthOf, pointAt } from "../route";
 import { boxOfItems, unitOf } from "./arrange";
 import type { Commands } from "./commands";
+import { CropFrame } from "./CropFrame";
 import type { Corner, Drag, Gestures, Hint } from "./gestures";
 import { ItemView, Marks } from "./Marks";
 import type { EditorState } from "./store";
@@ -105,9 +109,22 @@ export function Sheet({
     event.preventDefault();
     commands.doneTyping();
     stage.current?.focus({ preventScroll: true });
+    // This press was for closing the frame.
+    if (state.crop) return;
     const point = at(event);
-    if (tool === "arrow") return drag(event, gestures.arrow(point, event));
-    if (tool !== "select" && tool !== "hand")
+    const label = gestures.labelUnder(point);
+    if (label && !event.shiftKey && (tool === "select" || tool === "label"))
+      return drag(event, gestures.label(label, point));
+    if (tool === "label") {
+      const [picture] = state.drawing.items.filter(({ id }) => state.selected.has(id));
+      if (picture && isPicture(picture) && holds(picture, point)) {
+        // The second press of a double-click is for the same spot.
+        if (event.detail < 2) drag(event, gestures.labelSpot());
+        return;
+      }
+      commands.labelSpots();
+    } else if (tool === "arrow") return drag(event, gestures.arrow(point, event));
+    else if (tool !== "select" && tool !== "hand")
       return drag(event, gestures.draw(tool, point, event));
     const item = gestures.under(point);
     drag(
@@ -126,7 +143,13 @@ export function Sheet({
     if (unit.group) {
       const next = unitOf(drawing, item.id, unit.group);
       commands.enter(next.ids, unit.group);
-    } else commands.type(item.id);
+      return;
+    }
+    const label = isPicture(item) ? labelAt(item, point, 0) : null;
+    if (label) commands.type(item.id, null, label.index);
+    else if (isPicture(item) && holds(item, point)) commands.crop(item.id);
+    // Below a picture is its caption.
+    else commands.type(item.id);
   };
 
   const step = view.k < 0.35 ? 80 : view.k < 0.7 ? 40 : 20;
@@ -196,7 +219,8 @@ export function Sheet({
                   : undefined
               }
               dark={dark}
-              typing={item.id === editing}
+              typing={item.id === editing ? (state.label ?? "text") : null}
+              cropping={item.id === state.crop}
             />
           ))}
           {hint.ghost && (
@@ -258,11 +282,19 @@ export function Sheet({
   );
 }
 
+/** The place on the sheet under a press on something in its SVG. */
+export const onSheetAt = (event: ReactPointerEvent, view: Viewport["view"]): Point => {
+  const rect = event.currentTarget.closest("svg")!.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left - view.x) / view.k,
+    y: (event.clientY - rect.top - view.y) / view.k,
+  };
+};
 const toWindow = ({ x, y }: Point, { x: dx, y: dy, k }: Viewport["view"]): Point => ({
   x: x * k + dx,
   y: y * k + dy,
 });
-const boxToWindow = (box: Box, view: Viewport["view"]): Box => ({
+export const boxToWindow = (box: Box, view: Viewport["view"]): Box => ({
   ...toWindow(box, view),
   width: box.width * view.k,
   height: box.height * view.k,
@@ -270,7 +302,7 @@ const boxToWindow = (box: Box, view: Viewport["view"]): Box => ({
 
 /** The frame, handles and dots around what is selected. They are as large at every zoom. */
 function Around({
-  state: { drawing, selected, tool, editing },
+  state: { drawing, selected, tool, editing: typed, formula, crop, label },
   shapes,
   viewport: { view },
   gestures,
@@ -286,12 +318,14 @@ function Around({
   dragging: boolean;
   target: string | null;
 }) {
+  const editing = typed ?? formula?.id ?? null;
   const aimed = target && shapes.get(target);
   const lit = aimed && (
     <path
       className="sk-figure-target"
       d={pathData(
-        outline(aimed.kind === "text" ? "rectangle" : aimed.kind, aimed).edge,
+        (aimed.kind === "text" ? outline("rectangle", aimed) : outlineOfShape(aimed))
+          .edge,
       )}
       transform={`translate(${view.x} ${view.y}) scale(${view.k})`}
     />
@@ -314,6 +348,9 @@ function Around({
       </>
     );
 
+  if (isPicture(first) && first.id === crop)
+    return <CropFrame shape={first} view={view} gestures={gestures} drag={drag} />;
+
   const box = boxToWindow(boxOfItems(drawing, selected)!, view);
   const frame = {
     x: box.x - AROUND,
@@ -326,14 +363,9 @@ function Around({
     if (event.button !== 0) return;
     drag(event, gestures.resize(corner, at(event)));
   };
-  const at = (event: ReactPointerEvent) => {
-    const rect = event.currentTarget.closest("svg")!.getBoundingClientRect();
-    return {
-      x: (event.clientX - rect.left - view.x) / view.k,
-      y: (event.clientY - rect.top - view.y) / view.k,
-    };
-  };
+  const at = (event: ReactPointerEvent) => onSheetAt(event, view);
   const [right, bottom] = [frame.x + frame.width, frame.y + frame.height];
+  const words = single && isPicture(single) ? wordsAround(single) : [];
   return (
     <>
       {lit}
@@ -355,6 +387,9 @@ function Around({
           ),
         )}
       <rect className="sk-figure-frame" {...frame} />
+      {single && isPicture(single) && label !== null && (
+        <AroundLabel shape={single} label={label} view={view} />
+      )}
       {editing === null && (
         <>
           {(
@@ -405,10 +440,15 @@ function Around({
               const y = out.y
                 ? (out.y > 0 ? bottom : frame.y) + out.y * (DOTS - AROUND)
                 : edge.y;
+              // It would be in the way of words beside a picture.
+              const dot = { x: x - 5, y: y - 5, width: 10, height: 10 };
+              if (words.some((box) => touches(dot, boxToWindow(box, view))))
+                return null;
               return (
                 <g
                   key={side}
                   className="sk-figure-dot"
+                  data-tooltip={t("Drag to connect, click to add a shape")}
                   onPointerDown={(event) => {
                     if (event.button !== 0) return;
                     const from = { shape: single.id, side };
@@ -416,13 +456,43 @@ function Around({
                   }}
                   onDoubleClick={(event) => event.stopPropagation()}
                 >
-                  <title>{t("Drag to connect, click to add a shape")}</title>
                   <circle cx={x} cy={y} r={11} />
                   <circle cx={x} cy={y} r={4.5} />
                 </g>
               );
             })}
         </>
+      )}
+    </>
+  );
+}
+
+/** The boxes of the words beside a picture and below it. */
+function wordsAround(shape: PictureShape): Box[] {
+  const { lines, box } = textIn(shape);
+  return [...roomOfLabels(shape), ...(lines.length ? [box] : [])];
+}
+
+/** What shows which label is selected. */
+function AroundLabel({
+  shape,
+  label,
+  view,
+}: {
+  shape: PictureShape;
+  label: number;
+  view: Viewport["view"];
+}) {
+  const { view: shown, labels, radius } = labelsOf(shape);
+  const found = labels.find(({ index }) => index === label);
+  if (!found) return null;
+  const { x, y } = toWindow(found.spot, view);
+  const box = shown === "words" ? paperOf(found.words) : grown(found.words, 3);
+  return (
+    <>
+      <rect className="sk-figure-label" rx={5} {...boxToWindow(box, view)} />
+      {shown !== "words" && (
+        <circle className="sk-figure-label" cx={x} cy={y} r={radius * view.k + 3.5} />
       )}
     </>
   );

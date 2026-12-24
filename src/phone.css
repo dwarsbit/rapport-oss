@@ -634,3 +634,68 @@ button.rapport-turn-time {
   width: 20px;
   height: 20px;
 }
+
+/* Every touch answers (as in the shared phone styles): pressed darkens at once, fades back. */
+.rapport-pill,
+.rapport-send-row,
+.rapport-speaker,
+.rapport-control-round,
+.rapport-control-stop {
+  transition:
+    background-color 0.25s ease-out,
+    filter 0.25s ease-out;
+}
+.rapport-check-icon,
+.rapport-import,
+.rapport-turn-time {
+  transition: opacity 0.25s ease-out;
+}
+.rapport-record-button {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.25s ease-out;
+}
+:is(
+  .rapport-pill,
+  button.rapport-send-row,
+  label.rapport-send-row,
+  .rapport-speaker
+):active {
+  background-color: var(--muted);
+  transition-duration: 0.05s;
+}
+.rapport-control:active:not(:disabled)
+  :is(.rapport-control-round, .rapport-control-stop),
+.rapport-record-button:active:not(:disabled) {
+  filter: brightness(0.92);
+  transition-duration: 0.05s;
+}
+:is(.rapport-check-icon, .rapport-import, .rapport-turn-time):active:not(:disabled) {
+  opacity: 0.45;
+  transition-duration: 0.05s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rapport-record-button {
+    transition: none;
+  }
+  .rapport-record-button:active {
+    transform: none;
+  }
+}
+
+/* The record button waits: its ring goes out and in, slowly. */
+.rapport-record-button:not(:disabled) {
+  animation: rapport-breathe 3.2s ease-in-out infinite;
+}
+@keyframes rapport-breathe {
+  50% {
+    box-shadow:
+      0 0 0 16px color-mix(in srgb, var(--rapport-record) 9%, transparent),
+      0 10px 30px color-mix(in srgb, var(--rapport-record) 30%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rapport-record-button:not(:disabled) {
+    animation: none;
+  }
+}

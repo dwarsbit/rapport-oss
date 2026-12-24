@@ -11,6 +11,7 @@ export function SignInScreen({
   name,
   tagline,
   accountLine,
+  notice,
   signIn,
   cancel,
 }: {
@@ -20,6 +21,8 @@ export function SignInScreen({
   tagline: string;
   /** Under the buttons, such as "One Scholarkit account for Waypoint, Binder and Cursive." */
   accountLine: string;
+  /** Why this screen shows again, such as a sign-in that ended. */
+  notice?: string | null;
   /** Opens the browser sheet; resolves once signed in, rejects with why not. */
   signIn: (create: boolean) => Promise<void>;
   /** Stops waiting for the browser. */
@@ -47,6 +50,11 @@ export function SignInScreen({
         <h1>{name}</h1>
         <p>{tagline}</p>
       </div>
+      {notice && !problem && (
+        <p className="phone-signin-notice" role="status">
+          {notice}
+        </p>
+      )}
       {problem && (
         <p className="phone-problem" role="alert">
           {problem}

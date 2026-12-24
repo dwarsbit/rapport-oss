@@ -557,13 +557,14 @@
 .sk-settings-menu {
   position: absolute;
   z-index: 10;
-  /* Up: the row is the card's last, near the bottom of the section. */
+  /* useAnchoredMenu places it, over the pane's edge. This place is for a browser that can't. */
   bottom: calc(100% + 4px);
   right: 0;
   display: flex;
   min-width: 240px;
   flex-direction: column;
   padding: 4px;
+  border: 0;
   border-radius: 8px;
   background: var(--popover);
   box-shadow:

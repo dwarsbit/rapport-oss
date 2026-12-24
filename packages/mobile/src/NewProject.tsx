@@ -1,5 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
+import { ActionButton } from "./ActionButton";
+import { haptic } from "./haptics";
 import { Field } from "./Parts";
 import type { PhoneProject } from "./PhoneApp";
 import { Sheet } from "./Sheet";
@@ -52,8 +54,10 @@ export function NewProjectSheet({
       const project = made ?? (await make(name.trim()));
       setMade(project);
       await fill?.(project.id);
+      haptic("success");
       onMade(project);
     } catch (error) {
+      haptic("error");
       setProblem(messageOf(error));
       setBusy(false);
     }
@@ -98,13 +102,14 @@ export function NewProjectSheet({
             {problem}
           </p>
         )}
-        <button
+        <ActionButton
           type="submit"
           className="phone-button phone-primary phone-new-create"
-          disabled={busy}
+          state={busy ? "busy" : "idle"}
+          busyLabel={t("Creating…")}
         >
-          {busy ? t("Creating…") : create}
-        </button>
+          {create}
+        </ActionButton>
       </form>
     </Sheet>
   );

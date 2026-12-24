@@ -1,7 +1,9 @@
 import { strToU8, zlibSync } from "fflate";
 import { fontsIn, isBold, isItalic, loadFont, styleIn } from "./fonts";
+import { readyFor } from "./formula";
 import type { Path } from "./geometry";
 import type { Drawing } from "./model";
+import { bytesOf, imageOf, readJpeg, shownPixels } from "./pixels";
 import { toCanvas } from "./png";
 import { sceneOf, type Mark } from "./scene";
 import type { Face, Style } from "./text";
@@ -35,7 +37,7 @@ interface Embedded {
 /** Whether our fonts can write everything in some marks. */
 const canWrite = (marks: readonly Mark[]): boolean =>
   marks.every(
-    (mark) => mark.is === "path" || mark.line.pieces.every(({ face }) => face !== null),
+    (mark) => mark.is !== "text" || mark.line.pieces.every(({ face }) => face !== null),
   );
 
 /**
@@ -44,6 +46,7 @@ const canWrite = (marks: readonly Mark[]): boolean =>
  * page holds a picture.
  */
 export async function toPdf(drawing: Drawing): Promise<Uint8Array> {
+  await readyFor(drawing);
   const { box, marks } = sceneOf(drawing);
   const [width, height] = [trim(box.width * POINT), trim(box.height * POINT)];
   if (!canWrite(marks)) return photo(await toCanvas(drawing), width, height);
@@ -65,8 +68,17 @@ export async function toPdf(drawing: Drawing): Promise<Uint8Array> {
     `${POINT} 0 0 ${-POINT} ${trim(-box.x * POINT)} ${trim((box.y + box.height) * POINT)} cm`,
     "1 j",
   ];
+  const pictures: Body[][] = [];
   for (const mark of marks) {
-    if (mark.is === "path") {
+    if (mark.is === "picture") {
+      const shown = await shownPixels(mark);
+      const { x, y, width, height } = shown.box;
+      const name = `P${pictures.push(await pixelsBody(shown))}`;
+      const cut = mark.picture.mask === "rectangle" ? "" : `${drawn(mark.edge)} W n `;
+      out.push(
+        `q ${cut}${trim(width)} 0 0 ${trim(-height)} ${trim(x)} ${trim(y + height)} cm /${name} Do Q`,
+      );
+    } else if (mark.is === "path") {
       const { path, fill, line, width, dash } = mark;
       if (!fill && !line) continue;
       if (fill) out.push(`${colorOf(fill)} rg`);
@@ -123,7 +135,12 @@ export async function toPdf(drawing: Drawing): Promise<Uint8Array> {
       )}`,
     );
   }
-  objects[2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents 4 0 R /Resources << /Font << ${names.join(" ")} >> >> >>`;
+  const photos = pictures.map(([body, mask], i) => {
+    if (mask && typeof body !== "string")
+      body![0] = body![0].replace("<<", `<< /SMask ${add(mask)}`);
+    return `/P${i + 1} ${add(body!)}`;
+  });
+  objects[2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents 4 0 R /Resources << /Font << ${names.join(" ")} >> /XObject << ${photos.join(" ")} >> >> >>`;
   return file(objects);
 }
 
@@ -133,26 +150,68 @@ const stream = (bytes: Uint8Array, more = ""): Body => {
   return [`<< /Length ${small.length} /Filter /FlateDecode${more} >>`, small];
 };
 
-/** A page with nothing but a picture. */
-function photo(canvas: HTMLCanvasElement, width: string, height: string): Uint8Array {
+const imageFields = (width: number, height: number, colors: string) =>
+  ` /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${colors} /BitsPerComponent 8`;
+
+/** The colors of pixels, and how much each one hides; null when they hide all that is behind. */
+function split(canvas: HTMLCanvasElement) {
   const { data } = canvas
     .getContext("2d")!
     .getImageData(0, 0, canvas.width, canvas.height);
   const colors = new Uint8Array((data.length / 4) * 3);
+  const hides = new Uint8Array(data.length / 4);
+  let solid = true;
   for (let from = 0, to = 0; from < data.length; from += 4, to += 3) {
     colors[to] = data[from]!;
     colors[to + 1] = data[from + 1]!;
     colors[to + 2] = data[from + 2]!;
+    hides[from / 4] = data[from + 3]!;
+    solid &&= data[from + 3] === 255;
   }
+  return { colors, hides: solid ? null : hides };
+}
+
+/** A picture for a page, and what shows through it. A JPEG goes in as it is. */
+async function pixelsBody({
+  src,
+  width,
+  height,
+}: {
+  src: string;
+  width: number;
+  height: number;
+}): Promise<Body[]> {
+  const bytes = bytesOf(src);
+  const jpeg = readJpeg(bytes);
+  if (jpeg && (jpeg.parts === 1 || jpeg.parts === 3)) {
+    const colors = jpeg.parts === 1 ? "DeviceGray" : "DeviceRGB";
+    const fields = imageFields(jpeg.width, jpeg.height, colors);
+    return [
+      [
+        `<< /Length ${bytes.length} /Filter /DCTDecode${fields} >>`,
+        new Uint8Array(bytes),
+      ],
+    ];
+  }
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, { width, height });
+  canvas.getContext("2d")!.drawImage(await imageOf(src), 0, 0, width, height);
+  const { colors, hides } = split(canvas);
+  return [
+    stream(colors, imageFields(width, height, "DeviceRGB")),
+    ...(hides ? [stream(hides, imageFields(width, height, "DeviceGray"))] : []),
+  ];
+}
+
+/** A page with nothing but a picture. */
+function photo(canvas: HTMLCanvasElement, width: string, height: string): Uint8Array {
+  const { colors } = split(canvas);
   return file([
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents 4 0 R /Resources << /XObject << /P 5 0 R >> >> >>`,
     stream(strToU8(`${width} 0 0 ${height} 0 0 cm /P Do`)),
-    stream(
-      colors,
-      ` /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8`,
-    ),
+    stream(colors, imageFields(canvas.width, canvas.height, "DeviceRGB")),
   ]);
 }
 

@@ -267,6 +267,18 @@ export const browserTransport: Transport = async (method, path, body) => {
   return { status: response.status, body: await response.text() };
 };
 
+/** Who hears that the server answered a request with "not signed in" (401). */
+const signedOutListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` each time the server says a request wasn't signed in, so an app that thought
+ * it was can show its sign-in right away. Returns how to stop listening.
+ */
+export function onNotSignedIn(listener: () => void): () => void {
+  signedOutListeners.add(listener);
+  return () => void signedOutListeners.delete(listener);
+}
+
 /** The apps that told the server of their first real step this session. */
 const reportedActivation = new Set<string>();
 
@@ -288,6 +300,7 @@ export class AccountServer {
       // Not the API's JSON: a proxy's error page, for one.
     }
     if (answer.status >= 200 && answer.status < 300) return parsed as T;
+    if (answer.status === 401) for (const listener of signedOutListeners) listener();
     const error = parsed as { error?: string; code?: string; message?: string } | null;
     const fallback =
       answer.status === 401

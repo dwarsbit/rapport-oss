@@ -1,0 +1,48 @@
+[package]
+name = "scholarkit-tauri"
+version = "0.1.0"
+description = "What the Scholarkit apps built on Tauri share in Rust: the account, crash reports, links and pushes"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+name = "scholarkit_tauri"
+
+[features]
+# "A transcript is ready to check": the phone's push token (src/push.rs), for the apps that push.
+push = ["dep:tauri-plugin-notifications"]
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+url = "2"
+base64 = "0.22"
+getrandom = "0.3"
+
+# The phone apps: sign-in comes back through the app's own link.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-deep-link = "2"
+# Pushes (APNs, Firebase): a fork of Tauri's notification plugin that can push.
+tauri-plugin-notifications = { version = "=0.5.0-rc.18", default-features = false, features = ["push-notifications"], optional = true }
+
+# The sign-in on Android, encrypted with a key of the Android Keystore (src/account.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2"
+keyring-core = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+keyring = { version = "3.6", features = ["apple-native"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6", features = ["windows-native"] }
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }

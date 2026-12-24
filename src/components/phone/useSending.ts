@@ -33,13 +33,15 @@ export type Waiting = "allowed" | "connection" | "wifi" | null;
  * on the server, then its audio streams up from the phone. A lost connection is tried again later,
  * longer each time; a refusal (no room left, a binder gone) waits until it is sent again by hand.
  * The recording leaves the phone once every part is transcribed. When that fails, it can be sent
- * again from the phone.
+ * again from the phone. A recording made with another account is held: it waits until this account
+ * sends it as its own, or its own account signs in again.
  */
 export function useSending({
   server,
   recordings,
   onSent,
   keptOnPhone,
+  held,
 }: {
   server: RapportServer;
   /** The account's recordings; null while they load. */
@@ -48,6 +50,8 @@ export function useSending({
   onSent: () => Promise<void>;
   /** Reads the recordings on this phone again: their ids, or null when they can't be read. */
   keptOnPhone: () => Promise<string[] | null>;
+  /** Whether a recording on this phone was made with another account. */
+  held: (local: string) => boolean;
 }) {
   const [queue, setQueueState] = useState<Sending[]>(() => loadQueue());
   const [progress, setProgress] = useState<Record<string, number>>({});
@@ -58,11 +62,13 @@ export function useSending({
   const mobile = useRef(mobileData);
   const sent = useRef(onSent);
   const kept = useRef(keptOnPhone);
+  const holds = useRef(held);
   /** The recordings whose transcripts are being looked at. */
   const settling = useRef(new Set<string>());
   useEffect(() => {
     sent.current = onSent;
     kept.current = keptOnPhone;
+    holds.current = held;
   });
   const [wake, setWake] = useState(0);
   const allowed = useAiAllowed();
@@ -143,7 +149,11 @@ export function useSending({
     try {
       for (;;) {
         const entry = current.current.find(
-          (one) => !one.refused && one.next <= Date.now() && !arrived(one),
+          (one) =>
+            !one.refused &&
+            one.next <= Date.now() &&
+            !arrived(one) &&
+            !holds.current(one.local),
         );
         if (!entry) {
           setWaiting(null);
@@ -212,7 +222,8 @@ export function useSending({
   useEffect(() => {
     if (!recordings) return;
     for (const entry of current.current)
-      if (arrived(entry) && !failedRemotes(entry).length)
+      // Another account's list says nothing about a held one.
+      if (arrived(entry) && !failedRemotes(entry).length && !holds.current(entry.local))
         void settle(entry, recordings);
   }, [queue, recordings, settle]);
 
@@ -220,7 +231,10 @@ export function useSending({
   useEffect(() => {
     void run();
     const later = current.current
-      .filter((entry) => !entry.refused && entry.next > Date.now())
+      .filter(
+        (entry) =>
+          !entry.refused && entry.next > Date.now() && !holds.current(entry.local),
+      )
       .map((entry) => entry.next);
     const again = () => setWake((n) => n + 1);
     const timer = later.length
@@ -250,6 +264,9 @@ export function useSending({
       setMobileDataState(on);
       setWake((n) => n + 1);
     },
+    /** Takes a recording off the list, as it was never put on its way. */
+    forget: (local: string) =>
+      setQueue((list) => list.filter((entry) => entry.local !== local)),
     /** Puts a recording on its way, or back on it with new details. */
     send: async (
       recording: PhoneRecording,

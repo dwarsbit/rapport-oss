@@ -43,8 +43,10 @@ const KINDS = new Map<string, ShapeKind>(
 export const kindName = (style: Style): string =>
   style.get("shape") ?? style.get(KIND) ?? "";
 
+/** All of it is a picture. A box with a text can have a small one in it as well. */
 export const isPicture = (style: Style): boolean =>
-  kindName(style) === "image" || style.has("image");
+  kindName(style) === "image" ||
+  (style.has("image") && !["label", "swimlane"].includes(kindName(style)));
 /** A box with a title along one side. */
 export const isLane = (style: Style): boolean =>
   /^(?:swimlane|table)$/.test(kindName(style));

@@ -1,11 +1,19 @@
-mod account;
-mod crash;
-mod links;
-mod notify;
 mod upload;
+
+use scholarkit_tauri::{account, crash, links, push};
+
+/// Which app this is, for the code the Scholarkit apps share (packages/tauri-shared).
+const APP: scholarkit_tauri::App = scholarkit_tauri::App {
+    name: "Rapport",
+    key: "rapport",
+    version: env!("CARGO_PKG_VERSION"),
+    slow: &[],
+    zotero: false,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    scholarkit_tauri::start(APP);
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -16,6 +24,7 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_iap::init())
+        .plugin(tauri_plugin_haptics::init())
         .plugin(tauri_plugin_notifications::init());
 
     builder
@@ -34,9 +43,9 @@ pub fn run() {
             account::account_sign_out,
             account::server_request,
             links::open_in_browser,
-            notify::notify_permission,
-            notify::push_token,
-            notify::push_stop,
+            push::notify_permission,
+            push::push_token,
+            push::push_stop,
             upload::asset_read,
             upload::upload_audio,
             upload::import_chunk,

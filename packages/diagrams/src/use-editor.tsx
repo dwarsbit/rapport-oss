@@ -1,6 +1,7 @@
 import { t } from "@scholarkit/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { DiagramDialog } from "./DiagramDialog";
+import type { ProjectPictures } from "./editor/PictureMenu";
 import { diagramName } from "./svg";
 
 /** What the diagram editor needs from an app's project. */
@@ -9,6 +10,8 @@ export interface DiagramFiles {
   read: (path: string) => Promise<string>;
   /** Keeps a diagram's file: at `path`, or as a new file named after `name`. Gives its path. */
   save: (path: string | null, svg: string, name: string) => Promise<string>;
+  /** The project's pictures, to put in a diagram. */
+  pictures?: ProjectPictures;
   /** The first name of someone else who has the diagram open in the editor now. */
   editing?: (path: string) => string | null;
   /** Tells the others which diagram is open here; null once it closes. */
@@ -97,6 +100,7 @@ export function useDiagramEditor(files: DiagramFiles): {
         name={open.path ? diagramName(open.path) : t("Diagram")}
         source={open.source}
         editing={open.path ? (files.editing?.(open.path) ?? null) : null}
+        pictures={files.pictures}
         onSave={save}
         onClose={close}
       />

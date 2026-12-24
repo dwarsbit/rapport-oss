@@ -808,14 +808,15 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-/* Above the button: the dialog has its room there. */
+/* useAnchoredMenu places it, over the dialog's edge. This place is for a browser that can't. */
 .download-menu {
   position: absolute;
   z-index: 1;
-  right: -8px;
-  bottom: calc(100% + 6px);
+  top: calc(100% + 6px);
+  right: 0;
   width: 262px;
   padding: 5px;
+  border: 0;
   border-radius: 10px;
   background: var(--popover, var(--card));
   color: var(--popover-foreground, var(--card-foreground));

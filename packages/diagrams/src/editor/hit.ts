@@ -7,8 +7,10 @@ import {
   pointsOn,
   touches,
 } from "../geometry";
+import { labelAt } from "../labels";
 import {
   isArrow,
+  isPicture,
   isShape,
   type Box,
   type Drawing,
@@ -18,7 +20,7 @@ import {
 } from "../model";
 import { paintOf } from "../paint";
 import { boundsOf, drawnArrow, shapesOf } from "../scene";
-import { outline, textIn } from "../shapes";
+import { outline, outlineOfShape, textIn } from "../shapes";
 import { sizeOf } from "../text";
 
 /** Whether a point is inside an outline. */
@@ -41,7 +43,7 @@ const near = (points: readonly Point[], point: Point, most: number, closed: bool
 const onText = (shape: Shape, point: Point) => {
   const { lines, box } = textIn(shape);
   if (!lines.length) return false;
-  const { width } = sizeOf(lines, shape.size);
+  const { width } = sizeOf(lines);
   const free = box.width - width;
   const align = shape.kind === "brace" ? "right" : shape.align;
   const x = box.x + (align === "left" ? 0 : align === "right" ? free : free / 2);
@@ -49,9 +51,10 @@ const onText = (shape: Shape, point: Point) => {
 };
 
 const seeThrough = ({ kind, color }: Shape) =>
-  kind === "brace" ||
-  (kind === "frame" && color === "white") ||
-  paintOf(color).fill === null;
+  kind !== "picture" &&
+  (kind === "brace" ||
+    (kind === "frame" && color === "white") ||
+    paintOf(color).fill === null);
 
 /** `on` is on the item itself; `in` is inside a shape you can see through. */
 function touch(
@@ -65,9 +68,12 @@ function touch(
     if (item.text.length && holds(label, point)) return "on";
     return near(pointsOn(pieces), point, most, false) ? "on" : null;
   }
+  // The caption and the labels are outside its box.
+  if (isPicture(item) && (onText(item, point) || labelAt(item, point, most)))
+    return "on";
   if (!holds(grown(item, most), point)) return null;
   if (item.kind === "text") return "on";
-  const { edge, open } = outline(item.kind, item);
+  const { edge, open } = outlineOfShape(item);
   const points = outlineOf(edge);
   if (near(points, point, most, !open) || onText(item, point)) return "on";
   if (item.kind === "brace") return "in";
@@ -95,7 +101,7 @@ export function shapeAt(drawing: Drawing, point: Point, most: number): Shape | n
   const holding = all.filter((shape) => {
     if (!holds(grown(shape, most), point)) return false;
     if (shape.kind === "text" || shape.kind === "brace") return true;
-    const points = outlineOf(outline(shape.kind, shape).edge);
+    const points = outlineOf(outlineOfShape(shape).edge);
     return within(points, point) || near(points, point, most, true);
   });
   return (

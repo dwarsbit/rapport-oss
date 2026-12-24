@@ -1,12 +1,33 @@
-import { memo, type ReactNode } from "react";
+import { memo, useId, type ReactNode } from "react";
 import { FAMILIES } from "../text";
 import { isBold, isItalic } from "../fonts";
 import { pathData } from "../geometry";
-import type { Item, Shape } from "../model";
-import { marksOf, type Mark } from "../scene";
+import { wholeBox } from "../crop";
+import { isPicture, type Item, type Shape } from "../model";
+import { marksOf, type Mark, type Part } from "../scene";
 
 /** One mark on the screen, drawn as picture.ts writes it in a file. */
 function MarkView({ mark }: { mark: Mark }): ReactNode {
+  const id = useId();
+  if (mark.is === "picture") {
+    const { picture, whole, edge } = mark;
+    const cut = picture.crop !== null || picture.mask !== "rectangle";
+    return (
+      <>
+        {cut && (
+          <clipPath id={id}>
+            <path d={pathData(edge)} />
+          </clipPath>
+        )}
+        <image
+          {...whole}
+          href={picture.src}
+          preserveAspectRatio="none"
+          clipPath={cut ? `url(#${id})` : undefined}
+        />
+      </>
+    );
+  }
   if (mark.is === "path") {
     const { path, fill, line, width, dash } = mark;
     return (
@@ -56,17 +77,45 @@ export const ItemView = memo(function ItemView({
   to,
   dark,
   typing,
+  cropping,
 }: {
   item: Item;
   from: Shape | undefined;
   to: Shape | undefined;
   dark: boolean;
-  /** Its text is in the field over the sheet. */
-  typing: boolean;
+  /** Which of its texts is in the field over the sheet. */
+  typing: Part | null;
+  /** All of the picture shows, faint around the part that is kept. */
+  cropping: boolean;
 }) {
   const shapes = new Map(
     [from, to].flatMap((shape) => (shape ? [[shape.id, shape]] : [])),
   );
-  const marks = marksOf(item, shapes, dark);
-  return <Marks marks={typing ? marks.filter(({ is }) => is !== "text") : marks} />;
+  // Around the whole picture, there is no place for its words.
+  const shown =
+    cropping && isPicture(item)
+      ? { ...item, text: [], picture: { ...item.picture, labels: [], letter: "" } }
+      : item;
+  const marks = marksOf(shown, shapes, dark);
+  const kept =
+    typing === null
+      ? marks
+      : marks.filter(
+          (mark) =>
+            !(mark.is === "text" && mark.of === typing) &&
+            !(mark.is === "path" && mark.written === typing),
+        );
+  return (
+    <>
+      {cropping && isPicture(item) && (
+        <image
+          {...wholeBox(item)}
+          href={item.picture.src}
+          preserveAspectRatio="none"
+          opacity={0.38}
+        />
+      )}
+      <Marks marks={kept} />
+    </>
+  );
 });

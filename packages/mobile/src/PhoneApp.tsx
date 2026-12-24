@@ -9,22 +9,33 @@ import {
 } from "react";
 import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
-import { ServerError, type Account } from "@scholarkit/editor/lib/account";
+import {
+  onNotSignedIn,
+  ServerError,
+  type Account,
+} from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
 import { setAiAllowed } from "./ai-consent";
 import {
   forgetAccount,
   keepAccount,
+  keepOwner,
   keepProjects,
   keptAccount,
+  keptOwner,
   keptProjects,
 } from "./kept";
 import { watchKeyboard } from "./keyboard";
+import { Toasts } from "./Toast";
+import { watchTouch } from "./touch";
+import { watchScrolled } from "./scrolled";
+import { PhoneSkeleton } from "./Skeleton";
 import { isOnline, subscribeOnline } from "./online";
 import { ProjectList, type ListWords, type Resume } from "./ProjectList";
 import { Sheet } from "./Sheet";
 import { clearCopies, sendCopies, type KeptCopies } from "./sign-out";
 import { SignInScreen } from "./SignInScreen";
+import { Stack, type StackScreen } from "./Stack";
 import { UpdateRequired } from "./UpdateRequired";
 import { needsUpdate } from "./version";
 
@@ -143,9 +154,31 @@ function usePhoneStart(
   side: Omit<PhoneAccount, "projects">,
   version: string,
   onStart?: () => void,
+  /** Clears what the phone kept for the account before, when another one signs in. */
+  clearOthers?: () => Promise<void>,
 ) {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [tooOld, setTooOld] = useState(false);
+  /** The sign-in ended while the app was open: the sign-in screen says so. */
+  const [ended, setEnded] = useState(false);
+
+  /**
+   * The account that is signed in. What the phone still holds is the last account's: its copies
+   * and its yes to AI. The same account finds them again; another one starts without them. With
+   * no account on record, a sign-in that was already on the phone (`fresh` false) goes on with
+   * what is there, and a new sign-in starts clean.
+   */
+  const take = async (me: Account, fresh: boolean) => {
+    const owner = keptOwner();
+    if (owner ? owner !== me.id : fresh) {
+      await clearOthers?.();
+      setAiAllowed(false);
+    }
+    keepOwner(me.id);
+    keepAccount(me);
+    setEnded(false);
+    setAccount(me);
+  };
 
   // An app the server no longer works with asks for the update first.
   useEffect(() => {
@@ -156,6 +189,8 @@ function usePhoneStart(
   }, []);
 
   useEffect(watchKeyboard, []);
+  useEffect(watchTouch, []);
+  useEffect(watchScrolled, []);
 
   // The server hasn't confirmed the account yet: it is asked again once there is a connection.
   const unconfirmed = useRef(true);
@@ -170,9 +205,9 @@ function usePhoneStart(
       return;
     }
     unconfirmed.current = false;
-    if (me) keepAccount(me);
-    else forgetAccount();
-    setAccount(me);
+    if (me) return take(me, false);
+    forgetAccount();
+    setAccount(null);
   });
   useEffect(() => {
     const check = () => void confirm().catch(() => setAccount(null));
@@ -181,7 +216,17 @@ function usePhoneStart(
     return () => window.removeEventListener("online", check);
   }, []);
 
-  return { account, setAccount, tooOld };
+  // The server no longer knows the sign-in: the sign-in screen shows at once, and says why.
+  // What was changed on the phone stays, for when the same account is back.
+  const signedOut = useEffectEvent(async () => {
+    if (!account || (await side.signedIn())) return;
+    forgetAccount();
+    setEnded(true);
+    setAccount(null);
+  });
+  useEffect(() => onNotSignedIn(() => void signedOut().catch(() => {})), []);
+
+  return { account, setAccount, take, ended, tooOld };
 }
 
 /** What shows before the app itself: loading, the update screen or sign-in; null once signed in. */
@@ -197,7 +242,7 @@ function startScreen(
     account: Omit<PhoneAccount, "projects">;
     words: Pick<PhoneAppProps["words"], "tagline" | "accountLine" | "opening">;
   },
-  { account, setAccount, tooOld }: ReturnType<typeof usePhoneStart>,
+  { account, take, ended, tooOld }: ReturnType<typeof usePhoneStart>,
 ): ReactNode {
   if (account === undefined)
     return <AppLoading mark={loadingIcon} status={words.opening} />;
@@ -209,11 +254,14 @@ function startScreen(
         name={name}
         tagline={words.tagline}
         accountLine={words.accountLine}
-        signIn={async (create) => {
-          const me = await side.signIn(create);
-          keepAccount(me);
-          setAccount(me);
-        }}
+        notice={
+          ended
+            ? t(
+                "Your sign-in ended. Sign in again to go on. What you changed on this phone is still here.",
+              )
+            : null
+        }
+        signIn={async (create) => take(await side.signIn(create), true)}
         cancel={() => side.cancelSignIn()}
       />
     );
@@ -266,7 +314,7 @@ export function PhoneApp(props: PhoneAppProps) {
     onStart,
     children,
   } = props;
-  const start = usePhoneStart(side, version, onStart);
+  const start = usePhoneStart(side, version, onStart, () => clearCopies(kept));
   const { account, setAccount } = start;
   const accountId = account?.id;
   // With whose they are: an answer that comes after signing out isn't shown to the next account.
@@ -368,36 +416,31 @@ export function PhoneApp(props: PhoneAppProps) {
 
   const before = startScreen(props, start);
   if (before || !account) return before;
-  const unsent = left && (
-    <UnsentSheet projects={left} onStay={() => setLeft(null)} onSignOut={signOutNow} />
+  const unsent = (
+    <>
+      {left && (
+        <UnsentSheet
+          projects={left}
+          onStay={() => setLeft(null)}
+          onSignOut={signOutNow}
+        />
+      )}
+      <Toasts />
+    </>
   );
-  if (open)
+  // The list is on its way: its shape, with rows that fill in.
+  if (!projects && !open && !problem)
     return (
-      <>
-        <Opened key={open.project.id}>
-          {children({
-            project: open.project,
-            place: open.place,
-            account,
-            onHome: goHome,
-            onGone: () => {
-              change((list) => list.filter(({ id }) => id !== open.project.id));
-              goHome();
-            },
-            onSignOut: signOut,
-            onPlan,
-          })}
-        </Opened>
-        {unsent}
-      </>
+      <PhoneSkeleton
+        icon={icon}
+        place={name}
+        title={words.title}
+        status={words.openingList}
+      />
     );
-  if (!projects)
+  if (!projects && !open)
     return (
-      <AppLoading
-        mark={loadingIcon}
-        failed={Boolean(problem)}
-        status={problem ?? words.openingList}
-      >
+      <AppLoading mark={loadingIcon} failed status={problem ?? words.openingList}>
         <button
           type="button"
           className="phone-link"
@@ -413,30 +456,58 @@ export function PhoneApp(props: PhoneAppProps) {
         </button>
       </AppLoading>
     );
+  // The list stays under the open project, as it was: going back finds it there.
+  const screens: StackScreen[] = [];
+  if (projects)
+    screens.push({
+      key: "list",
+      node: (
+        <>
+          <ProjectList
+            name={name}
+            icon={icon}
+            tile={tile}
+            words={words}
+            projects={projects}
+            resume={resume?.()}
+            offline={!online || unreached}
+            problem={problem}
+            menu={menu({ account, onSignOut: signOut, onPlan })}
+            onOpen={openProject}
+            onNew={() => setAdding(true)}
+            onRefresh={online ? load : undefined}
+          />
+          {adding &&
+            newProject({
+              onMade: (project) => {
+                setAdding(false);
+                change((list) => [project, ...list]);
+                openProject(project);
+              },
+              onClose: () => setAdding(false),
+            })}
+        </>
+      ),
+    });
+  if (open)
+    screens.push({
+      key: `project:${open.project.id}`,
+      node: children({
+        project: open.project,
+        place: open.place,
+        account,
+        onHome: goHome,
+        onGone: () => {
+          change((list) => list.filter(({ id }) => id !== open.project.id));
+          goHome();
+        },
+        onSignOut: signOut,
+        onPlan,
+      }),
+    });
   return (
     <>
-      <ProjectList
-        name={name}
-        icon={icon}
-        tile={tile}
-        words={words}
-        projects={projects}
-        resume={resume?.()}
-        offline={!online || unreached}
-        problem={problem}
-        menu={menu({ account, onSignOut: signOut, onPlan })}
-        onOpen={openProject}
-        onNew={() => setAdding(true)}
-      />
-      {adding &&
-        newProject({
-          onMade: (project) => {
-            setAdding(false);
-            change((list) => [project, ...list]);
-            openProject(project);
-          },
-          onClose: () => setAdding(false),
-        })}
+      <Stack screens={screens} onBack={goHome} />
       {unsent}
     </>
   );
@@ -496,11 +567,6 @@ export function UnsentSheet({
   );
 }
 
-/** Keyed by the project, so opening another starts afresh. */
-function Opened({ children }: { children: ReactNode }) {
-  return <>{children}</>;
-}
-
 export interface PhoneAccountAppProps extends Pick<
   PhoneAppProps,
   "name" | "icon" | "loadingIcon" | "version" | "openStore" | "onStart"
@@ -532,6 +598,7 @@ export function PhoneAccountApp(props: PhoneAccountAppProps) {
           setAccount(null);
         },
       })}
+      <Toasts />
     </>
   );
 }

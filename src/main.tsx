@@ -7,7 +7,7 @@ import { startMonitoring } from "./lib/monitoring";
 import "./index.css";
 // Light, Dark or the system's, from Settings, before the first paint.
 import "./lib/theme";
-import { ContextMenuHost } from "@scholarkit/menu";
+import { ContextMenuHost, TooltipHost } from "@scholarkit/menu";
 import { isPhone } from "@scholarkit/mobile/phone";
 
 // After a deploy, an open page can ask for a code file that only the other version has. Reload
@@ -44,6 +44,7 @@ async function start() {
     <React.StrictMode>
       <App />
       <ContextMenuHost />
+      <TooltipHost />
       {newVersion && <NewVersionCard watcher={newVersion} />}
     </React.StrictMode>,
   );

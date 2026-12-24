@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- **Phone app**: every button, row and tab shows that you pressed it, and your phone gives a tap when you start or stop a recording, add a mark or switch tabs.
+- **Phone app**: a short message at the foot of the screen confirms that your recording is being sent. **Mark as checked** shows that it is saving.
+- **Phone app**: a recording slides in when you open it to check and slides out when you go back, and the list is where you left it. On an iPhone, swipe from the left edge to go back.
+- **Phone app**: on Android, the Back button goes back one screen or closes the sheet that is open. It left Rapport.
+- **Phone app**: a sheet slides away when it closes, and you can drag it down by its handle. Each tab keeps its place while you look at another.
+- **Phone app**: the ring around the record button moves slowly while it waits, and the screen fades over when a recording starts or stops. Both stand still when your phone asks for less motion.
+- **Phone app**: a line shows under the header once the list under it is scrolled. On Android, the screen while Rapport starts has Rapport's own background, in light and dark.
+- **Phone app**: when your sign-in ends while Rapport is open, the sign-in screen shows right away and says so. Requests failed one by one until you opened the app again. What you changed on the phone is still there once you sign in again.
+- **Phone app**: when another account signs in on the phone, it is asked about AI itself.
+- **Phone app**: ending the phone's session from your account page, or with a new password, also stops the notifications on that phone.
+- **Phone app**: a recording made while another account was signed in on the phone waits. It shows as **Recorded with another account**: tap it to send it with your account, or to delete it. It was sent to the account that signed in next.
+- **Tooltips**: the name of a button now shows in Rapport's own style, sooner than the grey one of your system, and also when you reach the button with **Tab**.
+- **App list**: a line sets the smaller apps, from Rapport on, apart in the list behind Rapport's icon.
+
 ## 0.4.0 (2026-12-24)
 
 - **App list**: the list behind Rapport's icon at the top left has Automata, Figure and Logic too.

@@ -1,5 +1,5 @@
-//! The Scholarkit account: Rapport's phone app signs in to the Scholarkit server
-//! (api.scholarkit.app) with the same account as Binder, Cursive and Waypoint.
+//! The Scholarkit account: each app signs in to the Scholarkit server
+//! (api.scholarkit.app) with the same account.
 //!
 //! Sign-in follows RFC 8252: the app listens on a random loopback port,
 //! opens the server's /desktop/authorize page in the browser with a
@@ -10,11 +10,10 @@
 //! asks for the server through `server_request`, which adds the token.
 //! Signing out revokes the token on the server.
 //!
-//! This is Binder's sign-in (`apps/binder/src-tauri/src/account.rs`,
-//! itself the Polemic editor's); the server can't tell the apps apart
-//! except by `client=rapport` on the authorize page, which names Rapport
-//! there. The phone signs in through `mobile`; the desktop part is kept so
-//! the crate builds and tests on a computer.
+//! The server can't tell the apps apart except by `client=<key>` on the
+//! authorize page, which names the app there. What differs per app comes
+//! from `crate::app()`: its name, its key and the requests that take long.
+//! The sign-in began as the Polemic editor's.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -26,6 +25,8 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use crate::app;
 
 pub const DEFAULT_SERVER: &str = "https://api.scholarkit.app";
 
@@ -68,14 +69,14 @@ pub trait Store {
     fn delete(&self) -> Result<(), String>;
 }
 
-/// The system's credential store, under the service "rapport". On Android, the
+/// The system's credential store, under the app's key as the service. On Android, the
 /// app's preferences, encrypted by the Keystore (see `mobile`).
 pub struct OsStore;
 
 #[cfg(not(target_os = "android"))]
 impl OsStore {
     fn entry(&self) -> Result<keyring::Entry, String> {
-        keyring::Entry::new("rapport", "account").map_err(|e| e.to_string())
+        keyring::Entry::new(app().key, "account").map_err(|e| e.to_string())
     }
 }
 
@@ -127,16 +128,18 @@ pub fn normalize_server(input: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-/// The server Rapport talks to: `RAPPORT_SERVER` when set, for a
-/// self-hosted server or one under development.
+/// The server the app talks to: `<KEY>_SERVER` when set (`BINDER_SERVER`),
+/// for a self-hosted server or one under development.
 pub fn server() -> Result<String, String> {
-    normalize_server(&std::env::var("RAPPORT_SERVER").unwrap_or_default())
+    let name = format!("{}_SERVER", app().key.to_ascii_uppercase());
+    normalize_server(&std::env::var(name).unwrap_or_default())
 }
 
-pub(crate) fn client() -> Result<reqwest::Client, String> {
+/// A client for the server, named after the app and its version.
+pub fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .timeout(HTTP_TIMEOUT)
-        .user_agent(concat!("Rapport/", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("{}/{}", app().name, app().version))
         .build()
         .map_err(|e| e.to_string())
 }
@@ -167,7 +170,7 @@ pub fn authorize_url(
         .append_pair("code_challenge_method", "S256")
         .append_pair("redirect_uri", redirect_uri)
         .append_pair("state", state)
-        .append_pair("client", "rapport");
+        .append_pair("client", app().key);
     if create {
         query.append_pair("prompt", "create");
     }
@@ -193,7 +196,7 @@ fn device_name() -> Option<String> {
         return None;
     }
     let short: String = name.chars().take(80).collect();
-    Some(format!("{short}, Rapport"))
+    Some(format!("{short}, {}", app().name))
 }
 
 /// What the browser brought back to the loopback address.
@@ -319,7 +322,7 @@ fn wait_for_code(
                     "200 OK",
                     &page(
                         "You're signed in",
-                        "Return to Rapport. You can close this tab.",
+                        &format!("Return to {}. You can close this tab.", app().name),
                     ),
                 );
                 return Ok(code);
@@ -330,7 +333,7 @@ fn wait_for_code(
                     "200 OK",
                     &page(
                         "Sign-in cancelled",
-                        "Rapport was not signed in. You can close this tab.",
+                        &format!("{} was not signed in. You can close this tab.", app().name),
                     ),
                 );
                 return Err("Sign-in cancelled in the browser".into());
@@ -340,7 +343,8 @@ fn wait_for_code(
     }
 }
 
-pub(crate) async fn error_message(response: reqwest::Response) -> String {
+/// What the server said went wrong, or its status when it didn't say.
+pub async fn error_message(response: reqwest::Response) -> String {
     let status = response.status();
     match response.json::<ErrorResponse>().await {
         Ok(body) => body.message,
@@ -436,7 +440,7 @@ fn load(store: &impl Store) -> Option<Credential> {
 
 /// The stored token for `server`; None when signed out or signed in
 /// to another server.
-pub(crate) fn token_with(server: &str, store: &impl Store) -> Option<String> {
+pub fn token_with(server: &str, store: &impl Store) -> Option<String> {
     load(store)
         .filter(|credential| credential.server == server)
         .map(|credential| credential.token)
@@ -467,10 +471,25 @@ pub struct Answer {
     pub body: String,
 }
 
-/// Only the API is reachable through `server_request`, and only with
-/// the methods Rapport uses.
-pub fn check_request(method: &str, path: &str) -> Result<reqwest::Method, String> {
+/// Whether `path` names something under the server's `/api/`, read the way the request
+/// reads it: the address is parsed first, so dots count however they are written.
+fn stays_in_api(path: &str) -> bool {
     if !path.starts_with("/api/") || path.contains("..") || path.contains('\\') {
+        return false;
+    }
+    let Ok(url) = url::Url::parse(&format!("https://server.invalid{path}")) else {
+        return false;
+    };
+    url.host_str() == Some("server.invalid")
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.path().starts_with("/api/")
+}
+
+/// Only the API is reachable through `server_request`, and only with
+/// the methods the apps use.
+pub fn check_request(method: &str, path: &str) -> Result<reqwest::Method, String> {
+    if !stays_in_api(path) {
         return Err("only the server's API can be asked".into());
     }
     match method {
@@ -503,6 +522,9 @@ pub async fn request_with(
     let mut request = client()?
         .request(method, format!("{server}{path}"))
         .bearer_auth(&token);
+    if let Some((_, seconds)) = app().slow.iter().find(|(slow, _)| *slow == path) {
+        request = request.timeout(Duration::from_secs(*seconds));
+    }
     if let Some(json) = json {
         request = request
             .header("content-type", "application/json")
@@ -531,7 +553,7 @@ pub async fn request_with(
 }
 
 /// Forgets the stored token, as after a 401.
-pub(crate) fn forget_token() -> Result<(), String> {
+pub fn forget_token() -> Result<(), String> {
     OsStore.delete()
 }
 
@@ -601,8 +623,11 @@ pub mod mobile {
     use std::sync::mpsc;
     use tauri::Manager;
 
-    /// Where the server sends the browser back to: the app's own scheme, its id reversed.
-    pub const REDIRECT_URI: &str = "com.dwarsbit.rapport:/callback";
+    /// Where the server sends the browser back to: the app's own scheme, its id reversed
+    /// (`com.dwarsbit.binder:/callback`).
+    pub fn redirect_uri() -> String {
+        format!("com.dwarsbit.{}:{CALLBACK_PATH}", app().key)
+    }
 
     /// The running sign-in's state and where to hand the address the app was opened with.
     static WAITING: Mutex<Option<(String, mpsc::Sender<Callback>)>> = Mutex::new(None);
@@ -633,7 +658,7 @@ pub mod mobile {
         let Some((state, sender)) = waiting.as_ref() else {
             return;
         };
-        if format!("{}:{}", url.scheme(), url.path()) != REDIRECT_URI {
+        if format!("{}:{}", url.scheme(), url.path()) != redirect_uri() {
             return;
         }
         let callback = parse_query(url.path(), url.query().unwrap_or(""), state);
@@ -651,13 +676,14 @@ pub mod mobile {
     ) -> Result<AccountUser, String> {
         let verifier = random_token(32)?;
         let state = random_token(16)?;
+        let redirect_uri = redirect_uri();
         let (sender, receiver) = mpsc::channel();
         *WAITING.lock().unwrap() = Some((state.clone(), sender));
         let result = async {
             open(&authorize_url(
                 server,
                 &code_challenge(&verifier),
-                REDIRECT_URI,
+                &redirect_uri,
                 &state,
                 create,
             ))?;
@@ -682,7 +708,7 @@ pub mod mobile {
             })
             .await
             .map_err(|e| e.to_string())??;
-            exchange(server, store, &code, &verifier, REDIRECT_URI).await
+            exchange(server, store, &code, &verifier, &redirect_uri).await
         }
         .await;
         *WAITING.lock().unwrap() = None;
@@ -712,7 +738,7 @@ pub mod mobile {
             opened => opened,
         };
         store
-            .and_then(|store| store.build("rapport", "account", None))
+            .and_then(|store| store.build(app().key, "account", None))
             .map_err(|e| e.to_string())
     }
 
@@ -801,7 +827,7 @@ mod tests {
         assert_eq!(
             url,
             "https://api.scholarkit.app/desktop/authorize?code_challenge=abc&code_challenge_method=S256\
-             &redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2Fcallback&state=state123&client=rapport&prompt=create"
+             &redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2Fcallback&state=state123&client=binder&prompt=create"
         );
     }
 
@@ -853,6 +879,20 @@ mod tests {
         assert!(check_request("POST", "/api/projects/abc/document/update").is_ok());
         assert!(check_request("GET", "/account").is_err());
         assert!(check_request("GET", "/api/../account").is_err());
+        // Dots count however they are written.
+        for path in [
+            "/api/%2e%2e/account",
+            "/api/%2E%2E/account",
+            "/api/.%2e/account",
+            "/api/%2e./account",
+            "/api/x/%2e%2e/%2e%2e/account",
+            "/api/%2e%2e",
+            "/api/\t../account",
+            "/api\\..\\account",
+        ] {
+            assert!(check_request("GET", path).is_err(), "{path}");
+        }
+        assert!(check_request("GET", "/api/files/a%20b.pdf?name=a.b").is_ok());
         assert!(check_request("PUT", "/api/projects/abc/learners/u1/grade").is_ok());
         assert!(check_request("TRACE", "/api/me").is_err());
         assert!(check_request("GET", "https://evil.example/api/me").is_err());

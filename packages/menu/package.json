@@ -2,7 +2,7 @@
   "name": "@scholarkit/menu",
   "version": "0.1.0",
   "private": true,
-  "description": "The right-click menu of every app: rows, blocks and text, by mouse, keyboard and touch.",
+  "description": "The right-click menu of every app: rows, blocks and text, by mouse, keyboard and touch. And the tooltip.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [

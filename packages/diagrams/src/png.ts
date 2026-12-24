@@ -1,6 +1,8 @@
 import { cssFont, showFonts } from "./fonts";
+import { readyFor } from "./formula";
 import { pathData } from "./geometry";
 import type { Drawing } from "./model";
+import { imageOf } from "./pixels";
 import { sceneOf } from "./scene";
 
 /** Three times its size, so it is sharp on a slide. */
@@ -19,6 +21,7 @@ export const pngScale = (width: number, height: number, scale = SCALE): number =
 
 /** The diagram on white, in pixels. */
 export async function toCanvas(drawing: Drawing): Promise<HTMLCanvasElement> {
+  await readyFor(drawing);
   const { box, marks } = sceneOf(drawing);
   showFonts();
   await Promise.all(
@@ -42,8 +45,24 @@ export async function toCanvas(drawing: Drawing): Promise<HTMLCanvasElement> {
   context.translate(-box.x, -box.y);
   context.lineJoin = "round";
   context.fontKerning = "none";
+  const images = new Map(
+    await Promise.all(
+      marks.flatMap((mark) =>
+        mark.is === "picture"
+          ? [imageOf(mark.picture.src).then((image) => [mark, image] as const)]
+          : [],
+      ),
+    ),
+  );
   for (const mark of marks) {
-    if (mark.is === "path") {
+    if (mark.is === "picture") {
+      const { x, y, width, height } = mark.whole;
+      context.save();
+      context.imageSmoothingQuality = "high";
+      context.clip(new Path2D(pathData(mark.edge)));
+      context.drawImage(images.get(mark)!, x, y, width, height);
+      context.restore();
+    } else if (mark.is === "path") {
       const path = new Path2D(pathData(mark.path));
       if (mark.fill) {
         context.fillStyle = mark.fill;

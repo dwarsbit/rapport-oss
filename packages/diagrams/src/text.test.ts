@@ -22,6 +22,20 @@ it("keeps spaces at the start of a line someone started", () => {
   expect(lay("abcde fgh")).toEqual(["abcde", "fgh"]);
 });
 
+it("makes small letters smaller, on the same line", () => {
+  const size = (small?: "up" | "down") =>
+    layOut([{ text: "x" }, { text: "2", ...(small ? { small } : {}) }], "sans", 20)[0]!;
+  const [plain, raised] = [size(), size("up")];
+  expect(plain.pieces).toHaveLength(1);
+  expect(raised.pieces.map(({ text, small }) => [text, small])).toEqual([
+    ["x", undefined],
+    ["2", "up"],
+  ]);
+  const [x, two] = raised.pieces;
+  expect(two!.width).toBeCloseTo((plain.width - x!.width) * 0.7);
+  expect(raised.width).toBeCloseTo(x!.width + two!.width);
+});
+
 it("finds a font for every sign", () => {
   const [line] = layOut(
     [{ text: "η² ≤ " }, { text: "p", italic: true }, { text: "∈研" }],
@@ -35,5 +49,5 @@ it("finds a font for every sign", () => {
     ["∈", "signs", "regular"],
     ["研", null, "regular"],
   ]);
-  expect(sizeOf([line!, line!], 10).height).toBe(28);
+  expect(sizeOf([line!, line!]).height).toBe(28);
 });

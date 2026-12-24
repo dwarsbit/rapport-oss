@@ -42,10 +42,11 @@ import {
   readColor,
   uprightOf,
 } from "./look";
+import { readClip, type Asked } from "./pictures";
 
 /** What we draw in another way than the file asks for, or not at all. */
 export const DIFFERENCES = [
-  /** A picture or icon: a dashed box keeps its place. */
+  /** A picture or icon that isn't in the file: a dashed box keeps its place. */
   "picture",
   /** A shape we don't have: a rectangle. */
   "shape",
@@ -53,7 +54,7 @@ export const DIFFERENCES = [
   "turned",
   /** The closest arrowhead we have. */
   "arrowhead",
-  /** A color, a size or small letters inside a text: the words are the same. */
+  /** A color or a size inside a text: the words are the same. */
   "text",
   /** A shadow, a gradient, a color you can see through. */
   "effect",
@@ -77,6 +78,8 @@ export interface Page {
   name: string;
   drawing: Drawing;
   differences: Difference[];
+  /** The pictures whose pixels aren't read yet, by the dashed box that keeps their place. */
+  pictures: ReadonlyMap<string, Asked>;
 }
 
 /** More groups in each other than anyone makes: only a damaged file has them. */
@@ -110,6 +113,8 @@ export function readPage(name: string, model: Element): Page {
     if (item) one.items.add(item.id);
     found.set(what, one);
   };
+
+  const pictures = new Map<string, Asked>();
 
   /* ---------- Shapes ---------- */
 
@@ -156,7 +161,7 @@ export function readPage(name: string, model: Element): Page {
   ): Shape {
     const { style } = placed.cell;
     const { font, size, groups } = lookOf(placed);
-    const { height } = sizeOf(layOut(runs, font, size, box.width), size);
+    const { height } = sizeOf(layOut(runs, font, size, box.width));
     const at = uprightOf(style);
     const free = box.height - height;
     const y = box.y + (at === "top" ? 0 : at === "bottom" ? free : free / 2);
@@ -200,10 +205,10 @@ export function readPage(name: string, model: Element): Page {
   function itemsFor(box: Box, runs: Run[], placed: Placed): Item[] {
     const { style } = placed.cell;
     if (kindName(style) === "line") return [lineFor(box, placed)];
-    const picture = isPicture(style);
+    if (isPicture(style)) return pictureFor(box, runs, placed);
     const kind = kindOf(style);
     // Without a look of its own, it is only its text, or holds a group together.
-    if (!picture && (kind === "text" || (kind && isUnseen(style)))) {
+    if (!style.has("image") && (kind === "text" || (kind && isUnseen(style)))) {
       if (!runs.length) return [];
       const text = textIn({ ...box, width: Math.max(1, box.width) }, runs, placed, {
         align: alignOf(style, kind === "text" ? "left" : "center"),
@@ -212,7 +217,13 @@ export function readPage(name: string, model: Element): Page {
       return [text];
     }
     if (box.width <= 0 || box.height <= 0) return [];
-    if (isLane(style)) return laneFor(box, runs, placed);
+    if (isLane(style)) {
+      const lane = laneFor(box, runs, placed);
+      if (!style.has("image")) return lane;
+      // Theirs is in the corner of the title.
+      const icon = { ...box, x: box.x + box.width - 16, width: 16, height: 16 };
+      return [...lane, placeFor(icon, placed, true)];
+    }
 
     const look = lookOf(placed);
     const { color, lineWidth } = paintFor(style);
@@ -220,24 +231,28 @@ export function readPage(name: string, model: Element): Page {
       ...look,
       color,
       lineWidth,
-      ...(picture ? { color: "gray", lineWidth: 1, lineStyle: "dashed" } : {}),
     });
-    if (picture) differs("picture", shape);
-    else if (!kind) differs("shape", shape);
+    if (!kind) differs("shape", shape);
     if (isTurned(shape, style, runs.length > 0)) differs("turned", shape);
+    const items = withText(shape, box, runs, placed);
+    // A box with a small picture beside its text.
+    return style.has("image")
+      ? together([...items, placeFor(iconBox(box, style), placed, true)])
+      : items;
+  }
+
+  /** A shape with its text: in it, or as an item of its own where ours can't have it. */
+  function withText(shape: Shape, box: Box, runs: Run[], placed: Placed): Item[] {
+    const { style } = placed.cell;
     if (!runs.length) return [shape];
 
-    const beside = labelBeside(box, style);
-    if (beside) {
-      const above = style.get("verticalLabelPosition") === "top";
-      const text = textIn(beside, runs, placed, { wraps: false });
-      return together([shape, above ? { ...text, y: box.y - text.height } : text]);
-    }
+    const around = textAround(box, runs, placed);
+    if (around) return together([shape, around]);
     const at = uprightOf(style);
     const inner = grown(box, -Math.min(8, box.width / 4, box.height / 4));
     const text = textIn(inner, runs, placed);
     // Ours have their text in the middle, but for a frame: it gets a text of its own.
-    if (at !== "middle" && inner.height - text.height > look.size) {
+    if (at !== "middle" && inner.height - text.height > shape.size) {
       if (at === "top" && shape.kind === "rectangle" && !losesInk(style, shape.color))
         return [{ ...shape, kind: "frame", text: runs, align: alignOf(style) }];
       if (typeof shape.color === "string" || !shape.color.fill)
@@ -248,6 +263,43 @@ export function readPage(name: string, model: Element): Page {
     }
     if (losesInk(style, shape.color)) differs("text", shape);
     return [{ ...shape, text: runs, align: alignOf(style) }];
+  }
+
+  /** A dashed box where a picture comes. */
+  function placeFor(box: Box, placed: Placed, fills: boolean): Shape {
+    const { style } = placed.cell;
+    const shape = newShape("rectangle", box, {
+      color: "gray",
+      lineWidth: 1,
+      lineStyle: "dashed",
+      groups: placed.groups,
+    });
+    const line = readColor(style.get("imageBorder"));
+    pictures.set(shape.id, {
+      src: style.get("image") ?? "",
+      ...readClip(style),
+      fills,
+      border: line ? { line, lineWidth: number(style.get("strokeWidth"), 1) } : null,
+    });
+    differs("picture", shape);
+    return shape;
+  }
+
+  function pictureFor(box: Box, runs: Run[], placed: Placed): Item[] {
+    const { style } = placed.cell;
+    const turned =
+      number(style.get("rotation")) % 360 !== 0 ||
+      ["flipH", "flipV", "imageFlipH", "imageFlipV"].some(
+        (name) => style.get(name) === "1",
+      );
+    const shape = placeFor(box, placed, !turned && style.get("imageAspect") === "0");
+    if (turned) differs("turned", shape);
+    if (readColor(style.get("imageBackground"))) differs("effect", shape);
+    if (!runs.length) return [shape];
+    return together([
+      shape,
+      textAround(box, runs, placed) ?? textIn(box, runs, placed),
+    ]);
   }
 
   const together = (items: Item[]): Item[] => {
@@ -311,6 +363,17 @@ export function readPage(name: string, model: Element): Page {
     const text = textIn(room, runs, placed, { align: "left", wraps: false });
     differs("turned", text);
     return [body, title, { ...text, y: room.y }];
+  }
+
+  /** The text of a label outside its shape; null when it is inside. */
+  function textAround(box: Box, runs: Run[], placed: Placed): Shape | null {
+    const { style } = placed.cell;
+    const beside = labelBeside(box, style);
+    if (!beside) return null;
+    const text = textIn(beside, runs, placed, { wraps: false });
+    return style.get("verticalLabelPosition") === "top"
+      ? { ...text, y: box.y - text.height }
+      : text;
   }
 
   /** The box of a label outside its shape; null when it is inside. */
@@ -427,7 +490,7 @@ export function readPage(name: string, model: Element): Page {
         item = arrow = { ...arrow, ...look, text: runs, labelAt: at };
         if (losesInk(label.style, "white")) differs("text", arrow);
       } else {
-        const { width, height } = sizeOf(layOut(runs, look.font, look.size), look.size);
+        const { width, height } = sizeOf(layOut(runs, look.font, look.size));
         const { x, y } = pointAt(pieces, lengthOfAll(pieces) * at);
         const box = { x: x - width / 2, y: y - height - 3, width, height };
         item = newShape("text", box, {
@@ -549,6 +612,7 @@ export function readPage(name: string, model: Element): Page {
   return {
     name,
     drawing,
+    pictures: new Map([...pictures].filter(([id]) => kept.has(id))),
     differences: DIFFERENCES.flatMap((what) => {
       const one = found.get(what);
       if (!one) return [];
@@ -556,6 +620,26 @@ export function readPage(name: string, model: Element): Page {
         { what, count: one.count, items: [...one.items].filter((id) => kept.has(id)) },
       ];
     }),
+  };
+}
+
+/** The small picture in a box with a text: at the left and half way down, unless it says so. */
+function iconBox(box: Box, style: Style): Box {
+  const width = number(style.get("imageWidth"), 24);
+  const height = number(style.get("imageHeight"), 24);
+  const space = number(style.get("spacing"), 2) + 5;
+  const [free, below] = [box.width - width, box.height - height];
+  const level = { center: free / 2, right: free - space }[
+    style.get("imageAlign") ?? ""
+  ];
+  const upright = { top: space, bottom: below - space }[
+    style.get("imageVerticalAlign") ?? ""
+  ];
+  return {
+    x: box.x + (level ?? space),
+    y: box.y + (upright ?? below / 2),
+    width,
+    height,
   };
 }
 

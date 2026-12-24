@@ -1,9 +1,9 @@
-// Pushes: the phone's token for APNs or Firebase, which the app hands the server
-// (packages/mobile/src/push.ts), for "A transcript is ready to check". On tauri-plugin-notifications,
-// the fork of Tauri's notification plugin that can register for pushes, as Waypoint's phone app.
-// Rapport has no desktop app; the crate builds on a computer for its tests.
+//! Pushes: the phone's token for APNs or Firebase, which the app hands the server
+//! (packages/mobile/src/push.ts), and whether the phone lets the app notify. On
+//! tauri-plugin-notifications, the fork of Tauri's notification plugin that can register for
+//! pushes. A computer gets no pushes: there the commands answer without asking anything.
 
-/// Whether the phone lets Rapport show notifications: "granted", "denied" or "prompt" (not
+/// Whether the phone lets the app show notifications: "granted", "denied" or "prompt" (not
 /// asked yet). With `ask`, asks first when it hasn't yet. The desktop app always may.
 #[tauri::command]
 pub async fn notify_permission(app: tauri::AppHandle, ask: bool) -> Result<String, String> {

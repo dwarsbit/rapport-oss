@@ -5,14 +5,17 @@ import {
   type Color,
   type Drawing,
   type Item,
+  type Run,
   type Shape,
-  type ShapeKind,
+  type DrawnKind,
 } from "../model";
+import type { PictureProblem } from "../pixels";
 import { fitted } from "../shapes";
 import { changed, only, type Ids } from "./arrange";
 import type { Guide } from "./snap";
 
-export type Tool = "select" | "hand" | "arrow" | ShapeKind;
+/** With `label`, a click on the picture that is selected puts a label there. */
+export type Tool = "select" | "hand" | "arrow" | "label" | DrawnKind;
 
 /** What the next arrow looks like: the last one chosen. */
 export type ArrowStyle = Pick<Arrow, "route" | "startHead" | "endHead">;
@@ -22,18 +25,51 @@ interface Step {
   selected: Ids;
 }
 
+/** A formula being typed in the field below its item. */
+export interface OpenFormula {
+  id: string;
+  /** The text around it. */
+  before: readonly Run[];
+  after: readonly Run[];
+  /** What is in the field. The drawing shows the last of it that can be set. */
+  tex: string;
+  /** It was opened while its text was typed, which goes on after it. */
+  typing: boolean;
+}
+
+/** What the editor says over the sheet about files that were added. */
+export type Notice =
+  | { is: "adding" }
+  | {
+      is: "problem";
+      reason: PictureProblem["reason"];
+      /** The file's name, when only one couldn't be added. */
+      name: string | null;
+    };
+
 export interface EditorState extends Step {
   tool: Tool;
   /** The item whose text is being typed. */
   editing: string | null;
   /** The key that started the typing: it replaces the text that was there. */
   first: string | null;
+  /** Typing starts after this many formulas, where one was just made. Null selects all. */
+  after: number | null;
+  formula: OpenFormula | null;
+  /**
+   * Which label is selected, on the one picture that is. What is typed or styled is then its words,
+   * and else the item's own.
+   */
+  label: number | null;
+  /** The picture that is being cropped. */
+  crop: string | null;
   /** The group someone opened with a double-click. */
   inside: string | null;
   guides: readonly Guide[];
   arrow: ArrowStyle;
   /** The shape the "more shapes" button shows. */
-  more: ShapeKind;
+  more: DrawnKind;
+  notice: Notice | null;
   mayUndo: boolean;
   mayRedo: boolean;
 }
@@ -65,10 +101,15 @@ export class DrawingStore {
       tool: "select",
       editing: null,
       first: null,
+      after: null,
+      formula: null,
+      label: null,
+      crop: null,
       inside: null,
       guides: [],
       arrow: { route, startHead, endHead },
       more: "hexagon",
+      notice: null,
       mayUndo: false,
       mayRedo: false,
     };
@@ -95,6 +136,8 @@ export class DrawingStore {
   set(next: Partial<EditorState>) {
     this.#state = {
       ...this.#state,
+      // A label belongs to what was selected.
+      ...("selected" in next ? { label: null } : {}),
       ...next,
       mayUndo: this.#undo.length > 0,
       mayRedo: this.#redo.length > 0,
@@ -138,6 +181,10 @@ export class DrawingStore {
     this.#before ??= { drawing: old, selected };
     this.set({ drawing, ...more });
   }
+  /** The drawing before the change that is going on. */
+  get before(): Drawing {
+    return this.#before?.drawing ?? this.#state.drawing;
+  }
   /** Makes what `preview` showed a step. */
   finish() {
     const before = this.#before;
@@ -167,7 +214,14 @@ export class DrawingStore {
     const { drawing, selected } = this.#state;
     to.push({ drawing, selected });
     this.#last = { key: "", at: 0 };
-    this.set({ ...step, editing: null, inside: null, guides: [] });
+    this.set({
+      ...step,
+      editing: null,
+      formula: null,
+      crop: null,
+      inside: null,
+      guides: [],
+    });
     this.#stepped(step.drawing);
   }
 

@@ -1,6 +1,7 @@
 export { DiagramDialog, type DiagramDialogProps } from "./DiagramDialog";
 export { DiagramEditor, type DiagramEditorProps } from "./DiagramEditor";
 export type { EditorSession } from "./editor/DrawingEditor";
+export type { ProjectPictures } from "./editor/PictureMenu";
 export {
   EMPTY,
   fromJson,
@@ -10,6 +11,7 @@ export {
   type Drawing,
 } from "./model";
 export { toPdf } from "./pdf";
+export { drawingWith, isPictureFile, PictureProblem } from "./pixels";
 export { base64, drawingIn, inDark, toSvg } from "./picture";
 export { toPng } from "./png";
 export { studyDesign } from "./samples";

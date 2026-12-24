@@ -10,15 +10,21 @@ import {
 } from "./geometry";
 import {
   isArrow,
+  isPicture,
   isShape,
   type Arrow,
   type Box,
   type Drawing,
   type Head,
   type Item,
+  type Picture,
+  type PictureShape,
   type Point,
   type Shape,
 } from "./model";
+import { wholeBox } from "./crop";
+import { placedPath } from "./formula";
+import { labelsOf, paperOf, roomOfLabels } from "./labels";
 import { paintOf } from "./paint";
 import {
   between,
@@ -28,14 +34,15 @@ import {
   routed,
   type Routed,
 } from "./route";
-import { ellipsePath, outline, textIn } from "./shapes";
-import { baseline, layOut, lineHeight, sizeOf, type Line } from "./text";
+import { CORNER, ellipsePath, outlineOfShape, roundedPath, textIn } from "./shapes";
+import { layOut, lineHeight, sizeOf, SMALL, type Line } from "./text";
 
 /**
  * A drawing as marks: paths and lines of text with their places. The screen, the saved picture,
  * the PNG and the PDF all draw these same marks, so they look the same.
  */
 export type Mark =
+  | PictureMark
   | {
       is: "path";
       path: Path;
@@ -43,6 +50,8 @@ export type Mark =
       line: string | null;
       width: number;
       dash: readonly number[];
+      /** It is a formula in this text. */
+      written?: Part;
     }
   | {
       is: "text";
@@ -52,7 +61,27 @@ export type Mark =
       align: Shape["align"];
       size: number;
       ink: string;
+      of: Part;
     };
+
+/**
+ * Which text of an item some words are: its own, or that of a label on its picture, by its place
+ * among them. Nobody types a "sign": it is a number or a letter that we set.
+ */
+export type Part = "text" | "sign" | number;
+
+/** A picture. What we write in files holds only the part that shows (pixels.ts). */
+export interface PictureMark {
+  is: "picture";
+  id: string;
+  picture: Picture;
+  /** Where all of it lies, also the part that doesn't show. */
+  whole: Box;
+  /** What it is cut to. */
+  edge: Path;
+  /** How round its corners are. */
+  radius: number;
+}
 
 const dashes = (style: Item["lineStyle"], width: number): readonly number[] =>
   style === "dashed"
@@ -69,24 +98,127 @@ function textMarks(
   align: Shape["align"],
   size: number,
   ink: string,
+  of: Part = "text",
 ): Mark[] {
-  const step = lineHeight(size);
-  return lines.flatMap((line, i): Mark[] => {
+  let top = box.y;
+  return lines.flatMap((line): Mark[] => {
+    const y = top + line.base;
+    top += line.height;
     if (!line.pieces.length) return [];
     const free = box.width - line.width;
     const x = box.x + (align === "left" ? 0 : align === "right" ? free : free / 2);
-    const y = box.y + (i + 0.5) * step + baseline(size);
-    return [{ is: "text", line, at: { x, y }, align, size, ink }];
+    if (!line.pieces.some(({ small, formula }) => small || formula))
+      return [{ is: "text", line, at: { x, y }, align, size, ink, of }];
+    // Small letters stand at another height, and a formula is an outline: each piece gets its own
+    // place.
+    let from = x;
+    return line.pieces.map((piece): Mark => {
+      const { small, formula, width } = piece;
+      const at = { x: from, y: small ? y - SMALL[small] * size : y };
+      from += width;
+      if (formula)
+        return {
+          is: "path",
+          path: placedPath(formula, size, at),
+          fill: ink,
+          line: null,
+          width: 0,
+          dash: [],
+          written: of,
+        };
+      return {
+        is: "text",
+        line: { ...line, pieces: [piece], width },
+        at,
+        align: "left",
+        size: small ? size * SMALL.size : size,
+        ink,
+        of,
+      };
+    });
   });
+}
+
+/** What is around a picture and on it: its letter, and its labels with their lines. */
+function labelMarks(shape: PictureShape, dark: boolean): Mark[] {
+  const { font, size } = shape;
+  const { view, labels, letter, radius } = labelsOf(shape);
+  const { fill, ink } = paintOf("white", dark);
+  const paper = fill ?? "#ffffff";
+  const thin = size / 11;
+  const path = (path: Path, look: { fill?: string; line?: string; width?: number }) =>
+    ({
+      is: "path",
+      path,
+      fill: look.fill ?? null,
+      line: look.line ?? null,
+      width: look.width ?? 0,
+      dash: [],
+    }) satisfies Mark;
+  const circle = ({ x, y }: Point) =>
+    ellipsePath({
+      x: x - radius,
+      y: y - radius,
+      width: 2 * radius,
+      height: 2 * radius,
+    });
+  const marks: Mark[] = [];
+  if (letter)
+    marks.push(...textMarks([letter.line], letter.box, "left", size, ink, "sign"));
+  if (view === "lines") {
+    const lines = labels.flatMap(({ start, spot }): Path[] =>
+      start
+        ? [
+            [
+              ["M", start.x, start.y],
+              ["L", spot.x, spot.y],
+            ],
+          ]
+        : [],
+    );
+    // Light around dark, or the other way round: it shows on any photo.
+    marks.push(
+      ...lines.map((line) => path(line, { line: paper, width: 3 * thin })),
+      ...lines.map((line) => path(line, { line: ink, width: thin })),
+      ...labels.map(({ spot }) =>
+        path(circle(spot), { fill: ink, line: paper, width: 1.4 * thin }),
+      ),
+    );
+  }
+  for (const { index, number, spot, words, lines, align, listed } of labels) {
+    if (view === "words")
+      marks.push(path(roundedPath(paperOf(words), 4), { fill: paper }));
+    if (listed)
+      for (const at of [spot, listed]) {
+        marks.push(path(circle(at), { fill: paper, line: ink, width: thin }));
+        const digits = layOut([{ text: String(number) }], font, size * 0.82, Infinity);
+        const { height } = sizeOf(digits);
+        const box = { x: at.x, y: at.y - height / 2, width: 0, height };
+        marks.push(...textMarks(digits, box, "center", size * 0.82, ink, "sign"));
+      }
+    marks.push(...textMarks(lines, words, align, size, ink, index));
+  }
+  return marks;
 }
 
 export function shapeMarks(shape: Shape, dark = false): Mark[] {
   const { kind, lineWidth: width, lineStyle, size, align } = shape;
   const { fill, line, ink } = paintOf(shape.color, dark);
   const dash = dashes(lineStyle, width);
-  const { edge, extra, open } = outline(kind, shape);
+  const { edge, extra, open } = outlineOfShape(shape);
   const marks: Mark[] = [];
-  if (kind !== "text") {
+  if (isPicture(shape)) {
+    marks.push({
+      is: "picture",
+      id: shape.id,
+      picture: shape.picture,
+      whole: wholeBox(shape),
+      edge,
+      radius: CORNER,
+    });
+    if (width) marks.push({ is: "path", path: edge, fill: null, line, width, dash });
+    marks.push(...labelMarks(shape, dark));
+  } else if (kind !== "text") {
     marks.push({
       is: "path",
       path: edge,
@@ -100,7 +232,13 @@ export function shapeMarks(shape: Shape, dark = false): Mark[] {
       marks.push({ is: "path", path: extra, fill: null, line, width, dash });
   }
   const { lines, box } = textIn(shape);
-  const color = kind === "text" && shape.color !== "white" ? line : ink;
+  const color =
+    kind === "text" && shape.color !== "white"
+      ? line
+      : // Its caption is on the sheet: the color is only for its border.
+        kind === "picture"
+        ? paintOf("white", dark).ink
+        : ink;
   marks.push(...textMarks(lines, box, kind === "brace" ? "right" : align, size, color));
   return marks;
 }
@@ -263,7 +401,7 @@ const LABEL_WIDTH = 200;
 const LABEL_ROOM = 4;
 
 function labelBox(lines: readonly Line[], size: number, at: Point): Box {
-  const text = sizeOf(lines, size);
+  const text = sizeOf(lines);
   const width = Math.max(text.width, 4) + 2 * LABEL_ROOM;
   const height = Math.max(text.height, lineHeight(size)) + 2 * LABEL_ROOM;
   return { x: at.x - width / 2, y: at.y - height / 2, width, height };
@@ -296,7 +434,7 @@ export function boundsOf(item: Item, shapes: ReadonlyMap<string, Shape>): Box {
     return boxAround([line, ...heads, ...(item.text.length ? [drawn.label] : [])])!;
   }
   const { lines, box } = textIn(item);
-  const wide = sizeOf(lines, item.size);
+  const wide = sizeOf(lines);
   const free = box.width - wide.width;
   const align = item.kind === "brace" ? "right" : item.align;
   const text = {
@@ -309,6 +447,7 @@ export function boundsOf(item: Item, shapes: ReadonlyMap<string, Shape>): Box {
   return boxAround([
     item.kind === "text" ? own : grown(own, item.lineWidth / 2),
     ...(lines.length ? [text] : []),
+    ...(isPicture(item) ? roomOfLabels(item) : []),
   ])!;
 }
 

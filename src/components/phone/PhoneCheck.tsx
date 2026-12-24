@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, Pencil, Share } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "@scholarkit/i18n";
-import { Sheet } from "@scholarkit/mobile";
+import { ActionButton, Sheet, haptic } from "@scholarkit/mobile";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
 import {
   AudioPlayer,
@@ -93,7 +93,9 @@ export function PhoneCheck({
     setProblem(null);
     try {
       onChange(await server.change(recording.id, changes));
+      if (changes.checked) haptic("success");
     } catch (error) {
+      haptic("error");
       setProblem(messageOf(error));
     } finally {
       setBusy(false);
@@ -193,15 +195,15 @@ export function PhoneCheck({
               {t("Checked")}
             </p>
           ) : (
-            <button
-              type="button"
+            <ActionButton
               className="phone-button phone-primary rapport-send-button"
-              disabled={busy}
+              state={busy ? "busy" : "idle"}
+              busyLabel={t("Saving…")}
               onClick={() => void change({ checked: true })}
             >
               <Check aria-hidden />
               {t("Mark as checked")}
-            </button>
+            </ActionButton>
           )}
           <p className="phone-fine mt-2 text-center">
             {page.saved ? t("Every change is in the binder right away.") : t("Saving…")}

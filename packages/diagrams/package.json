@@ -30,7 +30,8 @@
     "@scholarkit/i18n": "workspace:*",
     "@scholarkit/menu": "workspace:*",
     "fflate": "catalog:",
-    "lucide-react": "^1.91.0"
+    "lucide-react": "^1.91.0",
+    "mathjax-full": "3.2.2"
   },
   "peerDependencies": {
     "react": "^19.1.0",

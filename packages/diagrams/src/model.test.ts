@@ -5,6 +5,7 @@ import {
   newArrow,
   NewerFormat,
   newShape,
+  readText,
   textOf,
   tidyText,
   toJson,
@@ -23,8 +24,23 @@ describe("the file format", () => {
   it("writes only what isn't as usual", () => {
     const shape = newShape("ellipse", { x: 1.23456, y: 0, width: 9, height: 9 });
     expect(JSON.parse(toJson({ items: [shape] }))).toEqual({
-      version: VERSION,
+      version: 1,
       items: [{ x: 1.23, y: 0, width: 9, height: 9, kind: "ellipse", id: shape.id }],
+    });
+  });
+
+  it("asks for a newer app only when a drawing has what older ones can't show", () => {
+    const box = { x: 0, y: 0, width: 90, height: 40 };
+    const text = [
+      { text: "R", italic: true },
+      { text: "2", small: "up" as const },
+    ];
+    const drawing = { items: [newShape("rounded", box, { text })] };
+    const json = toJson(drawing);
+    expect(JSON.parse(json)).toMatchObject({ version: 2, items: [{ text }] });
+    expect(fromJson(json)).toEqual(drawing);
+    expect(fromJson(json.replace('"up"', '"over"'))!.items[0]!.text[1]).toEqual({
+      text: "2",
     });
   });
 
@@ -88,4 +104,19 @@ it("joins text of the same style", () => {
   ]);
   expect(runs).toEqual([{ text: "a\nb" }, { text: "c", bold: true }]);
   expect(textOf(runs)).toBe("a\nbc");
+});
+
+it("keeps formulas apart, on one line and without a style", () => {
+  const runs = tidyText([
+    { text: "a" },
+    { text: "", formula: " x\n^2 ", bold: true },
+    { text: "", formula: "  " },
+    { text: "b" },
+  ]);
+  expect(runs).toEqual([{ text: "a" }, { text: "", formula: "x ^2" }, { text: "b" }]);
+  expect(textOf(runs)).toBe("a$x ^2$b");
+  expect(readText(["d = ", { formula: "\\bar{x}" }, { formula: 3 }])).toEqual([
+    { text: "d = " },
+    { text: "", formula: "\\bar{x}" },
+  ]);
 });

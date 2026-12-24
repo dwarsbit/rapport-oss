@@ -1,5 +1,5 @@
 import { t } from "@scholarkit/i18n";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { pageAddress, type WebApp } from "./addresses";
 
 /** The apps in the list: those with projects, and the small ones that keep work in the browser. */
@@ -30,6 +30,9 @@ const apps = (): Array<{ app: ListedApp; name: string; about: string }> => [
   { app: "figure", name: "Figure", about: t("Draw diagrams for your papers") },
   { app: "logic", name: "Logic", about: t("Write proofs and truth tables") },
 ];
+
+/** The first of the smaller apps: a divider sets them apart, as the home page does. */
+const FIRST_SMALL: ListedApp = "rapport";
 
 const COLORS: Record<ListedApp, string> = {
   binder: "#0F5B62",
@@ -340,20 +343,23 @@ export function AppSwitcher({
           )}
           {(list || !openPage) && <div className="app-switcher-sep" />}
           {apps().map(({ app, name, about }) => (
-            <div key={app} role="none">
-              {row(
-                START[app],
-                <>
-                  <AppIcon app={app} />
-                  <span className="app-switcher-text">
-                    <span className="app-switcher-name">{name}</span>
-                    <span className="app-switcher-about">{about}</span>
-                  </span>
-                  {app === current ? <CheckIcon /> : openPage && <ExternalIcon />}
-                </>,
-                app === current,
-              )}
-            </div>
+            <Fragment key={app}>
+              {app === FIRST_SMALL && <div className="app-switcher-sep" />}
+              <div role="none">
+                {row(
+                  START[app],
+                  <>
+                    <AppIcon app={app} />
+                    <span className="app-switcher-text">
+                      <span className="app-switcher-name">{name}</span>
+                      <span className="app-switcher-about">{about}</span>
+                    </span>
+                    {app === current ? <CheckIcon /> : openPage && <ExternalIcon />}
+                  </>,
+                  app === current,
+                )}
+              </div>
+            </Fragment>
           ))}
         </div>
       )}

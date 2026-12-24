@@ -3,7 +3,7 @@ import { pushData, type PushData } from "@scholarkit/contracts";
 
 // Pushes from the server: the phone's token for APNs or Firebase, and the pushes that come in
 // while the app runs. The app's Rust side has the `notify_permission`, `push_token` and
-// `push_stop` commands (Waypoint's `src-tauri/src/notify.rs`), on tauri-plugin-notifications.
+// `push_stop` commands (`packages/tauri-shared/src/push.rs`), on tauri-plugin-notifications.
 
 /** Whether the phone lets the app show notifications; "prompt": it hasn't asked yet. */
 export type NotificationPermission = "granted" | "denied" | "prompt";

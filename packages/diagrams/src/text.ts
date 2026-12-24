@@ -1,4 +1,5 @@
-import type { FontName, Run } from "./model";
+import { formulaOf, type Formula } from "./formula";
+import type { FontName, Run, Small, TextStyle } from "./model";
 import widths from "./widths.json";
 
 /** The fonts we draw with. `more` and `signs` write what the others can't. */
@@ -14,7 +15,7 @@ export const FAMILIES: Record<Face, string> = {
   signs: "'Noto Sans Math', 'Cambria Math', sans-serif",
 };
 
-export const styleOf = ({ bold, italic }: Omit<Run, "text">): Style =>
+export const styleOf = ({ bold, italic }: TextStyle): Style =>
   bold ? (italic ? "boldItalic" : "bold") : italic ? "italic" : "regular";
 
 type Table = Record<string, number[]>;
@@ -50,37 +51,46 @@ function letter(char: string, font: FontName, style: Style): [Face | null, numbe
   return [null, JOINS.test(char) ? 0 : WIDE.test(char) ? 1000 : 580];
 }
 
+/** Small letters: their size and how far up they stand, in parts of the text's size. */
+export const SMALL = { size: 0.7, up: 0.36, down: -0.16 };
+
 /** A piece of a line that one font writes in one style. */
 export interface Piece {
   text: string;
   face: Face | null;
   style: Style;
+  small: Small | undefined;
+  /** A formula, instead of text. */
+  formula?: Formula;
   width: number;
 }
 export interface Line {
   pieces: Piece[];
   width: number;
+  height: number;
+  /** From its top down to where its letters stand. */
+  base: number;
 }
 
-interface Letter {
+interface Letter extends Omit<Piece, "text"> {
   char: string;
-  face: Face | null;
-  style: Style;
-  width: number;
 }
 
 /** From one line's middle to the next. */
 export const lineHeight = (size: number): number => Math.round(size * 1.42);
 /** From the middle of a line down to where its letters stand. */
-export const baseline = (size: number): number => size * 0.35;
+const baseline = (size: number): number => size * 0.35;
+/** Above and below a formula that is higher than its line, in parts of the text's size. */
+export const FORMULA_ROOM = 0.12;
 
 /** Text as lines at most `most` wide. A word that is wider breaks. */
 export function layOut(
   runs: readonly Run[],
-  font: FontName,
+  own: FontName,
   size: number,
   most = Infinity,
 ): Line[] {
+  let font = own;
   const lines: Line[] = [];
   let line: Letter[] = [];
   // The line started because the last one was full, not because the person pressed Enter.
@@ -88,7 +98,7 @@ export function layOut(
   const end = (full: boolean) => {
     // Spaces at the end of a line take no room, so centered text stays centered.
     while (line.length && line.at(-1)!.char === " ") line.pop();
-    lines.push(join(line));
+    lines.push(join(line, size));
     line = [];
     wrapped = full;
   };
@@ -105,8 +115,28 @@ export function layOut(
     }
     word = [];
   };
-  for (const run of runs) {
+  for (const { formula: tex, ...run } of runs) {
+    const formula = tex === undefined ? null : formulaOf(tex);
+    if (formula) {
+      const width = formula.width * size;
+      word.push({
+        char: "",
+        face: font,
+        style: "regular",
+        small: undefined,
+        formula,
+        width,
+      });
+      continue;
+    }
+    // One that can't be set shows as it was written, so nothing is lost.
+    if (tex !== undefined) {
+      run.text = tex;
+      font = "mono";
+    } else font = own;
     const style = styleOf(run);
+    const { small } = run;
+    const scale = (small ? size * SMALL.size : size) / 1000;
     for (const char of run.text) {
       if (char === "\n") {
         put();
@@ -114,7 +144,7 @@ export function layOut(
         continue;
       }
       const [face, width] = letter(char, font, style);
-      const one = { char, face, style, width: (width * size) / 1000 };
+      const one = { char, face, style, small, width: width * scale };
       if (char === " ") {
         put();
         // A space at the start of a line that wrapped would push it aside.
@@ -134,20 +164,39 @@ export function layOut(
   return lines;
 }
 
-function join(letters: Letter[]): Line {
+function join(letters: Letter[], size: number): Line {
+  const usual = lineHeight(size);
+  let base = usual / 2 + baseline(size);
+  let below = usual - base;
   const pieces: Piece[] = [];
-  for (const { char, face, style, width } of letters) {
+  for (const { char, ...one } of letters) {
     const last = pieces.at(-1);
-    if (last && last.face === face && last.style === style) {
+    if (one.formula) {
+      base = Math.max(base, (one.formula.up + FORMULA_ROOM) * size);
+      below = Math.max(below, (one.formula.down + FORMULA_ROOM) * size);
+    }
+    if (
+      last &&
+      !last.formula &&
+      !one.formula &&
+      last.face === one.face &&
+      last.style === one.style &&
+      last.small === one.small
+    ) {
       last.text += char;
-      last.width += width;
-    } else pieces.push({ text: char, face, style, width });
+      last.width += one.width;
+    } else pieces.push({ text: char, ...one });
   }
-  return { pieces, width: pieces.reduce((sum, { width }) => sum + width, 0) };
+  return {
+    pieces,
+    width: pieces.reduce((sum, { width }) => sum + width, 0),
+    height: base + below,
+    base,
+  };
 }
 
 /** How large text is once it is laid out. */
-export const sizeOf = (lines: readonly Line[], size: number) => ({
+export const sizeOf = (lines: readonly Line[]) => ({
   width: Math.max(0, ...lines.map(({ width }) => width)),
-  height: lines.length * lineHeight(size),
+  height: lines.reduce((sum, { height }) => sum + height, 0),
 });

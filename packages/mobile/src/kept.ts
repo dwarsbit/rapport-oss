@@ -7,6 +7,7 @@ import type { PhoneProject } from "./PhoneApp";
  */
 const ACCOUNT = "scholarkit.phone.account";
 const PROJECTS = "scholarkit.phone.projects";
+const OWNER = "scholarkit.phone.owner";
 
 function read<T>(key: string): T | null {
   try {
@@ -36,8 +37,23 @@ export const keptProjects = () => {
 };
 export const keepProjects = (projects: PhoneProject[]) => write(PROJECTS, projects);
 
-/** The sign-in ended: the next account isn't shown this one's name or projects. */
+/**
+ * The account whose copies and whose yes to AI are on this phone. It stays when the sign-in
+ * ends by itself, so the same account finds its changes again and another one doesn't get them.
+ */
+export const keptOwner = (): string | null => {
+  const owner = read<string>(OWNER);
+  return typeof owner === "string" ? owner : (keptAccount()?.id ?? null);
+};
+export const keepOwner = (id: string) => write(OWNER, id);
+
+/**
+ * The sign-in ended: the next account isn't shown this one's name or projects. Whose copies the
+ * phone still holds stays known.
+ */
 export function forgetAccount() {
+  const owner = keptOwner();
+  if (owner) keepOwner(owner);
   try {
     localStorage.removeItem(ACCOUNT);
     localStorage.removeItem(PROJECTS);

@@ -1,9 +1,9 @@
-import { tidyText, type Run } from "../model";
+import { tidyText, type Run, type Small } from "../model";
 import { number, type Style } from "./cells";
 
 export interface Label {
   runs: Run[];
-  /** Some of its look is gone: a color, a size, small letters, a line under it. */
+  /** Some of its look is gone: a color, a size, a line under it. */
   plainer: boolean;
   link: boolean;
 }
@@ -11,7 +11,7 @@ export interface Label {
 const BLOCKS = new Set(
   "ADDRESS BLOCKQUOTE DIV H1 H2 H3 H4 H5 H6 LI OL P PRE TABLE TR UL".split(" "),
 );
-const PLAINER = new Set("DEL HR IMG S STRIKE SUB SUP TABLE U".split(" "));
+const PLAINER = new Set("DEL HR IMG S STRIKE TABLE U".split(" "));
 
 /** A cell's text. HTML is only read for its words: nothing in it is shown, run or loaded. */
 export function readLabel(value: string, style: Style, usualBold = false): Label {
@@ -28,7 +28,7 @@ export function readLabel(value: string, style: Style, usualBold = false): Label
   const newLine = () => {
     if (!atStart()) runs.push({ text: "\n" });
   };
-  const walk = (node: Node, look: typeof base) => {
+  const walk = (node: Node, look: typeof base & { small?: Small }) => {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = (node.textContent ?? "").replace(/[ \t\r\n]+/g, " ");
       const shown = (atStart() ? text.trimStart() : text).replaceAll("\u00a0", " ");
@@ -49,7 +49,9 @@ export function readLabel(value: string, style: Style, usualBold = false): Label
       label.plainer = true;
     if (tag === "A") label.link = true;
     const heavy = /^(?:bold|[6-9]00)$/.test(own.fontWeight);
+    const small = tag === "SUB" ? "down" : tag === "SUP" ? "up" : look.small;
     const inner = {
+      ...(small && { small }),
       bold:
         heavy ||
         /^(?:B|STRONG|H\d|TH)$/.test(tag) ||

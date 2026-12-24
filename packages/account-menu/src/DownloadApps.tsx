@@ -1,5 +1,6 @@
 import { msg, t as activeT, type Translator } from "@scholarkit/i18n";
 import { Illustration } from "@scholarkit/illustrations";
+import { useAnchoredMenu } from "@scholarkit/menu";
 import {
   useEffect,
   useId,
@@ -237,7 +238,13 @@ function Computer({
 }) {
   const [suggested, setSuggested] = useState<InstallerId | null>(null);
   const split = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useAnchoredMenu({
+    open: menu,
+    anchor: split,
+    onClose: () => onMenu(false),
+    align: "end",
+    gap: 6,
+  });
   const menuId = useId();
 
   useEffect(() => {
@@ -251,14 +258,8 @@ function Computer({
   }, []);
 
   useEffect(() => {
-    if (!menu) return;
-    const away = (event: PointerEvent) => {
-      if (!split.current?.contains(event.target as Node)) onMenu(false);
-    };
-    document.addEventListener("pointerdown", away);
-    split.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    return () => document.removeEventListener("pointerdown", away);
-  }, [menu, onMenu]);
+    if (menu) list.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [menu, list]);
 
   const keys = (event: KeyboardEvent) => {
     const items = [
@@ -274,11 +275,6 @@ function Computer({
     if (to !== undefined) {
       event.preventDefault();
       items[to]?.focus();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      onMenu(false);
-      trigger.current?.focus();
     } else if (event.key === "Tab") onMenu(false);
   };
 
@@ -307,7 +303,6 @@ function Computer({
             </a>
           )}
           <button
-            ref={trigger}
             type="button"
             className="download-split-more"
             aria-label={main ? t("Other systems and formats") : undefined}
@@ -321,6 +316,7 @@ function Computer({
           </button>
           {menu && (
             <div
+              ref={list}
               id={menuId}
               role="menu"
               className="download-menu"

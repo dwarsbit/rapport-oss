@@ -2,6 +2,7 @@ import { t } from "@scholarkit/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { DiagramEditor } from "./DiagramEditor";
 import type { EditorSession } from "./editor/DrawingEditor";
+import type { ProjectPictures } from "./editor/PictureMenu";
 
 export interface DiagramDialogProps {
   /** The diagram's name, without its file ending. */
@@ -10,6 +11,8 @@ export interface DiagramDialogProps {
   source: string | null;
   /** Someone else who has the same diagram open: the last to save would win. */
   editing?: string | null;
+  /** The project's pictures, to put in the diagram. */
+  pictures?: ProjectPictures | undefined;
   /** Keeps the diagram's file. The dialog closes when it is kept, and shows why when it isn't. */
   onSave: (svg: string, name: string) => Promise<void>;
   onClose: () => void;
@@ -20,6 +23,7 @@ export function DiagramDialog({
   name,
   source,
   editing,
+  pictures,
   onSave,
   onClose,
 }: DiagramDialogProps) {
@@ -161,6 +165,7 @@ export function DiagramDialog({
       <div className="sk-diagram-stage">
         <DiagramEditor
           source={source}
+          pictures={pictures}
           onReady={setSession}
           onChange={(nothing) => {
             setChanged(true);

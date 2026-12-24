@@ -4,6 +4,7 @@ import { t } from "@scholarkit/i18n";
 import { Section } from "./Parts";
 import type { PhoneProject } from "./PhoneApp";
 import { PhoneHeader } from "./PhoneHeader";
+import { PullToRefresh } from "./PullToRefresh";
 import { whenLabel } from "./when";
 
 /** What the person was last doing on this phone, to go on with: a page, a source. */
@@ -55,6 +56,26 @@ function lineOf(project: PhoneProject): string {
 const byEdited = (a: PhoneProject, b: PhoneProject) =>
   (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
 
+/** The list itself: one that loads again when pulled down, where the app can ask again. */
+function Scroller({
+  onRefresh,
+  children,
+}: {
+  onRefresh?: () => Promise<unknown> | void;
+  children: ReactNode;
+}) {
+  if (!onRefresh) return <div className="phone-scroll phone-appear">{children}</div>;
+  return (
+    <PullToRefresh
+      className="phone-appear"
+      onRefresh={onRefresh}
+      label={t("Loading the list again…")}
+    >
+      {children}
+    </PullToRefresh>
+  );
+}
+
 /**
  * The account's projects, before one is open: what the person was last doing on top, then their
  * own projects and those shared with them, and a button at the foot for a new one.
@@ -71,6 +92,7 @@ export function ProjectList({
   menu,
   onOpen,
   onNew,
+  onRefresh,
 }: {
   /** The app's name. */
   name: string;
@@ -87,6 +109,8 @@ export function ProjectList({
   menu?: ReactNode;
   onOpen: (project: PhoneProject, place?: string) => void;
   onNew: () => void;
+  /** Asks the server for the list again, when it is pulled down. */
+  onRefresh?: () => Promise<unknown> | void;
 }) {
   const sorted = [...projects].sort(byEdited);
   const own = sorted.filter((project) => !isShared(project));
@@ -130,7 +154,7 @@ export function ProjectList({
           </p>
         )}
       </div>
-      <div className="phone-scroll">
+      <Scroller onRefresh={onRefresh}>
         {problem && (
           <p className="phone-problem phone-list-problem" role="alert">
             {problem}
@@ -168,7 +192,7 @@ export function ProjectList({
         {shared.length > 0 && (
           <Section title={t("Shared with you")}>{rows(shared, <Users />)}</Section>
         )}
-      </div>
+      </Scroller>
       <div className="phone-foot">
         <button
           type="button"

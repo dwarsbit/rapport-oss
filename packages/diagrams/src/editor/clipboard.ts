@@ -4,6 +4,7 @@ import {
   isShape,
   newShape,
   textOf,
+  textsOf,
   tidyText,
   toJson,
   type Drawing,
@@ -11,6 +12,7 @@ import {
   type Point,
 } from "../model";
 import { drawingIn } from "../picture";
+import { isPictureFile } from "../pixels";
 import { boundsOf, shapesOf } from "../scene";
 import { fitted } from "../shapes";
 import { copied, moved, only, type Ids } from "./arrange";
@@ -24,7 +26,7 @@ const alone = (drawing: Drawing, ids: Ids): Drawing => ({
 export function written(drawing: Drawing, ids: Ids): { html: string; text: string } {
   const part = alone(drawing, ids);
   const text = part.items
-    .map((item) => textOf(item.text))
+    .flatMap((item) => textsOf(item).map(textOf))
     .filter(Boolean)
     .join("\n");
   const escape = (value: string) =>
@@ -71,15 +73,38 @@ export function read(html: string, text: string): readonly Item[] {
   ];
 }
 
+/**
+ * The pictures on the clipboard. A program that copies words or cells often adds a picture of
+ * them: then the words count.
+ */
+export const pasted = (
+  files: readonly File[],
+  html: string,
+  text: string,
+): readonly File[] =>
+  html.includes("data-figure") || text.trim() ? [] : files.filter(isPictureFile);
+
 /** Reads the clipboard for a menu: the browser may ask the person first, or refuse. */
-export async function readClipboard(): Promise<readonly Item[]> {
+export async function readClipboard(): Promise<{
+  items: readonly Item[];
+  files: readonly Blob[];
+}> {
   try {
     const [item] = await navigator.clipboard.read();
     const of = async (type: string) =>
       item?.types.includes(type) ? (await item.getType(type)).text() : "";
-    return read(await of("text/html"), await of("text/plain"));
+    const [html, text] = [await of("text/html"), await of("text/plain")];
+    const image = item?.types.find((type) => type.startsWith("image/"));
+    const files = image
+      ? pasted(
+          [new File([await item!.getType(image)], "", { type: image })],
+          html,
+          text,
+        )
+      : [];
+    return { files, items: files.length ? [] : read(html, text) };
   } catch {
-    return kept ? read(kept.html, kept.text) : [];
+    return { files: [], items: kept ? read(kept.html, kept.text) : [] };
   }
 }
 

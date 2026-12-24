@@ -1,6 +1,7 @@
-import { distance, distanceTo, isLevel, OUT } from "../geometry";
+import { distance, distanceTo, isLevel, middle, OUT } from "../geometry";
 import {
   isArrow,
+  isPicture,
   isShape,
   newArrow,
   newShape,
@@ -12,9 +13,10 @@ import {
   type Drawing,
   type End,
   type Item,
+  type PictureShape,
   type Point,
   type Shape,
-  type ShapeKind,
+  type DrawnKind,
   type Side,
 } from "../model";
 import { nearestLength, lengthOfAll, pointAt, routed } from "../route";
@@ -28,13 +30,17 @@ import {
   moved,
   resized,
   shapeLike,
+  standsAlone,
   unitOf,
   withInside,
 } from "./arrange";
 import { placed } from "./clipboard";
 import type { Commands } from "./commands";
 import { itemAt, itemsIn, shapeAt } from "./hit";
-import { snapped, snappedPoint, toGrid } from "./snap";
+import { labelAt, labelsOf, placeBeside } from "../labels";
+import { dragFrame, dragUnder } from "./crop";
+import { spotAt, withLabel } from "./labels";
+import { snapped, snappedPoint, toGrid, type Guide } from "./snap";
 import type { DrawingStore } from "./store";
 import type { Viewport } from "./viewport";
 
@@ -234,7 +240,7 @@ export function gesturesOf(
         let height = dy
           ? Math.max(least, (point.y - from.y) * dy + (dy < 0 ? from.height : 0))
           : from.height;
-        if (keys.shiftKey && dx && dy) {
+        if ((keys.shiftKey || (single && isPicture(single))) && dx && dy) {
           const by = Math.max(width / from.width, height / from.height);
           [width, height] = [from.width * by, from.height * by];
         }
@@ -259,9 +265,92 @@ export function gesturesOf(
     };
   }
 
+  /* ---------- Labels ---------- */
+
+  /** What of a label is under a point, on the one picture that is selected. */
+  function labelUnder(at: Point) {
+    const [item, more] = store.selection;
+    const found = item && !more && isPicture(item) ? labelAt(item, at, near()) : null;
+    return found && { ...found, shape: item as PictureShape };
+  }
+
+  /** Drags the spot of a label, or its words along the picture. A click selects it. */
+  function label(
+    { shape, index, part }: NonNullable<ReturnType<typeof labelUnder>>,
+    start: Point,
+  ): Drag {
+    const { drawing } = state();
+    store.set({ label: index });
+    const { view, labels } = labelsOf(shape);
+    const { spot, words } = labels.find((one) => one.index === index)!;
+    const show = (next: PictureShape) =>
+      store.preview(changed(drawing, new Set([shape.id]), () => next));
+    return {
+      move: (at) => {
+        const by = { x: at.x - start.x, y: at.y - start.y };
+        if (part === "spot") {
+          const to = spotAt(shape, { x: spot.x + by.x, y: spot.y + by.y });
+          show(withLabel(shape, index, (one) => ({ ...one, ...to })));
+        } else if (view === "lines") {
+          const center = middle(words);
+          let y = center.y + by.y;
+          // A line that is almost level becomes level.
+          if (Math.abs(y - spot.y) < near()) y = spot.y;
+          const to = placeBeside(shape, { x: center.x + by.x, y }, words);
+          show(withLabel(shape, index, (one) => ({ ...one, to })));
+        }
+      },
+      done: () => store.finish(),
+    };
+  }
+
+  /** The label tool pressed on the picture: the label is where it is let go. */
+  function labelSpot(): Drag {
+    return { move: () => {}, done: (at) => commands.addLabel(at) };
+  }
+
+  /* ---------- Cropping ---------- */
+
+  /** Drags a corner or a side of the frame; without one, the picture under it. */
+  function crop(shape: PictureShape, corner: Corner | null, start: Point): Drag {
+    const { drawing } = state();
+    const rest = others(drawing, new Set([shape.id]));
+    const show = (next: PictureShape, guides: readonly Guide[] = []) =>
+      store.preview(
+        changed(state().drawing, new Set([shape.id]), () => next),
+        { guides },
+      );
+    // It isn't done with the drag: the frame stays until someone says so.
+    const drag = { done: () => store.set({ guides: [] }), cancel: () => show(shape) };
+    if (!corner)
+      return {
+        ...drag,
+        move: (at) => show(dragUnder(shape, { x: at.x - start.x, y: at.y - start.y })),
+      };
+    const [dx, dy] = corner;
+    const from = {
+      x: shape.x + (dx > 0 ? shape.width : 0),
+      y: shape.y + (dy > 0 ? shape.height : 0),
+    };
+    return {
+      ...drag,
+      move: (at, keys) => {
+        const raw = { x: from.x + at.x - start.x, y: from.y + at.y - start.y };
+        const { point, guides } = free(keys)
+          ? { point: raw, guides: [] }
+          : snappedPoint(raw, rest, near());
+        const by = { x: point.x - from.x, y: point.y - from.y };
+        show(
+          dragFrame(shape, corner, by, keys.shiftKey),
+          guides.filter(({ axis }) => (axis === "x" ? dx : dy)),
+        );
+      },
+    };
+  }
+
   /* ---------- Drawing ---------- */
 
-  function draw(kind: ShapeKind, start: Point, keys: Keys): Drag {
+  function draw(kind: DrawnKind, start: Point, keys: Keys): Drag {
     const { drawing } = state();
     const rest = others(drawing, new Set());
     const first = free(keys) ? start : snappedPoint(start, rest, near()).point;
@@ -526,6 +615,10 @@ export function gesturesOf(
     press,
     select,
     resize,
+    label,
+    labelSpot,
+    labelUnder,
+    crop,
     draw,
     write,
     connect,
@@ -546,9 +639,7 @@ export type Gestures = ReturnType<typeof gesturesOf>;
 
 const sizeLike = (shape: Shape): readonly [number, number] => {
   const { width, height } = shapeLike(shape, shape);
-  return shape.kind === "text" || shape.kind === "frame" || shape.kind === "brace"
-    ? SIZES.rounded
-    : [width, height];
+  return standsAlone(shape) ? SIZES.rounded : [width, height];
 };
 
 const boxFrom = (a: Point, b: Point): Box => ({

@@ -62,6 +62,16 @@ describe("AppSwitcher in the browser", () => {
     expect(item("Cursive").textContent).toContain("Notes, slides and tutorials");
   });
 
+  it("sets the smaller apps apart, from Rapport on", async () => {
+    await render();
+    await open();
+    const dividers = [...host!.querySelectorAll(".app-switcher-sep")];
+    expect(dividers.map((d) => d.nextElementSibling)).toEqual([
+      item("Binder").parentElement,
+      item("Rapport").parentElement,
+    ]);
+  });
+
   it("checks the open app", async () => {
     await render({ app: "cursive" });
     await open();

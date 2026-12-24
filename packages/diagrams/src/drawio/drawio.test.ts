@@ -3,7 +3,7 @@ import { deflateSync, zlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { isArrow, isShape, textOf, type Arrow, type Shape } from "../model";
 import { base64 } from "../picture";
-import { readDrawio } from "./index";
+import { readDrawio, withPictures } from "./index";
 import type { Page } from "./page";
 
 const bytesOf = (text: string) => new TextEncoder().encode(text);
@@ -213,6 +213,7 @@ describe("shapes", () => {
     const [cloud, picture, label, turned] = shapes(page);
     expect(cloud!.kind).toBe("rectangle");
     expect(picture).toMatchObject({ color: "gray", lineStyle: "dashed", text: [] });
+    expect([...page.pictures.keys()]).toEqual([picture!.id]);
     expect(label).toMatchObject({ kind: "text", y: 162 });
     expect(turned).toMatchObject({ x: 40, y: 160, width: 20, height: 100 });
     expect(page.differences[0]!.items).toEqual([picture!.id]);
@@ -227,6 +228,99 @@ describe("shapes", () => {
     );
     expect(page.drawing.items).toHaveLength(1);
     expect(page.differences).toEqual([{ what: "hidden", count: 2, items: [] }]);
+  });
+});
+
+describe("pictures", () => {
+  const PNG = "shape=image;image=data:image/png,AAAA;";
+  const PIXELS = {
+    src: "data:image/png;base64,AAAA",
+    width: 200,
+    height: 100,
+    natural: { width: 200, height: 100 },
+  };
+  const readAll = (cells: string, asked: Blob[] = []) =>
+    withPictures(read(cells), (file) => {
+      asked.push(file);
+      return Promise.resolve(PIXELS);
+    });
+
+  it("in the file come along, each read once", async () => {
+    const asked: Blob[] = [];
+    const page = await readAll(
+      shape("a", "", PNG, [0, 0, 100, 100]) +
+        shape(
+          "b",
+          "Under it",
+          `${PNG}imageAspect=0;verticalLabelPosition=bottom;`,
+          [200, 0, 100, 100],
+        ) +
+        arrow("c", 'source="a" target="b"'),
+      asked,
+    );
+    expect(asked.map(({ type, size }) => [type, size])).toEqual([["image/png", 3]]);
+    const [first, second, text] = shapes(page);
+    // It keeps its shape in the box, unless the file says to fill it.
+    expect(first).toMatchObject({ kind: "picture", y: 25, width: 100, height: 50 });
+    expect(second).toMatchObject({ kind: "picture", y: 0, width: 100, height: 100 });
+    expect(text).toMatchObject({ kind: "text", groups: second!.groups });
+    expect(arrows(page)[0]).toMatchObject({ from: { shape: first!.id } });
+    expect(page.differences).toEqual([]);
+    expect(page.pictures.size).toBe(0);
+  });
+
+  it("keep how they are cut and their border", async () => {
+    const page = await readAll(
+      shape(
+        "a",
+        "",
+        `${PNG}clipPath=inset(10% 25% 40% 25% round 50%);imageBorder=#ff0000;strokeWidth=2;`,
+        [0, 0, 100, 50],
+      ) + shape("b", "", `${PNG}rounded=1;`, [0, 100, 100, 50]),
+    );
+    const [cut, whole] = shapes(page);
+    expect(cut).toMatchObject({
+      color: { fill: null, line: "#ff0000" },
+      lineWidth: 2,
+      width: 100,
+      height: 50,
+      picture: { mask: "circle", crop: { x: 50, y: 10, width: 100, height: 50 } },
+    });
+    expect(whole!.picture).toMatchObject({ mask: "rounded", crop: null });
+  });
+
+  it("beside the text of a box are small ones on it", async () => {
+    const page = await readAll(
+      shape(
+        "a",
+        "Server",
+        "shape=label;image=data:image/svg+xml,%3Csvg/%3E;",
+        [0, 0, 120, 60],
+      ),
+    );
+    const [box, icon] = shapes(page);
+    expect(textOf(box!.text)).toBe("Server");
+    expect(icon).toMatchObject({ kind: "picture", x: 7, y: 18, width: 24, height: 24 });
+    expect(icon!.groups).toEqual(box!.groups);
+  });
+
+  it("on the web or damaged stay a dashed box, and nothing is fetched", async () => {
+    const asked: Blob[] = [];
+    const page = await readAll(
+      shape("a", "", "shape=image;image=https://example.org/a.png;", [0, 0, 50, 50]) +
+        shape("b", "", "shape=image;image=img/lib/a.svg;", [0, 0, 50, 50]) +
+        shape("c", "", "shape=image;image=data:image/png,%;", [0, 0, 50, 50]) +
+        shape("d", "", PNG, [0, 0, 50, 50]),
+      asked,
+    );
+    expect(asked).toHaveLength(1);
+    expect(shapes(page).map(({ kind }) => kind)).toEqual([
+      "rectangle",
+      "rectangle",
+      "rectangle",
+      "picture",
+    ]);
+    expect(counts(page)).toEqual({ picture: 3 });
   });
 });
 
@@ -248,6 +342,18 @@ describe("text", () => {
     expect(shapes(says("<b> & co", "fontStyle=3;"))[0]!.text).toEqual([
       { text: "<b> & co", bold: true, italic: true },
     ]);
+  });
+
+  it("keeps its small letters", () => {
+    const page = says("<i>R<sup>2</sup></i> of H<sub><b>2</b></sub>O");
+    expect(shapes(page)[0]!.text).toEqual([
+      { text: "R", italic: true },
+      { text: "2", italic: true, small: "up" },
+      { text: " of H" },
+      { text: "2", bold: true, small: "down" },
+      { text: "O" },
+    ]);
+    expect(page.differences).toEqual([]);
   });
 
   it("is only read for its words", () => {

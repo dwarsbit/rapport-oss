@@ -44,8 +44,8 @@ export function useDiagramPicture(
       .then(async (svg) => {
         // Only a page that shows a diagram in the dark needs the code that draws one.
         const { inDark } = await import("./picture");
-        const dark = gone ? null : inDark(svg);
-        if (!dark) return;
+        const dark = gone ? null : await inDark(svg);
+        if (!dark || gone) return;
         made = URL.createObjectURL(new Blob([dark], { type: "image/svg+xml" }));
         setShown({ of: address, address: made });
       })

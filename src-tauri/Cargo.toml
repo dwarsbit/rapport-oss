@@ -16,6 +16,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+# The account, crash reports, links and pushes: what the Scholarkit apps share, a workspace package.
+# The mirror points this path at its own copy.
+scholarkit-tauri = { path = "../packages/tauri-shared", features = ["push"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
@@ -24,7 +27,6 @@ sha2 = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "json", "stream"] }
 url = "2"
 base64 = "0.22"
-getrandom = "0.3"
 tokio = { version = "1", features = ["fs", "io-util"] }
 futures-util = { version = "0.3", default-features = false }
 time = "0.3"
@@ -37,25 +39,10 @@ tauri-plugin-recorder = { path = "recorder" }
 tauri-plugin-deep-link = "2"
 # In-app purchases: StoreKit 2 on iOS, Play Billing on Android (packages/mobile/src/store.ts).
 tauri-plugin-iap = "=0.9.1"
+# The phone's answer to a touch: a tick, a tap (packages/mobile/src/haptics.ts).
+tauri-plugin-haptics = "2"
 # "A transcript is ready to check" (APNs, Firebase): a fork of Tauri's notification plugin that can push.
 tauri-plugin-notifications = { version = "=0.5.0-rc.18", default-features = false, features = ["push-notifications"] }
-
-# The sign-in on Android, encrypted with a key of the Android Keystore (src/account.rs).
-[target.'cfg(target_os = "android")'.dependencies]
-android-native-keyring-store = "2"
-keyring-core = "1"
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
-
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-keyring = { version = "3.6", features = ["apple-native"] }
-
-[target.'cfg(windows)'.dependencies]
-keyring = { version = "3.6", features = ["windows-native"] }
-
-[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
-keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
 
 [profile.release]
 codegen-units = 1

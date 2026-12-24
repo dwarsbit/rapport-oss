@@ -1,11 +1,22 @@
 import { crossing, isLevel, middle, outlineOf, polygon, type Path } from "./geometry";
-import type { Box, Point, Shape, ShapeKind, Side } from "./model";
+import { labelsOf } from "./labels";
+import {
+  isPicture,
+  type Box,
+  type Point,
+  type Shape,
+  type ShapeKind,
+  type Side,
+} from "./model";
 import { layOut, lineHeight, sizeOf, type Line } from "./text";
 
 /** What a curve needs to look like a quarter of a circle. */
 const ROUND = 0.5523;
 
-function roundedPath({ x, y, width, height }: Box, radius: number): Path {
+/** How round the corners of a rounded shape are. */
+export const CORNER = 8;
+
+export function roundedPath({ x, y, width, height }: Box, radius: number): Path {
   const r = Math.min(radius, width / 2, height / 2);
   const c = r * (1 - ROUND);
   const [right, bottom] = [x + width, y + height];
@@ -59,7 +70,7 @@ export function outline(kind: ShapeKind, box: Box): Outline {
   const { x: cx, y: cy } = middle(box);
   switch (kind) {
     case "rounded":
-      return { edge: roundedPath(box, 8) };
+      return { edge: roundedPath(box, CORNER) };
     case "pill":
       return { edge: roundedPath(box, height / 2) };
     case "ellipse":
@@ -157,6 +168,7 @@ export function outline(kind: ShapeKind, box: Box): Outline {
     case "rectangle":
     case "frame":
     case "text":
+    case "picture":
       return {
         edge: polygon([
           [x, y],
@@ -168,11 +180,20 @@ export function outline(kind: ShapeKind, box: Box): Outline {
   }
 }
 
+const MASK_KIND = {
+  rectangle: "rectangle",
+  rounded: "rounded",
+  circle: "ellipse",
+} as const;
+/** The lines of a shape as it is: a picture has those of what it is cut to. */
+export const outlineOfShape = (shape: Shape): Outline =>
+  outline(shape.picture ? MASK_KIND[shape.picture.mask] : shape.kind, shape);
+
 /** The room between a shape's edge and its text. */
 export const PADDING = 10;
 
 /** Where a shape's text goes: the largest box that fits inside its edge, more or less. */
-export function textBox(shape: Pick<Shape, "kind"> & Box): Box {
+export function textBox(shape: Shape): Box {
   const { kind, x, y, width, height } = shape;
   const inset = (left: number, top: number, right = left, bottom = top): Box => ({
     x: x + Math.min(left, width / 2 - 1),
@@ -203,10 +224,19 @@ export function textBox(shape: Pick<Shape, "kind"> & Box): Box {
       return { x: x - 8 - BRACE_TEXT, y, width: BRACE_TEXT, height };
     case "frame":
       return inset(PADDING, 8);
+    case "picture":
+      return {
+        x,
+        y: (isPicture(shape) ? labelsOf(shape).bottom : y + height) + CAPTION_GAP,
+        width,
+        height: 0,
+      };
     default:
       return inset(PADDING, 6);
   }
 }
+/** Between a picture, or the list of its labels, and the caption below it. */
+const CAPTION_GAP = 8;
 /** The most room the text beside a brace gets before it wraps. */
 const BRACE_TEXT = 160;
 
@@ -216,8 +246,11 @@ export function textIn(shape: Shape): { lines: Line[]; box: Box } {
   const { kind, text, font, size } = shape;
   const most = kind === "text" && !shape.wraps ? Infinity : room.width;
   const lines = text.length ? layOut(text, font, size, most) : [];
-  const { height } = sizeOf(lines, size);
-  const top = kind === "frame" ? room.y : room.y + (room.height - height) / 2;
+  const { height } = sizeOf(lines);
+  const top =
+    kind === "frame" || kind === "picture"
+      ? room.y
+      : room.y + (room.height - height) / 2;
   return { lines, box: { ...room, y: top, height } };
 }
 
@@ -226,7 +259,7 @@ export function fitted(shape: Shape): Shape {
   const { kind, text, font, size } = shape;
   if (kind === "text") {
     const lines = layOut(text, font, size, shape.wraps ? shape.width : Infinity);
-    const { width, height } = sizeOf(lines, size);
+    const { width, height } = sizeOf(lines);
     if (shape.wraps) return height === shape.height ? shape : { ...shape, height };
     const wide = Math.max(4, Math.ceil(width));
     // It grows to the side it isn't aligned to.
@@ -236,9 +269,9 @@ export function fitted(shape: Shape): Shape {
       ? shape
       : { ...shape, x: shape.x - x, width: wide, height };
   }
-  if (kind === "brace" || !text.length) return shape;
+  if (kind === "brace" || kind === "picture" || !text.length) return shape;
   const room = textBox(shape);
-  const { height } = sizeOf(layOut(text, font, size, room.width), size);
+  const { height } = sizeOf(layOut(text, font, size, room.width));
   if (height <= room.height + 0.5) return shape;
   // In a diamond or an ellipse only part of the extra height is room for text.
   let low = shape.height;
@@ -246,7 +279,7 @@ export function fitted(shape: Shape): Shape {
   for (let i = 0; i < 12; i++) {
     const middle = (low + high) / 2;
     const tried = textBox({ ...shape, height: middle });
-    const needs = sizeOf(layOut(text, font, size, tried.width), size).height;
+    const needs = sizeOf(layOut(text, font, size, tried.width)).height;
     if (tried.height >= needs) high = middle;
     else low = middle;
   }
@@ -268,7 +301,7 @@ export function onSide(shape: Shape, side: Side, at = 0.5): Point {
     if (side === "right") return { x: x + width, y: cy };
     return { x: x + width, y: side === "top" ? y : y + height };
   }
-  const edge = outlineOf(outline(shape.kind, shape).edge);
+  const edge = outlineOf(outlineOfShape(shape).edge);
   // From outside, straight in: the edge isn't at the box everywhere.
   const inside = Math.min(0.999, Math.max(0.001, at));
   const from = isLevel(side)
@@ -292,5 +325,5 @@ export function onSide(shape: Shape, side: Side, at = 0.5): Point {
 export function towards(shape: Shape, to: Point): Point {
   const from = middle(shape);
   if (shape.kind === "brace") return onSide(shape, "left");
-  return crossing(outlineOf(outline(shape.kind, shape).edge), from, to) ?? from;
+  return crossing(outlineOf(outlineOfShape(shape).edge), from, to) ?? from;
 }

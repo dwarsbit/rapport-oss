@@ -14,6 +14,8 @@ import {
   PhoneHeader,
   PushAskSheet,
   Sheet,
+  Stack,
+  TabViews,
   onPush,
   StoreServer,
   Switch,
@@ -21,6 +23,8 @@ import {
   loadPhoneStore,
   usePurchases,
   askAiConsent,
+  haptic,
+  toast,
   type PhoneStore,
   type Tab,
 } from "@scholarkit/mobile";
@@ -49,7 +53,15 @@ import {
   setReady,
   shouldAsk,
 } from "@/lib/phone-push";
-import { importFile, listImports } from "@/lib/phone-send";
+import { importFile, listImports, removeImport } from "@/lib/phone-send";
+import {
+  claimed,
+  isOthers,
+  loadOwners,
+  owned,
+  saveOwners,
+  type Owners,
+} from "@/lib/owners";
 import {
   arrived,
   failedRemotes,
@@ -69,7 +81,7 @@ import {
 import { Mark } from "./Mark";
 import { PhoneRecord } from "./phone/PhoneRecord";
 import { PhoneRecording as Recording, WAVE_BARS } from "./phone/PhoneRecording";
-import { LocalRow } from "./phone/PhoneLocal";
+import { LocalRow, OthersSheet } from "./phone/PhoneLocal";
 import { PhoneRecordings } from "./phone/PhoneRecordings";
 import { PhoneSettings } from "./phone/PhoneSettings";
 import { PhoneSend } from "./phone/PhoneSend";
@@ -162,6 +174,8 @@ function useRecorder() {
   const [onPhone, setOnPhone] = useState<PhoneRecording[]>([]);
   /** Files brought in from Files, waiting as recordings do. */
   const [imported, setImported] = useState<PhoneRecording[]>([]);
+  /** The ids of everything kept on this phone, once it is read. */
+  const [kept, setKept] = useState<string[] | null>(null);
   const [room, setRoom] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
@@ -198,8 +212,12 @@ function useRecorder() {
       },
       () => null,
     );
-    const [recorded, imported] = await Promise.all([listed, files]);
-    return recorded && imported && [...recorded, ...imported].map((kept) => kept.id);
+    return Promise.all([listed, files]).then(([recorded, imported]) => {
+      const ids =
+        recorded && imported && [...recorded, ...imported].map((one) => one.id);
+      if (ids) setKept(ids);
+      return ids;
+    });
   }, []);
 
   useEffect(() => {
@@ -240,6 +258,7 @@ function useRecorder() {
     levels,
     onPhone,
     imported,
+    kept,
     room,
     problem,
     stopping,
@@ -298,12 +317,28 @@ function OpenRapport({
   const [picking, setPicking] = useState<"next" | "default" | "send" | null>(null);
   const { list, setList, binders, problem, reload } = useRecordings();
   const recording = useRecorder();
+  // The account each recording on this phone was made with: another account's waits. What is
+  // on the phone with no account kept is this account's, as a new recording is.
+  const [stored, setStored] = useState<Owners>(loadOwners);
+  const running = recording.status.active ? recording.status.id : undefined;
+  const owners = useMemo(() => {
+    const read = recording.kept ? claimed(stored, recording.kept, account.id) : stored;
+    return running ? owned(read, running, account.id) : read;
+  }, [stored, recording.kept, running, account.id]);
+  useEffect(() => saveOwners(owners), [owners]);
+  const others = (id: string) => isOthers(owners, id, account.id);
   const sending = useSending({
     server,
     recordings: list?.recordings ?? null,
     onSent: reload,
     keptOnPhone: recording.reload,
+    held: others,
   });
+  /** The recording of another account that was tapped. */
+  const [othersOpen, setOthersOpen] = useState<{
+    recording: PhoneRecording;
+    from: Sending["from"];
+  } | null>(null);
   /** The recording Transcribe is open for, and the binder it goes to there. */
   const [sendFor, setSendFor] = useState<{
     recording: PhoneRecording;
@@ -354,9 +389,17 @@ function OpenRapport({
 
   /** Opens Transcribe, with what it was sent with before, if anything. */
   const openSend = (kept: PhoneRecording, from: Sending["from"]) => {
-    const before = sending.queue.find((entry) => entry.local === kept.id);
+    // Another account's binder isn't this one's.
+    const before = others(kept.id)
+      ? undefined
+      : sending.queue.find((entry) => entry.local === kept.id);
     setSendBinder(before ? before.details.binder : goesTo);
     setSendFor({ recording: kept, from });
+  };
+  /** Back from checking a transcript to the recordings, as they are now. */
+  const closeCheck = () => {
+    setChecking(null);
+    void reload();
   };
   const sendNow = async (details: SendDetails) => {
     if (!sendFor) return;
@@ -366,9 +409,17 @@ function OpenRapport({
       setTab("recordings");
       return;
     }
+    const { id } = sendFor.recording;
+    if (others(id)) {
+      // Sent here, it is this account's from now on, and nothing of the other's goes with it.
+      sending.forget(id);
+      setStored(owned(owners, id, account.id));
+    }
     void sending.send(sendFor.recording, sendFor.from, details);
     setSendFor(null);
     setTab("recordings");
+    haptic("success");
+    toast(t("Sending your recording"));
     // The first send is the moment to ask about "A transcript is ready to check".
     void shouldAsk().then(setAsking, () => {});
   };
@@ -414,15 +465,33 @@ function OpenRapport({
     ...recording.onPhone.map((kept) => ({ kept, from: "recorder" as const })),
     ...recording.imported.map((kept) => ({ kept, from: "files" as const })),
   ]
-    .map((one) => ({
-      ...one,
-      entry: sending.queue.find((entry) => entry.local === one.kept.id),
-    }))
+    .map((one) => {
+      // Another account's: what it was sent with there says nothing here.
+      const held = others(one.kept.id);
+      return {
+        ...one,
+        others: held,
+        entry: held
+          ? undefined
+          : sending.queue.find((entry) => entry.local === one.kept.id),
+      };
+    })
     .filter(({ entry }) => !entry || !shownInAccount(entry, recordings))
     .sort((a, b) => b.kept.started - a.kept.started);
   const again = new Set(
     onPhone.flatMap(({ entry }) => (entry ? failedRemotes(entry) : [])),
   );
+  /** Deletes a recording of another account from this phone. */
+  const deleteOthers = async ({
+    recording: kept,
+    from,
+  }: NonNullable<typeof othersOpen>) => {
+    await (from === "files" ? removeImport(kept.id) : recorder.remove(kept.id));
+    sending.forget(kept.id);
+    await recording.reload();
+    setOthersOpen(null);
+    toast(t("Recording deleted"));
+  };
 
   const waiting = useMemo(() => list?.recordings.filter(toCheck).length ?? 0, [list]);
   const tabs: Tab<PhoneTab>[] = [
@@ -454,281 +523,367 @@ function OpenRapport({
         openLink={openLink}
         plan={shown.plan ?? null}
       >
-        {checking ? (
-          <PhoneCheck
-            recording={checking}
-            server={server}
-            connect={connectPhone}
-            onBack={() => {
-              setChecking(null);
-              void reload();
-            }}
-            onChange={(changed) => {
-              setChecking(changed);
-              setList(
-                (current) =>
-                  current && {
-                    ...current,
-                    recordings: current.recordings.map((one) =>
-                      one.id === changed.id ? changed : one,
-                    ),
-                  },
-              );
-            }}
-          />
-        ) : (
-          <div className="phone-shell">
-            <div className="phone-top">
-              <PhoneHeader icon={<Mark />} place={APP_NAME}>
-                <HeaderButton label={t("Settings")} onClick={() => setSetting(true)}>
-                  <Avatar name={shown.name} photo={shown.image} size="sm" />
-                </HeaderButton>
-              </PhoneHeader>
-              {!(tab === "record" && recording.status.active) && (
-                <h1 className="phone-title">
-                  {tab === "record" ? t("Record") : t("Recordings")}
-                </h1>
-              )}
-            </div>
-            <div className="phone-view">
-              {(recording.problem ?? importProblem) && (
-                <p className="phone-problem mx-5 mt-3" role="alert">
-                  {recording.problem ?? importProblem}
-                </p>
-              )}
-              {tab === "record" && recording.status.active ? (
-                <Recording
-                  status={recording.status}
-                  levels={recording.levels}
-                  onPause={recording.pause}
-                  onResume={recording.resume}
-                  onMark={recording.mark}
-                  onLabel={recording.label}
-                  stopping={recording.stopping}
-                  onStop={() =>
-                    void recording
-                      .stop()
-                      .then((stopped) => stopped && openSend(stopped, "recorder"))
-                  }
-                />
-              ) : tab === "record" ? (
-                <PhoneRecord
-                  binder={nameOf(goesTo)}
-                  onPickBinder={() => setPicking("next")}
-                  onRecord={
-                    recording.available ? () => void recording.start() : undefined
-                  }
-                  room={recording.room === null ? undefined : roomLabel(recording.room)}
-                  onImport={
-                    recording.available ? (file) => void bringIn(file) : undefined
-                  }
-                  importing={importing}
-                />
-              ) : (
-                <PhoneRecordings
-                  recordings={recordings?.filter((one) => !again.has(one.id)) ?? null}
-                  problem={problem}
-                  onPhone={
-                    onPhone.length > 0
-                      ? onPhone.map(({ kept, from, entry }) => {
-                          const share = sending.progress[kept.id];
-                          const refused =
-                            entry &&
-                            (Boolean(entry.refused) || failedRemotes(entry).length > 0);
-                          return (
-                            <LocalRow
-                              key={kept.id}
-                              recording={kept}
-                              binder={entry ? nameOf(entry.details.binder) : undefined}
-                              note={entry && noteOf(entry, share, sending.waiting)}
-                              progress={
-                                entry && share !== undefined
-                                  ? sentPart(entry, share)
-                                  : undefined
-                              }
-                              refused={refused}
-                              onOpen={() => {
-                                // On its way: it goes on by itself.
-                                if (entry && !refused) return;
-                                openSend(kept, from);
+        <Stack
+          onBack={closeCheck}
+          screens={[
+            {
+              key: "tabs",
+              node: (
+                <div className="phone-shell">
+                  <div className="phone-top">
+                    <PhoneHeader icon={<Mark />} place={APP_NAME}>
+                      <HeaderButton
+                        label={t("Settings")}
+                        onClick={() => setSetting(true)}
+                      >
+                        <Avatar name={shown.name} photo={shown.image} size="sm" />
+                      </HeaderButton>
+                    </PhoneHeader>
+                    {!(tab === "record" && recording.status.active) && (
+                      <h1 className="phone-title">
+                        {tab === "record" ? t("Record") : t("Recordings")}
+                      </h1>
+                    )}
+                  </div>
+                  <div className="phone-view">
+                    {(recording.problem ?? importProblem) && (
+                      <p className="phone-problem mx-5 mt-3" role="alert">
+                        {recording.problem ?? importProblem}
+                      </p>
+                    )}
+                    <TabViews
+                      active={tab}
+                      views={{
+                        record: () =>
+                          recording.status.active ? (
+                            <Recording
+                              status={recording.status}
+                              levels={recording.levels}
+                              onPause={() => {
+                                haptic("light");
+                                recording.pause();
+                              }}
+                              onResume={() => {
+                                haptic("light");
+                                recording.resume();
+                              }}
+                              onMark={() => {
+                                haptic("light");
+                                recording.mark();
+                              }}
+                              onLabel={recording.label}
+                              stopping={recording.stopping}
+                              onStop={() => {
+                                haptic("medium");
+                                void recording
+                                  .stop()
+                                  .then(
+                                    (stopped) =>
+                                      stopped && openSend(stopped, "recorder"),
+                                  );
                               }}
                             />
-                          );
-                        })
-                      : undefined
-                  }
-                  onOpen={(opened) => {
-                    if (opened.status === "done" || opened.status === "checked")
-                      setChecking(opened);
-                  }}
-                />
-              )}
-            </div>
-            {/* While it records, the recording has the whole screen. */}
-            {!recording.status.active && (
-              <TabBar
-                tabs={tabs}
-                active={tab}
-                onSelect={(id) => {
-                  setTab(id);
-                  if (id === "recordings") {
-                    void reload();
-                    void recording.reload();
-                  }
-                }}
-                label={t("Views")}
-              />
-            )}
-
-            {setting && (
-              <PhoneSettings
-                account={
-                  <AccountCard
-                    account={{ ...shown, photo: shown.image }}
-                    plan={shown.plan}
-                    loadUsage={() => server.usage()}
-                    onManage={() => openAccountPage("/account")}
-                    onUpgrade={purchases.open}
-                    sellsInApp
-                    openLink={openLink}
-                    external
-                    onSignOut={signOut}
-                  />
-                }
-                plan={purchases.rows}
-                defaultBinder={nameOf(defaultBinder)}
-                onPickBinder={() => setPicking("default")}
-                recordings={
-                  <>
-                    <li>
-                      <AiConsentRow use="recording" />
-                    </li>
-                    <li>
-                      <div className="phone-row">
-                        <span className="flex-1">{t("Send over mobile data")}</span>
-                        <Switch
-                          checked={sending.mobileData}
-                          onChange={sending.setMobileData}
-                          label={t("Send over mobile data")}
-                        />
-                      </div>
-                    </li>
-                    <li>
-                      <div className="phone-row">
-                        <span className="flex-1">
-                          {t("Notify me when a transcript is ready")}
-                        </span>
-                        <Switch
-                          checked={ready}
-                          onChange={(on) => {
-                            setReadyShown(on);
-                            void setReady(server, on);
-                          }}
-                          label={t("Notify me when a transcript is ready")}
-                        />
-                      </div>
-                    </li>
-                    <li>
-                      <div className="phone-row">
-                        <span className="flex-1">{t("On this phone")}</span>
-                        <span className="text-muted-foreground">
-                          {onPhoneLine([...recording.onPhone, ...recording.imported])}
-                        </span>
-                      </div>
-                    </li>
-                  </>
-                }
-                recordingsNote={t(
-                  "Mistral transcribes recordings in the EU. A recording leaves this phone once its transcript is ready.",
-                )}
-                usage={
-                  list && list.minutes.limit > 0
-                    ? t("{left} left", {
-                        left: lengthOf(
-                          Math.max(0, list.minutes.limit - list.minutes.used) * 60,
+                          ) : (
+                            <PhoneRecord
+                              binder={nameOf(goesTo)}
+                              onPickBinder={() => setPicking("next")}
+                              onRecord={
+                                recording.available
+                                  ? () => {
+                                      haptic("medium");
+                                      void recording.start();
+                                    }
+                                  : undefined
+                              }
+                              room={
+                                recording.room === null
+                                  ? undefined
+                                  : roomLabel(recording.room)
+                              }
+                              onImport={
+                                recording.available
+                                  ? (file) => void bringIn(file)
+                                  : undefined
+                              }
+                              importing={importing}
+                            />
+                          ),
+                        recordings: () => (
+                          <PhoneRecordings
+                            recordings={
+                              recordings?.filter((one) => !again.has(one.id)) ?? null
+                            }
+                            problem={problem}
+                            onPhone={
+                              onPhone.length > 0
+                                ? onPhone.map(({ kept, from, entry, others: held }) => {
+                                    const share = sending.progress[kept.id];
+                                    const refused =
+                                      entry &&
+                                      (Boolean(entry.refused) ||
+                                        failedRemotes(entry).length > 0);
+                                    return (
+                                      <LocalRow
+                                        key={kept.id}
+                                        recording={kept}
+                                        binder={
+                                          entry
+                                            ? nameOf(entry.details.binder)
+                                            : undefined
+                                        }
+                                        note={
+                                          entry && noteOf(entry, share, sending.waiting)
+                                        }
+                                        progress={
+                                          entry && share !== undefined
+                                            ? sentPart(entry, share)
+                                            : undefined
+                                        }
+                                        refused={refused}
+                                        others={held}
+                                        onOpen={() => {
+                                          if (held)
+                                            return setOthersOpen({
+                                              recording: kept,
+                                              from,
+                                            });
+                                          // On its way: it goes on by itself.
+                                          if (entry && !refused) return;
+                                          openSend(kept, from);
+                                        }}
+                                      />
+                                    );
+                                  })
+                                : undefined
+                            }
+                            onOpen={(opened) => {
+                              if (
+                                opened.status === "done" ||
+                                opened.status === "checked"
+                              )
+                                setChecking(opened);
+                            }}
+                          />
                         ),
-                      })
-                    : undefined
-                }
-                version={__APP_VERSION__}
-                onClose={() => setSetting(false)}
-              />
-            )}
+                      }}
+                    />
+                  </div>
+                  {/* While it records, the recording has the whole screen. */}
+                  {!recording.status.active && (
+                    <TabBar
+                      tabs={tabs}
+                      active={tab}
+                      onSelect={(id) => {
+                        setTab(id);
+                        if (id === "recordings") {
+                          void reload();
+                          void recording.reload();
+                        }
+                      }}
+                      label={t("Views")}
+                    />
+                  )}
 
-            {sendFor && (
-              <PhoneSend
-                key={sendFor.recording.id}
-                recording={sendFor.recording}
-                list={list}
-                binder={sendBinder}
-                binderName={nameOf(sendBinder)}
-                details={
-                  sending.queue.find((entry) => entry.local === sendFor.recording.id)
-                    ?.details
-                }
-                onPickBinder={() => setPicking("send")}
-                lastIn={lastIn}
-                onSend={(details) => void sendNow(details)}
-                onKeep={() => {
-                  setSendFor(null);
-                  setTab("recordings");
-                }}
-                onUpgrade={() => {
-                  setSendFor(null);
-                  purchases.open("/account?plan=plus&interval=month#plan", {
-                    title: t("Transcribing comes with Plus"),
-                    sub: t(
-                      "Your recording is kept on this phone. Send it once you have Plus or Pro.",
+                  {setting && (
+                    <PhoneSettings
+                      account={
+                        <AccountCard
+                          account={{ ...shown, photo: shown.image }}
+                          plan={shown.plan}
+                          loadUsage={() => server.usage()}
+                          onManage={() => openAccountPage("/account")}
+                          onUpgrade={purchases.open}
+                          sellsInApp
+                          openLink={openLink}
+                          external
+                          onSignOut={signOut}
+                        />
+                      }
+                      plan={purchases.rows}
+                      defaultBinder={nameOf(defaultBinder)}
+                      onPickBinder={() => setPicking("default")}
+                      recordings={
+                        <>
+                          <li>
+                            <AiConsentRow use="recording" />
+                          </li>
+                          <li>
+                            <div className="phone-row">
+                              <span className="flex-1">
+                                {t("Send over mobile data")}
+                              </span>
+                              <Switch
+                                checked={sending.mobileData}
+                                onChange={sending.setMobileData}
+                                label={t("Send over mobile data")}
+                              />
+                            </div>
+                          </li>
+                          <li>
+                            <div className="phone-row">
+                              <span className="flex-1">
+                                {t("Notify me when a transcript is ready")}
+                              </span>
+                              <Switch
+                                checked={ready}
+                                onChange={(on) => {
+                                  setReadyShown(on);
+                                  void setReady(server, on);
+                                }}
+                                label={t("Notify me when a transcript is ready")}
+                              />
+                            </div>
+                          </li>
+                          <li>
+                            <div className="phone-row">
+                              <span className="flex-1">{t("On this phone")}</span>
+                              <span className="text-muted-foreground">
+                                {onPhoneLine([
+                                  ...recording.onPhone,
+                                  ...recording.imported,
+                                ])}
+                              </span>
+                            </div>
+                          </li>
+                        </>
+                      }
+                      recordingsNote={t(
+                        "Mistral transcribes recordings in the EU. A recording leaves this phone once its transcript is ready.",
+                      )}
+                      usage={
+                        list && list.minutes.limit > 0
+                          ? t("{left} left", {
+                              left: lengthOf(
+                                Math.max(0, list.minutes.limit - list.minutes.used) *
+                                  60,
+                              ),
+                            })
+                          : undefined
+                      }
+                      version={__APP_VERSION__}
+                      onClose={() => setSetting(false)}
+                    />
+                  )}
+
+                  {sendFor && (
+                    <PhoneSend
+                      key={sendFor.recording.id}
+                      recording={sendFor.recording}
+                      list={list}
+                      binder={sendBinder}
+                      binderName={nameOf(sendBinder)}
+                      details={
+                        others(sendFor.recording.id)
+                          ? undefined
+                          : sending.queue.find(
+                              (entry) => entry.local === sendFor.recording.id,
+                            )?.details
+                      }
+                      onPickBinder={() => setPicking("send")}
+                      lastIn={lastIn}
+                      onSend={(details) => void sendNow(details)}
+                      onKeep={() => {
+                        setSendFor(null);
+                        setTab("recordings");
+                      }}
+                      onUpgrade={() => {
+                        setSendFor(null);
+                        purchases.open("/account?plan=plus&interval=month#plan", {
+                          title: t("Transcribing comes with Plus"),
+                          sub: t(
+                            "Your recording is kept on this phone. Send it once you have Plus or Pro.",
+                          ),
+                          lines: { plus: [hoursLine("plus")], pro: [hoursLine("pro")] },
+                        });
+                      }}
+                    />
+                  )}
+
+                  {othersOpen && (
+                    <OthersSheet
+                      recording={othersOpen.recording}
+                      onSend={() => {
+                        setOthersOpen(null);
+                        openSend(othersOpen.recording, othersOpen.from);
+                      }}
+                      onDelete={() => deleteOthers(othersOpen)}
+                      onClose={() => setOthersOpen(null)}
+                    />
+                  )}
+
+                  {picking && (
+                    <BinderSheet
+                      title={
+                        picking === "default"
+                          ? t("Default binder")
+                          : picking === "send"
+                            ? t("Binder")
+                            : t("Goes to")
+                      }
+                      binders={binders}
+                      chosen={
+                        picking === "default"
+                          ? defaultBinder
+                          : picking === "send"
+                            ? sendBinder
+                            : goesTo
+                      }
+                      onPick={pick}
+                      onClose={() => setPicking(null)}
+                    />
+                  )}
+                  {asking && (
+                    <PushAskSheet
+                      app={APP_NAME}
+                      title={t("Know when a transcript is ready")}
+                      text={t(
+                        "Rapport tells you when a transcript is ready to check, also while it's closed. The notification never shows the recording's name.",
+                      )}
+                      kinds={[{ label: t("A transcript is ready to check") }]}
+                      onAllow={() => {
+                        setAsking(false);
+                        void answerAsk(true).then(() => registerPhone(server));
+                      }}
+                      onClose={() => {
+                        setAsking(false);
+                        void answerAsk(false);
+                      }}
+                    />
+                  )}
+                  {purchases.sheets}
+                  <AiConsentSheet use="recording" openLink={openLink} />
+                </div>
+              ),
+            },
+            ...(checking
+              ? [
+                  {
+                    key: `check:${checking.id}`,
+                    node: (
+                      <PhoneCheck
+                        recording={checking}
+                        server={server}
+                        connect={connectPhone}
+                        onBack={closeCheck}
+                        onChange={(changed) => {
+                          setChecking(changed);
+                          setList(
+                            (current) =>
+                              current && {
+                                ...current,
+                                recordings: current.recordings.map((one) =>
+                                  one.id === changed.id ? changed : one,
+                                ),
+                              },
+                          );
+                        }}
+                      />
                     ),
-                    lines: { plus: [hoursLine("plus")], pro: [hoursLine("pro")] },
-                  });
-                }}
-              />
-            )}
-
-            {picking && (
-              <BinderSheet
-                title={
-                  picking === "default"
-                    ? t("Default binder")
-                    : picking === "send"
-                      ? t("Binder")
-                      : t("Goes to")
-                }
-                binders={binders}
-                chosen={
-                  picking === "default"
-                    ? defaultBinder
-                    : picking === "send"
-                      ? sendBinder
-                      : goesTo
-                }
-                onPick={pick}
-                onClose={() => setPicking(null)}
-              />
-            )}
-            {asking && (
-              <PushAskSheet
-                app={APP_NAME}
-                title={t("Know when a transcript is ready")}
-                text={t(
-                  "Rapport tells you when a transcript is ready to check, also while it's closed. The notification never shows the recording's name.",
-                )}
-                kinds={[{ label: t("A transcript is ready to check") }]}
-                onAllow={() => {
-                  setAsking(false);
-                  void answerAsk(true).then(() => registerPhone(server));
-                }}
-                onClose={() => {
-                  setAsking(false);
-                  void answerAsk(false);
-                }}
-              />
-            )}
-            {purchases.sheets}
-            <AiConsentSheet use="recording" openLink={openLink} />
-          </div>
-        )}
+                  },
+                ]
+              : []),
+          ]}
+        />
       </UpgradeProvider>
     </SupportProvider>
   );
@@ -853,7 +1008,8 @@ export function Mobile() {
       }}
     >
       {({ account: signedIn, onSignOut }) => (
-        <OpenRapport account={signedIn} onSignOut={onSignOut} />
+        // Anew for each account: what it shows of the phone's recordings depends on it.
+        <OpenRapport key={signedIn.id} account={signedIn} onSignOut={onSignOut} />
       )}
     </PhoneAccountApp>
   );

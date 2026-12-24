@@ -19,7 +19,8 @@
   },
   "dependencies": {
     "@scholarkit/account-menu": "workspace:*",
-    "@scholarkit/i18n": "workspace:*"
+    "@scholarkit/i18n": "workspace:*",
+    "@scholarkit/menu": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.1.0",

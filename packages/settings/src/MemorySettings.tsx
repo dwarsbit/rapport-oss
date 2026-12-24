@@ -7,6 +7,7 @@
 
 import { memoryOffer, useUpgrade } from "@scholarkit/account-menu";
 import { t } from "@scholarkit/i18n";
+import { useAnchoredMenu } from "@scholarkit/menu";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export type MemoryValue = "on" | "off" | "follow";
@@ -73,6 +74,12 @@ export function MemorySettings({
   const [confirming, setConfirming] = useState<MemoryClear | null>(null);
   const [cleared, setCleared] = useState(false);
   const menuBox = useRef<HTMLDivElement>(null);
+  const menuRef = useAnchoredMenu({
+    open: menu,
+    anchor: menuBox,
+    onClose: () => setMenu(false),
+    align: "end",
+  });
 
   useEffect(() => {
     let current = true;
@@ -84,23 +91,6 @@ export function MemorySettings({
       current = false;
     };
   }, [memory]);
-
-  // The menu closes on a click elsewhere or Escape.
-  useEffect(() => {
-    if (!menu) return;
-    const onDown = (event: PointerEvent) => {
-      if (!menuBox.current?.contains(event.target as Node)) setMenu(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
 
   const change = async (which: "app" | "project", value: MemoryValue) => {
     setPending(true);
@@ -285,7 +275,7 @@ export function MemorySettings({
                 {t("Clear…")}
               </button>
               {menu && (
-                <div className="sk-settings-menu" role="menu">
+                <div ref={menuRef} className="sk-settings-menu" role="menu">
                   <p className="sk-settings-menu-title">
                     {t("Clear what the assistant remembers")}
                   </p>

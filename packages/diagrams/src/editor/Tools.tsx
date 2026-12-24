@@ -1,7 +1,17 @@
 import { t } from "@scholarkit/i18n";
-import { Hand, Maximize, Minus, MousePointer2, Plus, Redo2, Undo2 } from "lucide-react";
+import {
+  Hand,
+  Image,
+  LayoutTemplate,
+  Maximize,
+  Minus,
+  MousePointer2,
+  Plus,
+  Redo2,
+  Undo2,
+} from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SHAPE_KINDS, type ShapeKind } from "../model";
+import { DRAWN_KINDS, type DrawnKind } from "../model";
 import type { Commands } from "./commands";
 import { HeadIcon, MoreShapesIcon, RouteIcon, ShapeIcon } from "./icons";
 import { MOD, SHIFT_MOD, routeName, shapeName } from "./names";
@@ -49,8 +59,8 @@ export function IconButton({
   );
 }
 
-const IN_BAR: readonly ShapeKind[] = ["rounded", "ellipse", "diamond", "text", "frame"];
-const MORE = SHAPE_KINDS.filter((kind) => !IN_BAR.includes(kind));
+const IN_BAR: readonly DrawnKind[] = ["rounded", "ellipse", "diamond", "text", "frame"];
+const MORE = DRAWN_KINDS.filter((kind) => !IN_BAR.includes(kind));
 
 /** A line without arrowheads is an arrow too: here it is a choice of its own. */
 const ARROWS: readonly { style: ArrowStyle; line?: boolean }[] = [
@@ -65,10 +75,20 @@ export function Tools({
   store,
   state: { tool, arrow, more },
   commands,
+  templates,
+  onTemplates,
+  picking,
+  onPicture,
 }: {
   store: DrawingStore;
   state: EditorState;
   commands: Commands;
+  /** The templates show. */
+  templates: boolean;
+  onTemplates: () => void;
+  /** Where to get a picture from shows. */
+  picking: boolean;
+  onPicture: () => void;
 }) {
   const [open, setOpen] = useState<"shapes" | "arrows" | null>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -86,7 +106,7 @@ export function Tools({
     return () => window.removeEventListener("pointerdown", away, true);
   }, [open]);
 
-  const shape = (kind: ShapeKind, shortcut?: string) => (
+  const shape = (kind: DrawnKind, shortcut?: string) => (
     <IconButton
       key={kind}
       label={shapeName(kind)}
@@ -144,11 +164,11 @@ export function Tools({
         <IconButton
           label={t("More shapes")}
           className="has-more"
-          on={MORE.includes(tool as ShapeKind)}
+          on={MORE.includes(tool as DrawnKind)}
           aria-expanded={open === "shapes"}
           onClick={() => setOpen(open === "shapes" ? null : "shapes")}
         >
-          {MORE.includes(tool as ShapeKind) ? (
+          {MORE.includes(tool as DrawnKind) ? (
             <ShapeIcon kind={more} />
           ) : (
             <MoreShapesIcon />
@@ -214,6 +234,30 @@ export function Tools({
       </div>
       {shape("text", TOOL_KEYS.text)}
       {shape("frame", TOOL_KEYS.frame)}
+      <IconButton
+        label={t("Picture")}
+        shortcut="I"
+        aria-expanded={picking || undefined}
+        className="sk-figure-photo"
+        onClick={() => {
+          setOpen(null);
+          onPicture();
+        }}
+      >
+        <Image />
+      </IconButton>
+      <hr />
+      <IconButton
+        label={t("Templates")}
+        aria-expanded={templates}
+        className="sk-figure-browse"
+        onClick={() => {
+          setOpen(null);
+          onTemplates();
+        }}
+      >
+        <LayoutTemplate />
+      </IconButton>
     </div>
   );
 }

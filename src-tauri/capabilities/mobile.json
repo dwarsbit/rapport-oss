@@ -11,6 +11,9 @@
     "iap:default",
     "recorder:default",
     "notifications:allow-register-listener",
-    "notifications:allow-remove-listener"
+    "notifications:allow-remove-listener",
+    "haptics:allow-impact-feedback",
+    "haptics:allow-notification-feedback",
+    "haptics:allow-selection-feedback"
   ]
 }

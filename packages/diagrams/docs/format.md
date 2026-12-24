@@ -19,10 +19,10 @@ A diagram is an SVG file whose name ends in `.figure.svg`. Any program that show
 
 | Field     | What it holds                                 |
 | --------- | --------------------------------------------- |
-| `version` | `1`                                           |
+| `version` | `1`, `2` or `3`                               |
 | `items`   | Shapes and arrows, the ones at the back first |
 
-A reader refuses a `version` higher than the ones it knows. It leaves out items and fields that aren't as described here, and gives a missing field its usual value. A writer leaves out fields that have their usual value.
+A writer gives the lowest version that has everything in the drawing, so older apps keep opening what they can show. Version 2 added small letters and formulas in a text, and version 3 added pictures. A reader refuses a `version` higher than the ones it knows. It leaves out items and fields that aren't as described here, and gives a missing field its usual value. A writer leaves out fields that have their usual value.
 
 Places and sizes are in pixels of 1/96 inch, `y` going down, rounded to two decimals. The parts of a side or a line (`at`, `labelAt`) have four.
 
@@ -35,21 +35,55 @@ Places and sizes are in pixels of 1/96 inch, `y` going down, rounded to two deci
 | `color`     | `white`, `gray`, `petrol`, `ochre`, `rust`, `plum`, `moss`, `slate`, `raspberry`, or `{"fill": "#rrggbb" or null, "line": "#rrggbb"}` | `white`                       |
 | `lineWidth` | 0 to 20                                                                                                                               | `1.5`                         |
 | `lineStyle` | `solid`, `dashed` or `dotted`                                                                                                         | `solid`, for a frame `dashed` |
-| `text`      | A string, or a list of strings and `{"text": …, "bold": true, "italic": true}`. `\n` starts a new line                                | none                          |
+| `text`      | A string, or a list of strings and [pieces with a style](#text). `\n` starts a new line                                               | none                          |
 | `font`      | `sans`, `serif` or `mono`                                                                                                             | `sans`                        |
 | `size`      | 6 to 200                                                                                                                              | `14`, for an arrow `13`       |
 | `groups`    | The ids of the groups it is in, the innermost first                                                                                   | none                          |
 
 A named color has a light and a dark version. An own color looks the same in both.
 
+### Text
+
+A piece is text with a style of its own, or a formula.
+
+| Field    | What it holds                                                                                                     | Usual value |
+| -------- | ----------------------------------------------------------------------------------------------------------------- | ----------- |
+| `text`   | Its words                                                                                                         | needed      |
+| `bold`   | `true` for bold letters                                                                                           | `false`     |
+| `italic` | `true` for italic letters                                                                                         | `false`     |
+| `small`  | `up` for small letters above the others, as the 2 of R², or `down` for below, as the index of β₁. Needs version 2 | none        |
+
+A formula is `{"formula": "\\bar{x}_1"}`: up to 1000 characters of LaTeX for math, on one line and without dollar signs. It needs version 2. It has no style, and takes the size and color of its text. The picture holds it as an outline. A formula that can't be set, such as one with an unknown command, shows as its LaTeX.
+
 ### Shapes
 
-| Field                       | What it holds                                                                                                                                    | Usual value                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| `kind`                      | `rectangle`, `rounded`, `pill`, `ellipse`, `diamond`, `triangle`, `parallelogram`, `hexagon`, `cylinder`, `document`, `brace`, `frame` or `text` | needed                                 |
-| `x`, `y`, `width`, `height` | Its box                                                                                                                                          | needed                                 |
-| `align`                     | `left`, `center` or `right`                                                                                                                      | `center`, for a frame or a text `left` |
-| `wraps`                     | `true` for a text that keeps its width                                                                                                           | `false`                                |
+| Field                       | What it holds                                                                                                                                               | Usual value                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `kind`                      | `rectangle`, `rounded`, `pill`, `ellipse`, `diamond`, `triangle`, `parallelogram`, `hexagon`, `cylinder`, `document`, `brace`, `frame`, `text` or `picture` | needed                                 |
+| `x`, `y`, `width`, `height` | Its box                                                                                                                                                     | needed                                 |
+| `align`                     | `left`, `center` or `right`                                                                                                                                 | `center`, for a frame or a text `left` |
+| `wraps`                     | `true` for a text that keeps its width                                                                                                                      | `false`                                |
+
+### Pictures
+
+A shape of the kind `picture` has a field `picture`, and needs version 3. Its box is where the part that shows is on the sheet, and its `text` is the caption below it. Its usual `lineWidth` is `0`: no border.
+
+| Field             | What it holds                                                                                                                                      | Usual value |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `src`             | The pixels: `data:image/png;base64,…` or `data:image/jpeg;base64,…`. `@id` for those of an earlier item, `#id` for those of an element in the file | needed      |
+| `width`, `height` | How many pixels it has, up to 20,000 a side                                                                                                        | needed      |
+| `crop`            | The part that shows, as `x`, `y`, `width` and `height` in pixels                                                                                   | all of it   |
+| `mask`            | The shape it is cut to: `rectangle`, `rounded` or `circle`                                                                                         | `rectangle` |
+| `description`     | What is on it, for people who can't see it. Up to 2000 characters                                                                                  | none        |
+| `letter`          | The letter in its corner, up to 8 characters                                                                                                       | none        |
+| `labels`          | Up to 200 labels, see below                                                                                                                        | none        |
+| `show`            | How labels show: `lines` for words beside the picture, `numbers` for a list below it, or `words` for words on it                                   | `lines`     |
+
+- A picture that shows all of its pixels is in the file once: as the `<image id="picture-…">` of the SVG, and `"src": "#picture-…"` in the drawing points to it.
+- A cropped one is there twice. The SVG has only the part that shows, and the drawing has all of it, so the crop can be changed.
+- A reader takes pixels from the file alone. It leaves out a picture with an address of the web in it.
+
+A label is `{"x": …, "y": …, "text": …}`: a place in the picture's pixels and what is there, in the form of any other [text](#text). In `lines`, the editor chooses where the words go, unless the label has `"to": {"side": …, "at": …, "off": …}`: the side of the picture they are on, how far along it they are (0 to 1, and a little past it) and how far from it, in pixels of the sheet.
 
 ### Arrows
 

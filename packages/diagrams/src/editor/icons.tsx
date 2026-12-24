@@ -1,6 +1,13 @@
-import { BringToFront, SendToBack, Shapes } from "lucide-react";
+import {
+  BringToFront,
+  Circle,
+  RectangleHorizontal,
+  SendToBack,
+  Shapes,
+  Squircle,
+} from "lucide-react";
 import type { ReactNode } from "react";
-import type { Head, LineStyle, Route, ShapeKind } from "../model";
+import type { Head, LineStyle, Mask, Route, DrawnKind } from "../model";
 
 /** Our own icons for what Lucide has no icon for, on its 24 by 24 sheet and in its lines. */
 const Icon = ({ children }: { children: ReactNode }) => (
@@ -17,7 +24,7 @@ const Icon = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
-const SHAPES: Record<ShapeKind, ReactNode> = {
+const SHAPES: Record<DrawnKind, ReactNode> = {
   rectangle: <rect x="3.5" y="6" width="17" height="12" />,
   rounded: <rect x="3.5" y="6" width="17" height="12" rx="3" />,
   pill: <rect x="3" y="7" width="18" height="10" rx="5" />,
@@ -34,7 +41,17 @@ const SHAPES: Record<ShapeKind, ReactNode> = {
   frame: <rect x="3.5" y="5" width="17" height="14" rx="1.5" strokeDasharray="3 2.7" />,
   text: <path d="M5.5 7.5V5h13v2.5M12 5v14M9 19h6" />,
 };
-export const ShapeIcon = ({ kind }: { kind: ShapeKind }) => <Icon>{SHAPES[kind]}</Icon>;
+export const ShapeIcon = ({ kind }: { kind: DrawnKind }) => <Icon>{SHAPES[kind]}</Icon>;
+
+const MASK_ICONS = {
+  rectangle: RectangleHorizontal,
+  rounded: Squircle,
+  circle: Circle,
+};
+export const MaskIcon = ({ mask }: { mask: Mask }) => {
+  const Icon = MASK_ICONS[mask];
+  return <Icon aria-hidden />;
+};
 
 export const MoreShapesIcon = () => <Shapes aria-hidden />;
 

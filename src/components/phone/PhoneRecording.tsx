@@ -38,7 +38,7 @@ export function PhoneRecording({
     ...levels,
   ];
   return (
-    <div className="phone-scroll rapport-recording">
+    <div className="phone-scroll rapport-recording phone-appear">
       <p className="rapport-live" data-paused={paused || undefined} role="status">
         <i aria-hidden />
         {paused

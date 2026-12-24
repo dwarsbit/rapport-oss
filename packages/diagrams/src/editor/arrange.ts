@@ -1,6 +1,7 @@
 import { boxAround, holdsBox, OUT, touches } from "../geometry";
 import {
   isArrow,
+  isPicture,
   isShape,
   newArrow,
   newId,
@@ -14,6 +15,7 @@ import {
   type End,
   type Item,
   type OnShape,
+  type PictureShape,
   type Point,
   type Shape,
   type Side,
@@ -152,6 +154,9 @@ function movedLine(arrow: Arrow, drawing: Drawing, by: Point): Partial<Arrow> {
   };
 }
 
+/** The shortest side a picture can get by dragging. */
+const LEAST_PICTURE = 16;
+
 /** Moves and stretches items from one box to another. */
 export function resized(drawing: Drawing, ids: Ids, from: Box, to: Box): Drawing {
   const [sx, sy] = [
@@ -163,6 +168,7 @@ export function resized(drawing: Drawing, ids: Ids, from: Box, to: Box): Drawing
     y: to.y + (y - from.y) * sy,
   });
   return changed(drawing, ids, (item) => {
+    if (isPicture(item)) return grownPicture(item, ids.size === 1);
     if (isArrow(item)) {
       const end = (one: End): End => (onShape(one) ? one : { ...one, ...place(one) });
       return {
@@ -183,6 +189,23 @@ export function resized(drawing: Drawing, ids: Ids, from: Box, to: Box): Drawing
     if (item.kind === "text" && next.width !== item.width) next.wraps = true;
     return fitted(next);
   });
+
+  /** A picture is never stretched. Alone it follows the side that is dragged. */
+  function grownPicture(item: PictureShape, alone: boolean): Shape {
+    const by = alone && (sx === 1 || sy === 1) ? sx * sy : Math.min(sx, sy);
+    const { width, height } = item;
+    const scale = Math.max(by, LEAST_PICTURE / Math.min(width, height));
+    if (alone)
+      return { ...item, ...place(item), width: width * scale, height: height * scale };
+    const center = place({ x: item.x + width / 2, y: item.y + height / 2 });
+    return {
+      ...item,
+      x: center.x - (width * scale) / 2,
+      y: center.y - (height * scale) / 2,
+      width: width * scale,
+      height: height * scale,
+    };
+  }
 }
 
 /* ---------- Arranging ---------- */
@@ -314,15 +337,18 @@ export function copied(items: readonly Item[], shapes = shapesOf({ items })): It
   });
 }
 
+/** What comes after one of these is a box with text, not another one like it. */
+export const standsAlone = ({ kind }: Shape): boolean =>
+  kind === "text" || kind === "frame" || kind === "brace" || kind === "picture";
+
 /** The room between a shape and one that is added beside it. */
 const APART = 60;
 
 /** The box of a new shape beside another, moved over when something is there already. */
 export function besideBox(drawing: Drawing, shape: Shape, side: Side): Box {
-  const [width, height] =
-    shape.kind === "text" || shape.kind === "frame" || shape.kind === "brace"
-      ? SIZES.rounded
-      : [shape.width, shape.height];
+  const [width, height] = standsAlone(shape)
+    ? SIZES.rounded
+    : [shape.width, shape.height];
   const out = OUT[side];
   const start: Box = {
     x:
@@ -352,7 +378,7 @@ export function besideBox(drawing: Drawing, shape: Shape, side: Side): Box {
 
 /** A shape like another, for the end of an arrow from it. */
 export const shapeLike = (shape: Shape, box: Box): Shape =>
-  shape.kind === "text" || shape.kind === "frame" || shape.kind === "brace"
+  standsAlone(shape)
     ? newShape("rounded", box, { font: shape.font })
     : newShape(shape.kind, box, {
         color: shape.color,

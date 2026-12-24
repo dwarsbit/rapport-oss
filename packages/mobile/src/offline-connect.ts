@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import type { Connect, Connection, Presence } from "@scholarkit/editor/lib/sync";
 import { t } from "@scholarkit/i18n";
 import type { DocCache } from "./offline-store";
+import { toast } from "./toast";
 
 /**
  * A project's document on the phone, for an app whose store takes a `Connect` (Binder's and
@@ -25,6 +26,8 @@ export interface OfflineOptions {
   saveMs?: number;
   /** Why a project never opened on this phone doesn't open offline, in the app's words. */
   firstOpen?: string;
+  /** Called when the copy couldn't be written, once until a write works again. */
+  onUnsaved?: () => void;
 }
 
 /** The origin of updates read from the phone's copy, which need no writing back. */
@@ -55,6 +58,11 @@ export function openOffline(
     retryMs = 15_000,
     saveMs = 300,
     firstOpen = t("Connect to the internet to open this for the first time."),
+    onUnsaved = () =>
+      toast(
+        t("Your changes aren't saved on this phone. Check that it has storage left."),
+        { failed: true },
+      ),
   }: OfflineOptions = {},
 ): Promise<OfflineConnection> {
   const savedListeners = new Set<() => void>();
@@ -67,6 +75,8 @@ export function openOffline(
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let writing: Promise<void> = Promise.resolve();
   let unwritten = false;
+  // The last write of the copy failed: said once, and the change doesn't count as saved.
+  let failed = false;
 
   const tellSaved = () => savedListeners.forEach((listener) => listener());
   const tellOnline = () => {
@@ -81,12 +91,17 @@ export function openOffline(
     const state = Y.encodeStateAsUpdate(doc);
     writing = writing
       .then(() => cache.set(id, state))
-      .catch(() => {})
-      .then(() => {
-        if (saveTimer === undefined) {
-          unwritten = false;
-          tellSaved();
-        }
+      .then(
+        () => true,
+        () => false,
+      )
+      .then((written) => {
+        if (!written && !failed && !closed) onUnsaved();
+        failed = !written;
+        // A newer change waits for its own write.
+        if (saveTimer !== undefined) return;
+        unwritten = !written;
+        tellSaved();
       });
     return writing;
   };

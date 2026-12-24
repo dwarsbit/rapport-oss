@@ -83,7 +83,7 @@ export interface NewRecording {
 
 /**
  * The phone app's way to the server: through its Rust side, which adds the account's token
- * (`server_request` in src-tauri/src/account.rs). The page never sees the token.
+ * (`server_request` in packages/tauri-shared/src/account.rs). The page never sees the token.
  */
 export const phoneTransport: Transport = async (method, path, body) => {
   try {

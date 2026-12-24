@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What the app can hand to another app, and no more than it needs. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-  <external-path name="my_images" path="." />
-  <cache-path name="my_cache_images" path="." />
+  <!-- A photo taken for a file field: the web view writes it to the app's own pictures folder. -->
+  <external-files-path name="my_images" path="Pictures/" />
+  <!-- A transcript handed to another app (the recorder's share): only that folder. -->
+  <cache-path name="shared" path="shared/" />
 </paths>

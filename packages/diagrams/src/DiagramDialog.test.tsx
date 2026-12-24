@@ -115,7 +115,7 @@ describe("the diagram dialog", () => {
     expect(document.body.textContent).toContain("no drawing inside");
     await act(async () => root.unmount());
     root = createRoot(document.getElementById("root")!);
-    const newer = toJson(studyDesign()).replace('"version":1', '"version":2');
+    const newer = toJson(studyDesign()).replace('"version":1', '"version":99');
     await show({ source: newer });
     expect(document.body.textContent).toContain("newer version");
   });

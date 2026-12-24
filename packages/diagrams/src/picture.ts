@@ -1,9 +1,11 @@
 import { FAMILIES, type Face, type Style } from "./text";
 import { familyOf, fontsIn, isBold, isItalic, loadFont } from "./fonts";
+import { readyFor } from "./formula";
 import { pathData } from "./geometry";
 import { fromJson, toJson, type Drawing } from "./model";
 import { sceneOf, type Mark, type Scene } from "./scene";
-import { sourceOf } from "./svg";
+import { shownPixels } from "./pixels";
+import { pixelsId, sourceOf } from "./svg";
 import { subset } from "./ttf";
 
 /** Text inside an SVG, also in its attributes. */
@@ -27,7 +29,30 @@ const fontAttributes = (face: Face | null, style: Style) =>
     ...(isItalic(style) ? ['font-style="italic"'] : []),
   ].join(" ");
 
-function written(mark: Mark): string {
+type Shown = Awaited<ReturnType<typeof shownPixels>>;
+/** The visible pixels of the pictures in some marks. */
+async function shownIn(marks: readonly Mark[]): Promise<ReadonlyMap<Mark, Shown>> {
+  const pictures = marks.filter((mark) => mark.is === "picture");
+  return new Map(
+    await Promise.all(
+      pictures.map(async (mark) => [mark, await shownPixels(mark)] as const),
+    ),
+  );
+}
+
+function written(mark: Mark, shown: ReadonlyMap<Mark, Shown>): string {
+  if (mark.is === "picture") {
+    const { src, box } = shown.get(mark)!;
+    const id = pixelsId(mark.id);
+    const { mask, description } = mark.picture;
+    const cut = mask !== "rectangle";
+    const says = description ? ` role="img" aria-label="${escaped(description)}"` : "";
+    // The older name of the link: programs for print read no other.
+    const image = `<image id="${id}"${says} x="${trim(box.x)}" y="${trim(box.y)}" width="${trim(box.width)}" height="${trim(box.height)}" preserveAspectRatio="none"${cut ? ` clip-path="url(#${id}-edge)"` : ""} xlink:href="${src}"/>`;
+    return cut
+      ? `<clipPath id="${id}-edge"><path d="${pathData(mark.edge)}"/></clipPath>${image}`
+      : image;
+  }
   if (mark.is === "path") {
     const { path, fill, line, width, dash } = mark;
     const stroke = line
@@ -74,13 +99,24 @@ async function fontRules(marks: readonly Mark[]): Promise<string> {
   return rules.join("");
 }
 
-function svgOf({ box, marks }: Scene, rules: string, source: string | null): string {
+async function svgOf(
+  { box, marks }: Scene,
+  rules: string,
+  source: string | null,
+): Promise<string> {
+  const shown = await shownIn(marks);
+  for (const [mark, { src }] of shown)
+    // The pixels are in the picture already: the drawing only says where.
+    if (mark.is === "picture" && src === mark.picture.src)
+      source =
+        source?.replace(`"src":"${src}"`, `"src":"#${pixelsId(mark.id)}"`) ?? null;
   const { x, y, width, height } = box;
   const inside = source === null ? "" : ` data-figure='${inSingle(source)}'`;
   const style = marks.some(({ is }) => is === "text")
     ? `<style>text{font-kerning:none;font-variant-ligatures:none}${rules}</style>`
     : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}"${inside}>${style}${marks.map(written).join("")}</svg>\n`;
+  const links = shown.size ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg"${links} width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}"${inside}>${style}${marks.map((mark) => written(mark, shown)).join("")}</svg>\n`;
 }
 
 /**
@@ -88,6 +124,7 @@ function svgOf({ box, marks }: Scene, rules: string, source: string | null): str
  * `source` it is only the picture.
  */
 export async function toSvg(drawing: Drawing, { source = true } = {}): Promise<string> {
+  await readyFor(drawing);
   const scene = sceneOf(drawing);
   return svgOf(scene, await fontRules(scene.marks), source ? toJson(drawing) : null);
 }
@@ -102,7 +139,7 @@ export function drawingIn(svg: string): Drawing | null {
  * The picture of a file in the colors for a dark page, with the fonts the file has. Null when we
  * can't read the drawing in it: then the picture has only the colors it was saved with.
  */
-export function inDark(svg: string): string | null {
+export async function inDark(svg: string): Promise<string | null> {
   let drawing: Drawing | null;
   try {
     drawing = drawingIn(svg);
@@ -110,6 +147,7 @@ export function inDark(svg: string): string | null {
     return null;
   }
   if (!drawing) return null;
+  await readyFor(drawing);
   const rules = [...svg.matchAll(/@font-face\{[^{}]*\}/g)]
     .map(([rule]) => rule)
     .join("");

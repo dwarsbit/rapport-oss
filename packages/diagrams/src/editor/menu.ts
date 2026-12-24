@@ -1,6 +1,6 @@
 import { t } from "@scholarkit/i18n";
 import type { MenuItem } from "@scholarkit/menu";
-import { textOf, type Item, type Point } from "../model";
+import { isPicture, textOf, type Item, type Point } from "../model";
 import { isGroup } from "./arrange";
 import { copiedStyle } from "./clipboard";
 import type { Commands } from "./commands";
@@ -9,11 +9,12 @@ import type { EditorState } from "./store";
 
 /** The right-click menu: for what is selected, or for the sheet. */
 export function menuOf(
-  { drawing, selected }: EditorState,
+  { drawing, selected, label }: EditorState,
   selection: readonly Item[],
   commands: Commands,
   copy: (cut: boolean) => void,
   at: Point | undefined,
+  replace: (id: string) => void,
 ): MenuItem[] {
   const paste: MenuItem = {
     label: t("Paste"),
@@ -32,6 +33,26 @@ export function menuOf(
       },
     ];
   const [only] = selection;
+  if (label !== null && only && isPicture(only))
+    return [
+      {
+        label: t("Edit label"),
+        shortcut: "Enter",
+        onSelect: () => commands.type(only.id, null, label),
+      },
+      {
+        label: t("Place automatically"),
+        disabled: !only.picture.labels[label]?.to,
+        onSelect: () => commands.placeLabel(label),
+      },
+      "separator",
+      {
+        label: t("Delete label"),
+        shortcut: DELETE,
+        destructive: true,
+        onSelect: () => commands.removeLabel(label),
+      },
+    ];
   const together = isGroup(drawing, selected);
   return [
     ...(selection.length === 1 && only
@@ -42,12 +63,23 @@ export function menuOf(
                 ? textOf(only.text)
                   ? t("Edit label")
                   : t("Add label")
-                : textOf(only.text)
-                  ? t("Edit text")
-                  : t("Add text"),
+                : only.kind === "picture"
+                  ? textOf(only.text)
+                    ? t("Edit caption")
+                    : t("Add caption")
+                  : textOf(only.text)
+                    ? t("Edit text")
+                    : t("Add text"),
             shortcut: "Enter",
             onSelect: () => commands.type(only.id),
           },
+          ...(only.kind === "picture"
+            ? [
+                { label: t("Label a spot"), onSelect: () => commands.labelSpots() },
+                { label: t("Crop"), onSelect: () => commands.crop(only.id) },
+                { label: t("Replace…"), onSelect: () => replace(only.id) },
+              ]
+            : []),
           "separator" as const,
         ]
       : []),

@@ -26,7 +26,7 @@ export function PhoneRecord({
   importing?: number;
 }) {
   return (
-    <div className="phone-scroll rapport-record">
+    <div className="phone-scroll rapport-record phone-appear">
       <p className="phone-sub">{t("An interview, a focus group or a lecture")}</p>
       <div className="rapport-record-goes">
         <button type="button" className="rapport-pill" onClick={onPickBinder}>

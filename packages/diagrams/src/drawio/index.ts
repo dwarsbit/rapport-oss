@@ -2,6 +2,7 @@ import { pagesIn } from "./file";
 import { readPage, type Page } from "./page";
 
 export type { Difference, Page } from "./page";
+export { withPictures } from "./pictures";
 
 export interface DrawioFile {
   pages: Page[];

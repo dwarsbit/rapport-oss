@@ -12,12 +12,18 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalSpaceAround,
+  Ban,
   Bold,
   ChevronDown,
+  Crop,
   Group,
+  Image,
   Italic,
   Plus,
+  Subscript,
+  Superscript,
   Ungroup,
+  X,
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import {
@@ -26,8 +32,12 @@ import {
   FONTS,
   HEADS,
   isArrow,
+  isPicture,
   isShape,
+  LABEL_VIEWS,
   LINE_STYLES,
+  MASKS,
+  MOST_DESCRIPTION,
   LINE_WIDTHS,
   ROUTES,
   textOf,
@@ -35,24 +45,31 @@ import {
   type Color,
   type Item,
   type OwnColor,
+  type PictureShape,
   type Shape,
 } from "../model";
 import { paintOf } from "../paint";
 import { isGroup } from "./arrange";
-import { hasStyle, type Commands } from "./commands";
-import { DashIcon, HeadIcon, OrderIcon, RouteIcon, WidthIcon } from "./icons";
+import { hasLook, type Commands, type TextLook } from "./commands";
+import { visibleLabels } from "../labels";
+import { hidesPart } from "./crop";
+import { DashIcon, HeadIcon, MaskIcon, OrderIcon, RouteIcon, WidthIcon } from "./icons";
 import {
   colorName,
   fontLabel,
   headName,
+  maskName,
   MOD,
   routeName,
   SHIFT_MOD,
   styleLabel,
+  viewName,
 } from "./names";
 import type { EditorState } from "./store";
 import { typeStyle } from "./TextBox";
 import { IconButton } from "./Tools";
+import { wordsOf } from "./labels";
+import { onOneLine, retyped } from "./type";
 
 /** What all items have in common, or undefined when they differ. */
 function common<T, V>(items: readonly T[], value: (item: T) => V): V | undefined {
@@ -70,14 +87,20 @@ export function Panel({
   selection,
   commands,
   dark,
+  onReplace,
 }: {
   state: EditorState;
   selection: readonly Item[];
   commands: Commands;
   dark: boolean;
+  /** Asks for another picture in the place of this one. */
+  onReplace: (id: string) => void;
 }) {
   const arrows = selection.filter(isArrow);
   const shapes = selection.filter(isShape);
+  const pictures = selection.filter(isPicture);
+  // A picture has a border when someone wants one, and its text is a caption.
+  const photos = pictures.length > 0 && pictures.length === selection.length;
   const lined = shapes.filter(({ kind }) => kind !== "text");
   const { style } = commands;
   const width = common([...lined, ...arrows], (item) => item.lineWidth);
@@ -87,28 +110,71 @@ export function Panel({
       <Row label={t("Width")}>
         <Choice
           label={t("Width")}
-          options={LINE_WIDTHS}
+          options={photos ? [0, ...LINE_WIDTHS] : LINE_WIDTHS}
           value={width}
-          name={(one) => (one === 1 ? t("Thin") : one === 3 ? t("Thick") : t("Normal"))}
-          icon={(one) => <WidthIcon width={one} />}
+          name={(one) =>
+            one === 0
+              ? t("None")
+              : one === 1
+                ? t("Thin")
+                : one === 3
+                  ? t("Thick")
+                  : t("Normal")
+          }
+          icon={(one) => (one ? <WidthIcon width={one} /> : <Ban />)}
           onPick={(lineWidth) => style({ lineWidth })}
         />
       </Row>
-      <Row label={t("Style")}>
-        <Choice
-          label={t("Style")}
-          options={LINE_STYLES}
-          value={dash}
-          name={styleLabel}
-          icon={(one) => <DashIcon style={one} />}
-          onPick={(lineStyle) => style({ lineStyle })}
-        />
-      </Row>
+      {(!photos || width !== 0) && (
+        <Row label={t("Style")}>
+          <Choice
+            label={t("Style")}
+            options={LINE_STYLES}
+            value={dash}
+            name={styleLabel}
+            icon={(one) => <DashIcon style={one} />}
+            onPick={(lineStyle) => style({ lineStyle })}
+          />
+        </Row>
+      )}
     </>
   );
+  const color = <ColorSection selection={selection} commands={commands} dark={dark} />;
+  if (photos)
+    return (
+      <aside className="sk-figure-panel" aria-label={t("Options")}>
+        <PictureSection
+          pictures={pictures}
+          cropping={state.crop !== null}
+          commands={commands}
+          onReplace={onReplace}
+        />
+        <LabelsSection pictures={pictures} state={state} commands={commands} />
+        <Section title={t("Caption")}>
+          {pictures.length === 1 && (
+            <TextField item={pictures[0]!} label={t("Caption")} commands={commands} />
+          )}
+          <AlignRow shapes={pictures} commands={commands} />
+        </Section>
+        <TextSection
+          items={pictures}
+          label={state.label}
+          commands={commands}
+          typing={state.editing !== null}
+        />
+        <Section title={t("Border")}>{lineRows}</Section>
+        {width !== 0 && color}
+        <ArrangeSection
+          state={state}
+          selection={selection}
+          shapes={shapes}
+          commands={commands}
+        />
+      </aside>
+    );
   return (
     <aside className="sk-figure-panel" aria-label={t("Options")}>
-      <ColorSection selection={selection} commands={commands} dark={dark} />
+      {color}
       {arrows.length > 0 ? (
         <Section title={shapes.length ? t("Line") : t("Arrow")}>
           {!shapes.length && <ArrowRows arrows={arrows} commands={commands} />}
@@ -129,6 +195,7 @@ export function Panel({
           key={arrows.map(({ id }) => id).join()}
           arrows={arrows}
           commands={commands}
+          typing={state.editing !== null}
         />
       )}
       <ArrangeSection
@@ -155,7 +222,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 /** A few choices of which one is on. */
-function Choice<T extends string | number>({
+export function Choice<T extends string | number>({
   label,
   options,
   value,
@@ -223,6 +290,168 @@ function Pick<T extends string | number>({
       {value === undefined ? "–" : name(value)}
       <ChevronDown aria-hidden />
     </button>
+  );
+}
+
+/* ---------- Pictures ---------- */
+
+function PictureSection({
+  pictures,
+  cropping,
+  commands,
+  onReplace,
+}: {
+  pictures: readonly PictureShape[];
+  cropping: boolean;
+  commands: Commands;
+  onReplace: (id: string) => void;
+}) {
+  const [only, more] = pictures;
+  return (
+    <Section title={t("Picture")}>
+      {only && !more && (
+        <div className="sk-figure-pair">
+          <button
+            type="button"
+            className="sk-diagram-button"
+            aria-pressed={cropping}
+            onClick={() => (cropping ? commands.doneTyping() : commands.crop(only.id))}
+          >
+            <Crop aria-hidden />
+            {t("Crop")}
+          </button>
+          <button
+            type="button"
+            className="sk-diagram-button sk-figure-replace"
+            onClick={() => onReplace(only.id)}
+          >
+            <Image aria-hidden />
+            {t("Replace…")}
+          </button>
+        </div>
+      )}
+      <Row label={t("Shape")}>
+        <Choice
+          label={t("Shape")}
+          options={MASKS}
+          value={common(pictures, ({ picture }) => picture.mask)}
+          name={maskName}
+          icon={(mask) => <MaskIcon mask={mask} />}
+          onPick={commands.mask}
+        />
+      </Row>
+      {only && !more && !cropping && hidesPart(only) && (
+        <>
+          <button
+            type="button"
+            className="sk-diagram-button sk-figure-wide"
+            onClick={() => void commands.deleteHidden(only.id)}
+          >
+            {t("Delete the hidden part")}
+          </button>
+          <p className="sk-figure-note">
+            {t("The file still holds all of the picture, so you can change the crop.")}
+          </p>
+        </>
+      )}
+      {only && !more && (
+        <label className="sk-figure-about">
+          {t("Description")}
+          <textarea
+            rows={2}
+            maxLength={MOST_DESCRIPTION}
+            value={only.picture.description}
+            onChange={(event) => commands.describe(event.target.value)}
+          />
+          <small>{t("For people who can’t see the picture.")}</small>
+        </label>
+      )}
+    </Section>
+  );
+}
+
+/** The letters of a figure's parts, as journals ask for them: small ones or capitals. */
+const LETTERS = ["", ..."abcdefgh", ..."ABCDEFGH"];
+
+function LabelsSection({
+  pictures,
+  state: { tool, label },
+  commands,
+}: {
+  pictures: readonly PictureShape[];
+  state: EditorState;
+  commands: Commands;
+}) {
+  const [only, more] = pictures;
+  const letter = common(pictures, ({ picture }) => picture.letter);
+  const show = common(pictures, ({ picture }) => picture.show);
+  const labeled = pictures.some(({ picture }) => picture.labels.length > 0);
+  const shown = only && !more ? visibleLabels(only) : [];
+  return (
+    <Section title={t("Labels")}>
+      {only && !more && (
+        <button
+          type="button"
+          className="sk-diagram-button sk-figure-wide"
+          aria-pressed={tool === "label"}
+          onClick={(event) => {
+            // Without a pointer there is no spot to click on: it goes in the middle.
+            if (event.detail === 0) commands.addLabel();
+            else commands.labelSpots();
+          }}
+        >
+          <Plus aria-hidden />
+          {t("Label a spot")}
+        </button>
+      )}
+      {only && shown.length > 0 && (
+        <ul className="sk-figure-labels">
+          {shown.map((index) => (
+            <li key={index} aria-current={label === index || undefined}>
+              <TextField
+                item={only}
+                spot={index}
+                label={t("Label")}
+                commands={commands}
+              />
+              <IconButton
+                label={t("Delete label")}
+                onClick={() => commands.removeLabel(index)}
+              >
+                <X />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      {labeled && (
+        <div className="sk-figure-views" role="group" aria-label={t("Show labels as")}>
+          {LABEL_VIEWS.map((view) => (
+            <button
+              key={view}
+              type="button"
+              aria-pressed={view === show}
+              onClick={() => commands.showLabels(view)}
+            >
+              {viewName(view)}
+            </button>
+          ))}
+        </div>
+      )}
+      <Row label={t("Panel letter")}>
+        <Pick
+          label={t("Panel letter")}
+          value={letter}
+          options={
+            letter === undefined || LETTERS.includes(letter)
+              ? LETTERS
+              : [...LETTERS, letter]
+          }
+          name={(one) => one || t("None")}
+          onPick={commands.letter}
+        />
+      </Row>
+    </Section>
   );
 }
 
@@ -386,19 +615,21 @@ const ALIGN_ICONS = { left: AlignLeft, center: AlignCenter, right: AlignRight };
 
 function TextSection({
   items,
-  shapes,
+  shapes = [],
+  label = null,
   commands,
   typing,
 }: {
   items: readonly Item[];
-  shapes: readonly Shape[];
+  /** The ones whose text has a side to go to. */
+  shapes?: readonly Shape[];
+  /** The label on a picture that is styled, instead of the picture's caption. */
+  label?: number | null;
   commands: Commands;
   typing: boolean;
 }) {
   const { style } = commands;
   const size = common(items, (item) => item.size);
-  const set = (which: "bold" | "italic") =>
-    typing ? typeStyle(which) : commands.toggle(which);
   return (
     <Section title={t("Text")}>
       <Row label={t("Font")}>
@@ -418,49 +649,150 @@ function TextSection({
           onPick={(next) => style({ size: next })}
         />
       </Row>
-      <Row label={t("Style")}>
-        <div className="sk-figure-choice" role="group" aria-label={t("Style")}>
-          {(
-            [
-              ["bold", t("Bold"), "B", <Bold key="b" />],
-              ["italic", t("Italic"), "I", <Italic key="i" />],
-            ] as const
-          ).map(([which, label, key, icon]) => (
-            <IconButton
-              key={which}
-              label={label}
-              shortcut={`${MOD}${key}`}
-              on={hasStyle(items, which)}
-              // The field keeps the keyboard, and with it the words that are selected.
-              onPointerDown={(event) => {
-                if (typing) event.preventDefault();
-              }}
-              onMouseDown={(event) => {
-                if (typing) event.preventDefault();
-              }}
-              onClick={() => set(which)}
-            >
-              {icon}
-            </IconButton>
-          ))}
-        </div>
-      </Row>
-      <Row label={t("Align")}>
-        <Choice
-          label={t("Align text")}
-          options={ALIGNS}
-          value={common(shapes, (shape) => shape.align)}
-          name={(align) =>
-            align === "left" ? t("Left") : align === "center" ? t("Center") : t("Right")
-          }
-          icon={(align) => {
-            const Icon = ALIGN_ICONS[align];
-            return <Icon />;
-          }}
-          onPick={(align) => style({ align })}
-        />
-      </Row>
+      <LooksRow items={items} label={label} commands={commands} typing={typing} />
+      <SignsRow items={items} commands={commands} typing={typing} />
+      {shapes.length > 0 && <AlignRow shapes={shapes} commands={commands} />}
     </Section>
+  );
+}
+
+const AlignRow = ({
+  shapes,
+  commands,
+}: {
+  shapes: readonly Shape[];
+  commands: Commands;
+}) => (
+  <Row label={t("Align")}>
+    <Choice
+      label={t("Align text")}
+      options={ALIGNS}
+      value={common(shapes, (shape) => shape.align)}
+      name={(align) =>
+        align === "left" ? t("Left") : align === "center" ? t("Center") : t("Right")
+      }
+      icon={(align) => {
+        const Icon = ALIGN_ICONS[align];
+        return <Icon />;
+      }}
+      onPick={(align) => commands.style({ align })}
+    />
+  </Row>
+);
+
+/** The field where text is typed keeps the keyboard, and with it the words that are selected. */
+const keepsField = (typing: boolean) => {
+  const keep = (event: { preventDefault: () => void }) => {
+    if (typing) event.preventDefault();
+  };
+  return { onPointerDown: keep, onMouseDown: keep };
+};
+
+/** Bold, italic, and small letters above or below the others. */
+function LooksRow({
+  items,
+  label: spot = null,
+  commands,
+  typing,
+}: {
+  items: readonly Item[];
+  label?: number | null;
+  commands: Commands;
+  typing: boolean;
+}) {
+  const looks: readonly [TextLook, string, string | undefined, ReactNode][] = [
+    ["bold", t("Bold"), `${MOD}B`, <Bold key="b" />],
+    ["italic", t("Italic"), `${MOD}I`, <Italic key="i" />],
+    ["up", t("Superscript"), undefined, <Superscript key="up" />],
+    ["down", t("Subscript"), undefined, <Subscript key="down" />],
+  ];
+  return (
+    <Row label={t("Style")}>
+      <div className="sk-figure-choice" role="group" aria-label={t("Style")}>
+        {looks.map(([look, label, shortcut, icon]) => (
+          <IconButton
+            key={look}
+            label={label}
+            shortcut={shortcut}
+            on={hasLook(items, look, spot)}
+            {...keepsField(typing)}
+            onClick={() => (typing ? typeStyle(look) : commands.toggle(look))}
+          >
+            {icon}
+          </IconButton>
+        ))}
+      </div>
+    </Row>
+  );
+}
+
+/** Letters and signs that aren't on a keyboard. */
+const SIGNS = {
+  greek: [..."αβγδεζηθκλμνπρστφχψωΓΔΣΩ"],
+  signs: [..."±×·÷≤≥≠≈→←↔∞∑√′°∈∩∪∅∧∨¬∴"],
+};
+
+function SignsRow({
+  items,
+  commands,
+  typing,
+}: {
+  items: readonly Item[];
+  commands: Commands;
+  typing: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (items.length !== 1) return null;
+  const insert = (sign: string) => {
+    if (typing || document.activeElement?.matches(".sk-figure-input, .sk-figure-tex"))
+      document.execCommand("insertText", false, sign);
+    else commands.write(sign);
+  };
+  const group = (label: string, signs: readonly string[]) => (
+    <div className="sk-figure-signs" role="group" aria-label={label}>
+      {signs.map((sign) => (
+        <button
+          key={sign}
+          type="button"
+          {...keepsField(true)}
+          onClick={() => insert(sign)}
+        >
+          {sign}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      <Row label={t("Insert")}>
+        <span className="sk-figure-inserts">
+          <button
+            type="button"
+            className="sk-figure-pick"
+            aria-expanded={open}
+            {...keepsField(true)}
+            onClick={() => setOpen(!open)}
+          >
+            {t("Signs")}
+            <ChevronDown aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="sk-figure-pick"
+            {...keepsField(typing)}
+            onClick={() => commands.addFormula()}
+          >
+            {t("Formula")}
+          </button>
+        </span>
+      </Row>
+      {open && (
+        <>
+          {group(t("Greek letters"), SIGNS.greek)}
+          {group(t("Signs"), SIGNS.signs)}
+        </>
+      )}
+    </>
   );
 }
 
@@ -505,12 +837,54 @@ function ArrowRows({
   );
 }
 
+/** The words of one item, or of a label on it, on a single line. */
+function TextField({
+  item,
+  spot = null,
+  label,
+  commands,
+}: {
+  item: Item;
+  /** Which label on a picture. */
+  spot?: number | null;
+  label: string;
+  commands: Commands;
+}) {
+  const words = wordsOf(item, spot);
+  return (
+    <input
+      className="sk-figure-input"
+      aria-label={label}
+      value={onOneLine(words)}
+      onFocus={() => commands.selectLabel(spot)}
+      onChange={(event) =>
+        commands.rewrite(
+          item.id,
+          spot,
+          retyped(words, event.target.value),
+          `label ${item.id} ${spot}`,
+        )
+      }
+      onBlur={() => {
+        if (spot !== null && !textOf(words).trim()) commands.removeLabel(spot);
+        else commands.setTyped(item.id, spot);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing)
+          event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
 function LabelSection({
   arrows,
   commands,
+  typing,
 }: {
   arrows: readonly Arrow[];
   commands: Commands;
+  typing: boolean;
 }) {
   const [only] = arrows;
   const size = common(arrows, (arrow) => arrow.size);
@@ -518,19 +892,7 @@ function LabelSection({
   return (
     <Section title={t("Label")}>
       {arrows.length === 1 && (
-        <input
-          className="sk-figure-input"
-          aria-label={t("Label")}
-          value={textOf(only.text).replaceAll("\n", " ")}
-          onChange={(event) => {
-            const text = event.target.value;
-            const [first] = only.text;
-            commands.style(
-              { text: text ? [{ ...first, text }] : [] },
-              `label ${only.id}`,
-            );
-          }}
-        />
+        <TextField item={only} label={t("Label")} commands={commands} />
       )}
       <Row label={t("Size")}>
         <Pick
@@ -540,6 +902,8 @@ function LabelSection({
           onPick={(next) => commands.style({ size: next })}
         />
       </Row>
+      <LooksRow items={arrows} commands={commands} typing={typing} />
+      <SignsRow items={arrows} commands={commands} typing={typing} />
     </Section>
   );
 }

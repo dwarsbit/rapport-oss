@@ -1,4 +1,4 @@
-import { ContextMenuHost } from "@scholarkit/menu";
+import { ContextMenuHost, TooltipHost } from "@scholarkit/menu";
 import { createRoot } from "react-dom/client";
 import {
   DiagramDialog,
@@ -35,5 +35,6 @@ createRoot(document.getElementById("root")!).render(
       />
     )}
     <ContextMenuHost />
+    <TooltipHost />
   </>,
 );
