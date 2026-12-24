@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-24)
 
 - **Phone app**: every button, row and tab shows that you pressed it, and your phone gives a tap when you start or stop a recording, add a mark or switch tabs.
 - **Phone app**: a short message at the foot of the screen confirms that your recording is being sent. **Mark as checked** shows that it is saving.
