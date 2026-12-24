@@ -78,7 +78,7 @@ export { goBack, useBack } from "./back";
 export { Stack, type StackScreen } from "./Stack";
 export { TabViews } from "./TabViews";
 export { haptic, type Haptic } from "./haptics";
-export { Toasts } from "./Toast";
+export { Toasts } from "./Toasts";
 export { dismissToast, toast } from "./toast";
 export { Sheet } from "./Sheet";
 export {

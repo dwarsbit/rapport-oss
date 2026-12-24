@@ -16,7 +16,7 @@ What every phone app shares. Waypoint was the first; Binder and Cursive build th
 - `src/PullToRefresh.tsx`: a list that loads again when it is pulled down, for a list that only changes when asked again, such as the account's projects.
 - `src/scrolled.ts`: the line under a screen's top while its list is scrolled.
 - `src/back.ts`: going back (`useBack`, `goBack`): the phone's Back button on Android closes the sheet that is up, else the deepest screen, and leaves the app from the first screen.
-- `src/haptics.ts`, `src/toast.ts` and `src/Toast.tsx`, `src/ActionButton.tsx`: what answers a touch: a tap from the phone (`haptic`), a short message at the foot of the screen with **Undo** (`toast`), and a button that shows it is working and that it is done.
+- `src/haptics.ts`, `src/toast.ts` and `src/Toasts.tsx`, `src/ActionButton.tsx`: what answers a touch: a tap from the phone (`haptic`), a short message at the foot of the screen with **Undo** (`toast`), and a button that shows it is working and that it is done.
 - `src/SignInScreen.tsx`: the first screen while signed out. Sign-in opens the system's secure browser sheet; the app's Rust side does the rest (`account_sign_in`, as on the desktop, returning through the app link `com.dwarsbit.<app>:/callback` with PKCE).
 - `src/UpdateRequired.tsx` and `src/version.ts`: the oldest app version the server still works with (`GET /api/mobile/min-version?app=<app>`), and the screen that asks for the update.
 - `src/offline-store.ts`: a project of the account on the phone: its Yjs document with a copy in IndexedDB, so it opens and changes without a connection and merges when the phone is back online.

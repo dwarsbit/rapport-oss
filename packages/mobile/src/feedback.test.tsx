@@ -15,7 +15,7 @@ import { haptic } from "./haptics";
 import { openOffline } from "./offline-connect";
 import { CheckBox } from "./Parts";
 import { TabBar } from "./TabBar";
-import { Toasts } from "./Toast";
+import { Toasts } from "./Toasts";
 import { dismissToast, toast } from "./toast";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

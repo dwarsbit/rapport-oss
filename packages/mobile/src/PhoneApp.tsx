@@ -26,7 +26,7 @@ import {
   keptProjects,
 } from "./kept";
 import { watchKeyboard } from "./keyboard";
-import { Toasts } from "./Toast";
+import { Toasts } from "./Toasts";
 import { watchTouch } from "./touch";
 import { watchScrolled } from "./scrolled";
 import { PhoneSkeleton } from "./Skeleton";
