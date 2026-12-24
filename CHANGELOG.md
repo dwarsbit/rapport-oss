@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-24)
 
 - **Loading screen**: the four shapes of the Scholarkit icon go round while Rapport opens. A ring turned there. They stand still when your device asks for less motion.
 
