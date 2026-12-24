@@ -8,6 +8,17 @@
 import { z } from "zod";
 import { EMAIL_DOMAINS_MOST, emailDomain } from "./email-domains.js";
 import { itemId, words, workTitle } from "./primer-text.js";
+import {
+  askedWorkedFields,
+  questionVersions,
+  workedAnswers,
+  workedFields,
+  workedFound,
+  workedKeys,
+  workedKinds,
+  workedProblem,
+  type WordsOf,
+} from "./worked-questions.js";
 
 /** The most quizzes one person keeps. */
 export const PRIMER_QUIZ_MOST = 500;
@@ -29,6 +40,7 @@ export const teacherQuestionKinds = [
   "equation",
   "order",
   "match",
+  ...workedKinds,
 ] as const;
 export const teacherQuestionKind = z.enum(teacherQuestionKinds);
 export type TeacherQuestionKind = z.infer<typeof teacherQuestionKind>;
@@ -64,6 +76,12 @@ const questionBase = {
   hint: words(1000).default(""),
   /** The worked solution, or why the answer is right: shown with the right answer. */
   solution: words(4000).default(""),
+};
+
+const workedBase = {
+  ...questionBase,
+  /** For a question that differs from one student to the next. */
+  versions: questionVersions.default({ from: "", to: [] }),
 };
 
 export const teacherQuestion = z.discriminatedUnion("kind", [
@@ -122,6 +140,12 @@ export const teacherQuestion = z.discriminatedUnion("kind", [
       .max(10)
       .default([]),
   }),
+  z.object({ ...workedBase, ...workedFields.automaton }),
+  z.object({ ...workedBase, ...workedFields.language }),
+  z.object({ ...workedBase, ...workedFields.table }),
+  z.object({ ...workedBase, ...workedFields.proof }),
+  z.object({ ...workedBase, ...workedFields.counterexample }),
+  z.object({ ...workedBase, ...workedFields.symbols }),
 ]);
 export type TeacherQuestion = z.infer<typeof teacherQuestion>;
 
@@ -210,6 +234,8 @@ export const quizProblem = z.enum([
   /** A blanks text without a gap. */
   "no_blanks",
   "too_many_blanks",
+  /** What only the engines can tell, once they looked (apps/api/src/checking). */
+  ...workedProblem.exclude(["no_answer"]).options,
 ]);
 export type QuizProblem = z.infer<typeof quizProblem>;
 
@@ -224,6 +250,11 @@ function rowsProblem(rows: string[]): QuizProblem | null {
 export function questionProblem(question: TeacherQuestion): QuizProblem | null {
   // A blanks text is a question of its own; the line above it may stay empty.
   if (question.kind !== "blanks" && !question.prompt.trim()) return "no_prompt";
+  return answerProblem(question);
+}
+
+/** What its answer still needs, whether or not it has its text yet. */
+export function answerProblem(question: TeacherQuestion): QuizProblem | null {
   switch (question.kind) {
     case "choice":
       return (
@@ -251,8 +282,26 @@ export function questionProblem(question: TeacherQuestion): QuizProblem | null {
         rowsProblem(question.pairs.map((pair) => pair.left)) ??
         (question.pairs.some((pair) => !pair.right.trim()) ? "empty_one" : null)
       );
+    case "automaton":
+    case "language":
+      // The words of an earlier part are the answer to this one.
+      return question.follows || hasWords(question.language) ? null : "no_answer";
+    case "symbols":
+      return question.formula.trim() ? null : "no_answer";
+    default:
+      return question.conclusion.trim() &&
+        (question.kind !== "table" ||
+          question.mode !== "compare" ||
+          question.premises[0]?.trim())
+        ? null
+        : "no_answer";
   }
 }
+
+const hasWords = (language: WordsOf) =>
+  language.as === "automaton"
+    ? language.automaton.states.length > 0
+    : language.text.trim() !== "";
 
 /** Everything to finish before a quiz can be published; `id` is null for the quiz itself. */
 export function quizProblems(
@@ -635,6 +684,12 @@ export const askedQuestion = z.discriminatedUnion("kind", [
     left: z.array(z.string()),
     right: z.array(z.string()),
   }),
+  z.object({ ...askedBase, ...askedWorkedFields.automaton }),
+  z.object({ ...askedBase, ...askedWorkedFields.language }),
+  z.object({ ...askedBase, ...askedWorkedFields.table }),
+  z.object({ ...askedBase, ...askedWorkedFields.proof }),
+  z.object({ ...askedBase, ...askedWorkedFields.counterexample }),
+  z.object({ ...askedBase, ...askedWorkedFields.symbols }),
 ]);
 export type AskedQuestion = z.infer<typeof askedQuestion>;
 
@@ -670,6 +725,7 @@ export const askedAnswer = z.discriminatedUnion("kind", [
     /** For each left side, the place of the right side matched to it, or null. */
     matched: z.array(place.nullable()).max(10),
   }),
+  ...workedAnswers,
 ]);
 export type AskedAnswer = z.infer<typeof askedAnswer>;
 
@@ -691,6 +747,7 @@ export const askedKey = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("equation"), latex: z.string() }),
   z.object({ kind: z.literal("order"), order: z.array(z.number().int()) }),
   z.object({ kind: z.literal("match"), matched: z.array(z.number().int()) }),
+  ...workedKeys,
 ]);
 export type AskedKey = z.infer<typeof askedKey>;
 
@@ -712,6 +769,8 @@ export const askedResult = z.object({
   notes: z.array(z.object({ choice: z.number().int(), note: z.string() })),
   solution: z.string(),
   key: askedKey,
+  /** For an answer the engines checked: what they found. */
+  found: workedFound.nullable().default(null),
 });
 export type AskedResult = z.infer<typeof askedResult>;
 
@@ -758,12 +817,34 @@ export type AskedAnswerResponse = z.infer<typeof askedAnswerResponse>;
 export const askedMetRequest = z.object({ met: z.array(z.boolean()).min(1).max(10) });
 export type AskedMetRequest = z.infer<typeof askedMetRequest>;
 
+/** POST /api/primer/questions/check: what the engines make of a question a teacher is writing. */
+export const questionCheckRequest = z.object({
+  question: teacherQuestion,
+  /** The parts before it in the same exercise, which it can follow. */
+  before: z.array(teacherQuestion).max(20).default([]),
+});
+export type QuestionCheckRequest = z.input<typeof questionCheckRequest>;
+
+export const questionCheckResponse = z.object({
+  problem: quizProblem.nullable(),
+  /** A right answer, when the question works. */
+  key: askedKey.nullable(),
+  /** Up to three versions as students get them. */
+  versions: z.array(z.object({ prompt: z.string(), key: askedKey })),
+});
+export type QuestionCheckResponse = z.infer<typeof questionCheckResponse>;
+
 /** GET /api/primer/quizzes/:id/preview: the draft as students would see it. */
 export const quizPreviewResponse = z.object({ items: z.array(askedItem) });
 export type QuizPreviewResponse = z.infer<typeof quizPreviewResponse>;
 
 /** POST /api/primer/quizzes/:id/preview: mark an answer to the draft; nothing is kept. */
-export const quizPreviewRequest = z.object({ id: itemId, answer: askedAnswer });
+export const quizPreviewRequest = z.object({
+  id: itemId,
+  answer: askedAnswer,
+  /** The answer to the part this one follows, if it follows one. */
+  earlier: askedAnswer.nullable().default(null),
+});
 export type QuizPreviewRequest = z.input<typeof quizPreviewRequest>;
 
 // ---------- Totals ----------

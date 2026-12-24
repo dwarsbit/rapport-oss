@@ -1,4 +1,6 @@
+import type { Cell } from "../grid";
 import {
+  hasGrid,
   isArrow,
   newArrow,
   type Arrow,
@@ -11,6 +13,7 @@ import {
 } from "../model";
 import type { PictureProblem } from "../pixels";
 import { fitted } from "../shapes";
+import type { Way } from "../tidy";
 import { changed, only, type Ids } from "./arrange";
 import type { Guide } from "./snap";
 
@@ -18,7 +21,8 @@ import type { Guide } from "./snap";
 export type Tool = "select" | "hand" | "arrow" | "label" | DrawnKind;
 
 /** What the next arrow looks like: the last one chosen. */
-export type ArrowStyle = Pick<Arrow, "route" | "startHead" | "endHead">;
+export type ArrowStyle = Pick<Arrow, "route" | "startHead" | "endHead"> &
+  Partial<Pick<Arrow, "lineStyle">>;
 
 interface Step {
   drawing: Drawing;
@@ -37,6 +41,17 @@ export interface OpenFormula {
   typing: boolean;
 }
 
+/** What "Tidy up" did last. */
+export interface Tidying {
+  before: Drawing;
+  after: Drawing;
+  /** The shapes it was for, or null for all of them. */
+  ids: Ids | null;
+  /** What was selected then. */
+  selected: Ids;
+  way: Way | null;
+}
+
 /** What the editor says over the sheet about files that were added. */
 export type Notice =
   | { is: "adding" }
@@ -51,9 +66,16 @@ export interface EditorState extends Step {
   tool: Tool;
   /** The item whose text is being typed. */
   editing: string | null;
+  /** The cell that is typed in, in a shape with rows and columns. */
+  cell: Cell | null;
+  /** Counts each time typing starts, so the field starts again with it. */
+  typings: number;
   /** The key that started the typing: it replaces the text that was there. */
   first: string | null;
-  /** Typing starts after this many formulas, where one was just made. Null selects all. */
+  /**
+   * Typing starts after this many formulas, where one was just made. Null selects all, and
+   * `Infinity` starts at the end.
+   */
   after: number | null;
   formula: OpenFormula | null;
   /**
@@ -70,9 +92,18 @@ export interface EditorState extends Step {
   /** The shape the "more shapes" button shows. */
   more: DrawnKind;
   notice: Notice | null;
+  tidy: Tidying | null;
   mayUndo: boolean;
   mayRedo: boolean;
 }
+
+/** Whether nothing was done since "Tidy up", so its bar shows. */
+export const mayStillTidy = ({ tidy, drawing, selected, editing, tool }: EditorState) =>
+  tidy !== null &&
+  tidy.after === drawing &&
+  tidy.selected === selected &&
+  editing === null &&
+  tool === "select";
 
 const MOST_STEPS = 200;
 /** Presses of an arrow key this shortly after each other are one step to undo. */
@@ -100,6 +131,8 @@ export class DrawingStore {
       selected: NONE,
       tool: "select",
       editing: null,
+      cell: null,
+      typings: 0,
       first: null,
       after: null,
       formula: null,
@@ -110,6 +143,7 @@ export class DrawingStore {
       arrow: { route, startHead, endHead },
       more: "hexagon",
       notice: null,
+      tidy: null,
       mayUndo: false,
       mayRedo: false,
     };
@@ -142,6 +176,7 @@ export class DrawingStore {
       mayUndo: this.#undo.length > 0,
       mayRedo: this.#redo.length > 0,
     };
+    if (this.#state.editing === null && !this.#state.formula) this.#state.cell = null;
     this.#listeners.forEach((listener) => listener());
   }
 
@@ -230,8 +265,14 @@ export class DrawingStore {
   /** Gives what is selected a style. Fields an item doesn't have are left out. */
   style({ route, startHead, endHead, align, ...both }: Style, key = "") {
     const own = given({ route, startHead, endHead });
-    const { drawing, selected, arrow } = this.#state;
+    const { drawing, selected, arrow, cell } = this.#state;
     const next = changed(drawing, selected, (item) => {
+      if (hasGrid(item)) {
+        const aligns = item.grid.aligns.map((old, column) =>
+          align && (!cell || cell.column === column) ? align : old,
+        );
+        return fitted({ ...item, ...both, grid: { ...item.grid, aligns } });
+      }
       if (!isArrow(item)) return fitted({ ...item, ...both, ...given({ align }) });
       return {
         ...item,

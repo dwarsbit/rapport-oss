@@ -6,15 +6,16 @@ import {
   Maximize,
   Minus,
   MousePointer2,
+  Network,
   Plus,
   Redo2,
   Undo2,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { DRAWN_KINDS, type DrawnKind } from "../model";
-import type { Commands } from "./commands";
-import { HeadIcon, MoreShapesIcon, RouteIcon, ShapeIcon } from "./icons";
-import { MOD, SHIFT_MOD, routeName, shapeName } from "./names";
+import type { DrawnKind } from "../model";
+import { canTidy, type Commands } from "./commands";
+import { HeadIcon, MoreShapesIcon, RelationIcon, RouteIcon, ShapeIcon } from "./icons";
+import { MOD, SHIFT, SHIFT_MOD, routeName, shapeName } from "./names";
 import type { ArrowStyle, DrawingStore, EditorState, Tool } from "./store";
 import type { Viewport } from "./viewport";
 
@@ -59,8 +60,59 @@ export function IconButton({
   );
 }
 
-const IN_BAR: readonly DrawnKind[] = ["rounded", "ellipse", "diamond", "text", "frame"];
-const MORE = DRAWN_KINDS.filter((kind) => !IN_BAR.includes(kind));
+/** The shapes behind "More shapes": all that have no button of their own. */
+const groups = (): readonly { title: string; kinds: readonly DrawnKind[] }[] => [
+  {
+    title: t("Basic"),
+    kinds: [
+      "rectangle",
+      "pill",
+      "triangle",
+      "parallelogram",
+      "trapezoid",
+      "hexagon",
+      "cylinder",
+      "cube",
+      "cloud",
+      "callout",
+      "chevron",
+      "blockArrow",
+      "brace",
+    ],
+  },
+  {
+    title: t("Flow chart"),
+    kinds: ["document", "subprocess", "manualInput"],
+  },
+  { title: t("Tables and lanes"), kinds: ["table", "lanes"] },
+  {
+    title: t("UML"),
+    kinds: [
+      "class",
+      "note",
+      "package",
+      "component",
+      "actor",
+      "lifeline",
+      "start",
+      "end",
+      "bar",
+    ],
+  },
+  { title: t("Database"), kinds: ["entity"] },
+];
+const IN_BAR: ReadonlySet<Tool> = new Set([
+  "select",
+  "hand",
+  "arrow",
+  "label",
+  "rounded",
+  "ellipse",
+  "diamond",
+  "text",
+  "frame",
+]);
+const isMore = (tool: Tool): tool is DrawnKind => !IN_BAR.has(tool);
 
 /** A line without arrowheads is an arrow too: here it is a choice of its own. */
 const ARROWS: readonly { style: ArrowStyle; line?: boolean }[] = [
@@ -69,6 +121,66 @@ const ARROWS: readonly { style: ArrowStyle; line?: boolean }[] = [
   { style: { route: "curved", startHead: "none", endHead: "filled" } },
   { style: { route: "straight", startHead: "none", endHead: "none" }, line: true },
 ];
+
+interface Relation {
+  name: string;
+  /** What UML calls it. */
+  term?: string;
+  style: ArrowStyle;
+}
+const relation = (
+  startHead: ArrowStyle["startHead"],
+  endHead: ArrowStyle["endHead"],
+  dashed = false,
+): ArrowStyle => ({
+  route: "corners",
+  startHead,
+  endHead,
+  ...(dashed ? { lineStyle: "dashed" } : {}),
+});
+/** Lines that say how two things belong together. */
+const relations = (): readonly { title: string; all: readonly Relation[] }[] => [
+  {
+    title: t("UML"),
+    all: [
+      {
+        name: t("Is a kind of"),
+        term: t("Inheritance"),
+        style: relation("none", "triangle"),
+      },
+      {
+        name: t("Carries out"),
+        term: t("Realization"),
+        style: relation("none", "triangle", true),
+      },
+      {
+        name: t("Is made of"),
+        term: t("Composition"),
+        style: relation("diamond", "none"),
+      },
+      {
+        name: t("Has"),
+        term: t("Aggregation"),
+        style: relation("diamondOpen", "none"),
+      },
+      { name: t("Knows"), term: t("Association"), style: relation("none", "open") },
+      { name: t("Uses"), term: t("Dependency"), style: relation("none", "open", true) },
+    ],
+  },
+  {
+    title: t("Database"),
+    all: [
+      { name: t("One to one"), style: relation("one", "one") },
+      { name: t("One to many"), style: relation("one", "zeroMany") },
+      { name: t("Many to many"), style: relation("zeroMany", "zeroMany") },
+    ],
+  },
+];
+const sameArrow = (one: ArrowStyle, other: ArrowStyle) =>
+  one.route === other.route &&
+  one.startHead === other.startHead &&
+  one.endHead === other.endHead &&
+  (one.lineStyle ?? "solid") === (other.lineStyle ?? "solid");
 
 /** The tools at the left of the sheet. */
 export function Tools({
@@ -118,7 +230,7 @@ export function Tools({
           setOpen(null);
           commands.add(kind);
         } else {
-          if (MORE.includes(kind)) store.set({ more: kind });
+          if (isMore(kind)) store.set({ more: kind });
           pick(kind);
         }
       }}
@@ -127,6 +239,14 @@ export function Tools({
     </IconButton>
   );
   const plain = arrow.startHead === "none" && arrow.endHead === "none";
+  const kinds = relations();
+  const related = kinds.some(({ all }) =>
+    all.some(({ style }) => sameArrow(style, arrow)),
+  );
+  const pickArrow = (style: ArrowStyle) => {
+    store.set({ arrow: style });
+    pick("arrow");
+  };
   return (
     <div
       ref={bar}
@@ -164,23 +284,24 @@ export function Tools({
         <IconButton
           label={t("More shapes")}
           className="has-more"
-          on={MORE.includes(tool as DrawnKind)}
+          on={isMore(tool)}
           aria-expanded={open === "shapes"}
           onClick={() => setOpen(open === "shapes" ? null : "shapes")}
         >
-          {MORE.includes(tool as DrawnKind) ? (
-            <ShapeIcon kind={more} />
-          ) : (
-            <MoreShapesIcon />
-          )}
+          {isMore(tool) ? <ShapeIcon kind={more} /> : <MoreShapesIcon />}
         </IconButton>
         {open === "shapes" && (
           <div
-            className="sk-figure-float sk-figure-flyout"
+            className="sk-figure-float sk-figure-flyout sk-figure-shapes"
             role="group"
             aria-label={t("More shapes")}
           >
-            {MORE.map((kind) => shape(kind))}
+            {groups().map(({ title, kinds }) => (
+              <div key={title} role="group" aria-label={title}>
+                <h4 aria-hidden>{title}</h4>
+                <div>{kinds.map((kind) => shape(kind))}</div>
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -206,28 +327,55 @@ export function Tools({
         >
           {plain && arrow.route === "straight" ? (
             <HeadIcon head="none" />
+          ) : related ? (
+            <HeadIcon
+              head={arrow.endHead === "none" ? arrow.startHead : arrow.endHead}
+              start={arrow.endHead === "none"}
+            />
           ) : (
             <RouteIcon route={arrow.route} />
           )}
         </IconButton>
         {open === "arrows" && (
           <div
-            className="sk-figure-float sk-figure-flyout"
+            className="sk-figure-float sk-figure-flyout sk-figure-arrows"
             role="group"
             aria-label={t("Arrow")}
           >
-            {ARROWS.map(({ style, line }) => (
-              <IconButton
-                key={`${style.route} ${style.endHead}`}
-                label={line ? t("Line") : routeName(style.route)}
-                on={arrow.route === style.route && plain === Boolean(line)}
-                onClick={() => {
-                  store.set({ arrow: style });
-                  pick("arrow");
-                }}
-              >
-                {line ? <HeadIcon head="none" /> : <RouteIcon route={style.route} />}
-              </IconButton>
+            <div>
+              {ARROWS.map(({ style, line }) => (
+                <IconButton
+                  key={`${style.route} ${style.endHead}`}
+                  label={line ? t("Line") : routeName(style.route)}
+                  on={
+                    !related && arrow.route === style.route && plain === Boolean(line)
+                  }
+                  onClick={() => pickArrow(style)}
+                >
+                  {line ? <HeadIcon head="none" /> : <RouteIcon route={style.route} />}
+                </IconButton>
+              ))}
+            </div>
+            {kinds.map(({ title, all }) => (
+              <div key={title} role="group" aria-label={title}>
+                <h4 aria-hidden>{title}</h4>
+                {all.map(({ name, term, style }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={sameArrow(style, arrow)}
+                    onClick={() => pickArrow(style)}
+                  >
+                    <RelationIcon
+                      start={style.startHead}
+                      end={style.endHead}
+                      dashed={style.lineStyle === "dashed"}
+                    />
+                    {name}
+                    {term && <small>{term}</small>}
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         )}
@@ -293,6 +441,15 @@ export function ZoomBar({
         onClick={commands.redo}
       >
         <Redo2 />
+      </IconButton>
+      <hr />
+      <IconButton
+        label={t("Tidy up")}
+        shortcut={`${SHIFT}T`}
+        disabled={!canTidy(state)}
+        onClick={commands.tidy}
+      >
+        <Network />
       </IconButton>
       <hr />
       <IconButton

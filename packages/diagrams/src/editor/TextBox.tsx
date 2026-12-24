@@ -1,10 +1,20 @@
 import { t } from "@scholarkit/i18n";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { isHeading, looksOf, placedCell, type Cell } from "../grid";
 import { labelsOf } from "../labels";
-import { isPicture, isShape, type Item, type Shape } from "../model";
+import {
+  hasGrid,
+  isPicture,
+  isShape,
+  type Box,
+  type Item,
+  type Point,
+  type Shape,
+} from "../model";
 import { paintOf } from "../paint";
 import { drawnArrow } from "../scene";
-import { textBox, textIn } from "../shapes";
+import { textIn } from "../shapes";
+import { middle } from "../geometry";
 import { cssFont } from "../fonts";
 import { loadFormulas } from "../formula";
 import { lineHeight } from "../text";
@@ -27,6 +37,7 @@ const escape = (text: string) =>
 /** The text of an item while someone types in it, at the place where the drawing shows it. */
 export function TextBox({
   item,
+  cell,
   label,
   shapes,
   view,
@@ -37,6 +48,8 @@ export function TextBox({
   onDone,
 }: {
   item: Item;
+  /** The cell whose text it is, in a shape with rows and columns. */
+  cell: Cell | null;
   /** The label on a picture whose words these are; null for the item's own. */
   label: number | null;
   shapes: ReadonlyMap<string, Shape>;
@@ -51,7 +64,13 @@ export function TextBox({
   onDone: () => void;
 }) {
   const field = useRef<HTMLDivElement>(null);
-  const start = useRef({ text: wordsOf(item, label), first, after });
+  const inCell = hasGrid(item) && cell ? { shape: item, cell } : null;
+  const start = useRef({
+    text: wordsOf(item, label ?? cell),
+    looks: inCell ? looksOf(inCell.shape, inCell.cell) : null,
+    first,
+    after,
+  });
 
   // The page's own element is the text while it is typed: React leaves it alone.
   useLayoutEffect(() => {
@@ -59,7 +78,7 @@ export function TextBox({
     if (!element) return;
     element.innerHTML = toHtml(start.current.text);
     element.focus({ preventScroll: true });
-    const { first, after } = start.current;
+    const { text, looks, first, after } = start.current;
     const range = document.createRange();
     range.selectNodeContents(element);
     if (after !== null) {
@@ -70,6 +89,9 @@ export function TextBox({
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
+    // What is typed in an empty heading looks like one.
+    if (!text.length && looks?.bold) typeStyle("bold");
+    if (!text.length && looks?.italic) typeStyle("italic");
     if (first !== null) document.execCommand("insertText", false, first);
   }, []);
 
@@ -78,28 +100,27 @@ export function TextBox({
   const layout = label !== null && isPicture(item) ? labelsOf(item) : null;
   const spot = layout?.labels.find(({ index }) => index === label);
   const grows = !own || spot !== undefined || (item.kind === "text" && !item.wraps);
-  const box = spot
-    ? spot.words
-    : own
-      ? item.kind === "text"
-        ? item
-        : { ...textBox(item), ...(atTop(item) ? {} : middleOf(item)) }
-      : drawnArrow(item, shapes).label;
-  const align = spot
-    ? spot.align
-    : own
-      ? item.kind === "brace"
-        ? "right"
-        : item.align
-      : "center";
-  const { ink, line } = paintOf(item.color, dark);
+  const level = { turn: undefined, around: { x: 0, y: 0 } };
+  const { box, align, turn, around } = inCell
+    ? placedCell(inCell.shape, inCell.cell)
+    : spot
+      ? { ...level, box: spot.words, align: spot.align }
+      : isShape(item)
+        ? { ...textIn(item), around: middle(item) }
+        : {
+            ...level,
+            box: drawnArrow(item, shapes).label,
+            align: "center" as const,
+          };
+  const { ink, line } = paintOf(
+    inCell && !isHeading(inCell.shape, inCell.cell) ? "white" : item.color,
+    dark,
+  );
+  // The attributes and methods of a class are lines of one text.
+  const isList = item.kind === "class" && cell !== null && cell.row >= 0;
   const style: CSSProperties = {
-    left: box.x * view.k + view.x,
-    top: box.y * view.k + view.y,
-    width: box.width,
-    height: box.height,
-    transform: `scale(${view.k})`,
-    alignItems: own && atTop(item) && !spot ? "flex-start" : "center",
+    ...placeOf(box, view, turn ? { turn, around } : null),
+    alignItems: "center",
     justifyContent:
       align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
   };
@@ -171,6 +192,9 @@ export function TextBox({
           if (key === "escape" || (key === "enter" && ends)) {
             event.preventDefault();
             onDone();
+          } else if (key === "enter" && inCell && !event.shiftKey && !isList) {
+            event.preventDefault();
+            if (!commands.step("under")) onDone();
           } else if (key === "enter") {
             event.preventDefault();
             document.execCommand("insertLineBreak");
@@ -179,7 +203,7 @@ export function TextBox({
             typeStyle(key === "b" ? "bold" : "italic");
           } else if (key === "tab") {
             event.preventDefault();
-            onDone();
+            if (!commands.step(event.shiftKey ? "back" : "next")) onDone();
           }
         }}
       />
@@ -195,11 +219,20 @@ export const typeStyle = (look: TextLook) => {
   );
 };
 
-/** Whether its text starts at the top of its room, instead of around the middle. */
-const atTop = ({ kind }: Shape) => kind === "frame" || kind === "picture";
-/** The room of a shape's text, for lines around its middle. */
-const middleOf = (shape: Shape) => {
-  const { y, height } = textIn(shape).box;
-  const line = lineHeight(shape.size);
-  return height ? { y, height } : { y: y - line / 2, height: line };
+/** A box of the sheet as a place in the window, turned around a point where its shape is. */
+const placeOf = (
+  { x, y, width, height }: Box,
+  view: View,
+  turned: { turn: number; around: Point } | null,
+): CSSProperties => {
+  const { x: cx, y: cy } = turned?.around ?? { x, y };
+  return {
+    left: cx * view.k + view.x,
+    top: cy * view.k + view.y,
+    width,
+    height,
+    transform: turned
+      ? `scale(${view.k}) rotate(${turned.turn}deg) translate(${x - cx}px, ${y - cy}px)`
+      : `scale(${view.k})`,
+  };
 };

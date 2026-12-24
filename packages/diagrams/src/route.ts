@@ -12,16 +12,21 @@ import {
   type Piece,
 } from "./geometry";
 import {
+  hasGrid,
   onShape,
   SIDES,
   type Arrow,
   type Box,
   type End,
+  type Gridded,
+  type Head,
+  type OnShape,
   type Point,
   type Shape,
   type Side,
 } from "./model";
-import { onSide, towards } from "./shapes";
+import { boxOfCell } from "./grid";
+import { LIFE, onSide, towards } from "./shapes";
 
 /** An arrow with its ends in place, before its heads are drawn. */
 export interface Routed {
@@ -36,6 +41,33 @@ export interface Routed {
 
 /** How far a line goes straight out of a shape before it turns. */
 const STUB = 20;
+/** The same with room for long heads, so a line doesn't turn inside them. */
+export const stubOf = ({ startHead, endHead, lineWidth }: Arrow): number =>
+  Math.max(
+    STUB,
+    ...[startHead, endHead]
+      .filter((head) => head !== "open" && head !== "filled")
+      .map((head) => headLength(head, lineWidth) + CORNER + 1),
+  );
+
+export function headLength(head: Head, width: number): number {
+  switch (head) {
+    case "none":
+    case "dot":
+      return 0;
+    case "open":
+      return 5 + width * 2.4;
+    case "filled":
+      return 6 + width * 2.6;
+    case "triangle":
+      return 9 + width * 3;
+    case "diamond":
+    case "diamondOpen":
+      return 13 + width * 3;
+    default:
+      return 17 + width * 3;
+  }
+}
 const CORNER = 8;
 /** Shapes that are this little out of line still get a straight arrow. */
 const NEARLY = 12;
@@ -43,18 +75,80 @@ const NEARLY = 12;
 const shapeOf = (end: End, shapes: ReadonlyMap<string, Shape>) =>
   onShape(end) ? (shapes.get(end.shape) ?? null) : null;
 
-const spot = (end: End, shape: Shape | null): Box =>
-  shape ?? {
-    ...(onShape(end) ? { x: 0, y: 0 } : { x: end.x, y: end.y }),
-    width: 0,
-    height: 0,
-  };
+/** Whether an end is on the line under a lifeline's box. */
+export const onLine = (end: End, shape: Shape | null): boolean =>
+  shape?.kind === "lifeline" && end.side !== undefined && isLevel(end.side);
 
-export function routed(arrow: Arrow, shapes: ReadonlyMap<string, Shape>): Routed {
-  const { from, to, route, through } = arrow;
-  const [a, b] = [shapeOf(from, shapes), shapeOf(to, shapes)];
+/** The room an end's shape takes: what a line goes around. */
+function spot(end: End, shape: Shape | null): Box {
+  if (!shape) {
+    const { x, y } = onShape(end) ? { x: 0, y: 0 } : end;
+    return { x, y, width: 0, height: 0 };
+  }
+  // The line of a lifeline can be crossed.
+  if (onLine(end, shape)) return { ...shape, x: middle(shape).x, width: 0 };
+  return shape;
+}
+
+/** An end on a row: at the side that faces the other end, half way down the row. */
+function onRow(shape: Gridded, end: OnShape, row: number, other: Box | null): OnShape {
+  const { y, height } = boxOfCell(shape, { row, column: 0 });
+  const isLeft = other !== null && middle(other).x < middle(shape).x;
+  return {
+    shape: end.shape,
+    side: end.side ?? (isLeft ? "left" : "right"),
+    at: (y + height / 2 - shape.y) / shape.height,
+  };
+}
+
+/** An arrow and the shapes it holds on to, as its route sees them. */
+interface Ends {
+  arrow: Arrow;
+  a: Shape | null;
+  b: Shape | null;
+  /** Both ends are on the same shape. */
+  itself: boolean;
+}
+
+function endsOf(arrow: Arrow, shapes: ReadonlyMap<string, Shape>): Ends {
+  const [a, b] = [shapeOf(arrow.from, shapes), shapeOf(arrow.to, shapes)];
   const itself = a !== null && a === b;
-  if (route === "corners") return withCorners(arrow, a, b);
+  const seen = (end: End, shape: Shape | null, far: End, other: Shape | null) => {
+    if (shape && hasGrid(shape) && onShape(end) && end.row !== undefined)
+      return {
+        end: onRow(shape, end, end.row, itself ? null : spot(far, other)),
+        shape,
+      };
+    if (shape?.kind !== "lifeline") return { end, shape };
+    // Without a place on the line, it goes to the box at the top.
+    if (!onLine(end, shape))
+      return end.side === "bottom"
+        ? { end, shape }
+        : { end, shape: { ...shape, kind: "rectangle" as const, height: LIFE } };
+    if (itself) return { end, shape };
+    // The two may have changed places since the message was drawn.
+    const there = other ? middle(other).x : null;
+    const x = middle(shape).x;
+    if (there === null || there === x) return { end, shape };
+    return { end: { ...end, side: there > x ? "right" : "left" } as End, shape };
+  };
+  const [from, to] = [
+    seen(arrow.from, a, arrow.to, b),
+    seen(arrow.to, b, arrow.from, a),
+  ];
+  return {
+    arrow: { ...arrow, from: from.end, to: to.end },
+    a: from.shape,
+    b: to.shape,
+    itself,
+  };
+}
+
+export function routed(own: Arrow, shapes: ReadonlyMap<string, Shape>): Routed {
+  const ends = endsOf(own, shapes);
+  const { arrow, a, b, itself } = ends;
+  const { from, to, route, through } = arrow;
+  if (route === "corners") return withCorners(ends);
 
   if (route === "straight" && !itself) {
     const goal = (end: End, shape: Shape | null) =>
@@ -187,9 +281,8 @@ function along(
 const reaches = (sideA: Side, sideB: Side, turns: number) =>
   (isLevel(sideA) === isLevel(sideB)) === (turns % 2 === 1);
 
-function withCorners(arrow: Arrow, a: Shape | null, b: Shape | null): Routed {
+function withCorners({ arrow, a, b, itself }: Ends): Routed {
   const { from, to } = arrow;
-  const itself = a !== null && a === b;
   const [boxA, boxB] = [spot(from, a), spot(to, b)];
 
   const best = (() => {
@@ -229,7 +322,7 @@ function withCorners(arrow: Arrow, a: Shape | null, b: Shape | null): Routed {
       sideB,
       start,
       stop,
-      ...chosen(start, sideA, boxA, stop, sideB, boxB),
+      ...chosen(start, sideA, boxA, stop, sideB, boxB, stubOf(arrow)),
     };
   }
 
@@ -251,6 +344,7 @@ function chosen(
   stop: Point,
   sideB: Side,
   boxB: Box,
+  stub: number,
 ): { tracks: number[]; cost: number } {
   const places = (axis: "x" | "y", size: "width" | "height") => {
     const [a0, a1] = [boxA[axis], boxA[axis] + boxA[size]];
@@ -260,12 +354,12 @@ function chosen(
       ...new Set([
         ...(between === null ? [] : [between]),
         (start[axis] + stop[axis]) / 2,
-        Math.min(a0, b0) - STUB,
-        Math.max(a1, b1) + STUB,
-        a0 - STUB,
-        a1 + STUB,
-        b0 - STUB,
-        b1 + STUB,
+        Math.min(a0, b0) - stub,
+        Math.max(a1, b1) + stub,
+        a0 - stub,
+        a1 + stub,
+        b0 - stub,
+        b1 + stub,
       ]),
     ];
   };
@@ -279,6 +373,7 @@ function chosen(
       boxA,
       sideB,
       boxB,
+      stub,
     );
     if (cost < least) [best, least] = [tracks, cost];
   };
@@ -297,6 +392,7 @@ function costOf(
   boxA: Box,
   sideB: Side,
   boxB: Box,
+  stub: number,
 ): number {
   let cost = (points.length - 2) * 30;
   const [inA, inB] = [grown(boxA, -1), grown(boxB, -1)];
@@ -309,7 +405,7 @@ function costOf(
   const leaves = (p: Point, q: Point, side: Side) => {
     const out = (q.x - p.x) * OUT[side].x + (q.y - p.y) * OUT[side].y;
     if (out <= 0) return 1000;
-    return points.length > 2 && out < STUB / 2 ? 200 : 0;
+    return points.length > 2 && out < stub / 2 ? 200 : 0;
   };
   const last = points.length - 1;
   if (last < 1) return cost;

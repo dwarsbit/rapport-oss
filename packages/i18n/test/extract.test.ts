@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { messagesIn, untranslated, updateCatalog } from "../scripts/extract.mjs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  collect,
+  messagesIn,
+  untranslated,
+  updateCatalog,
+} from "../scripts/extract.mjs";
 
 describe("messagesIn", () => {
   it("finds t, msg, rich and tn messages", () => {
@@ -16,6 +24,22 @@ describe("messagesIn", () => {
       "Press <0>Cmd</0>",
       "{count} files",
     ]);
+  });
+});
+
+describe("collect", () => {
+  it("takes from an entry only what it loads of its own package", () => {
+    const dir = mkdtempSync(join(tmpdir(), "i18n-"));
+    const write = (name: string, text: string) => writeFileSync(join(dir, name), text);
+    try {
+      write("parts.ts", 'export { Sheet } from "./Sheet.js"; import "react";');
+      write("Sheet.tsx", 'import type { Page } from "./Page"; t("Undo");');
+      write("Page.tsx", 't("Settings");');
+      expect([...collect(join(dir, "parts.ts")).keys()]).toEqual(["Undo"]);
+      expect([...collect(dir).keys()].sort()).toEqual(["Settings", "Undo"]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });
 

@@ -1,4 +1,4 @@
-// Work of the small apps in a project: an automaton or a diagram, saved from its own app into a
+// Work of the small apps in a project: an automaton, a diagram, a proof or a sheet, saved from its own app into a
 // project of Cursive, Polemic or Binder and opened from there again (apps/api/src/project-files.ts).
 
 import { z } from "zod";
@@ -7,7 +7,7 @@ const hash = z.string().regex(/^[0-9a-f]{64}$/);
 const path = z.string().min(1).max(1000);
 
 /** What is saved, each from its own app. */
-export const projectWorkKind = z.enum(["automata", "diagram"]);
+export const projectWorkKind = z.enum(["automata", "diagram", "logic", "formula"]);
 export type ProjectWorkKind = z.infer<typeof projectWorkKind>;
 
 /** The apps whose projects take work. */
@@ -33,12 +33,24 @@ export const WORK_ENDINGS: Record<
     polemic: [".figure.svg", ".pdf"],
     binder: [".figure.svg"],
   },
+  logic: {
+    cursive: [".logic.svg"],
+    polemic: [".tex", ".pdf"],
+    binder: [".logic.svg"],
+  },
+  formula: {
+    cursive: [".formula.svg"],
+    polemic: [".tex"],
+    binder: [".formula.svg"],
+  },
 };
 
 /** The first line of LaTeX code that opens again, before the work's name. */
 export const WORK_CODE_LINE: Record<ProjectWorkKind, string> = {
   automata: "% Made in Automata: ",
   diagram: "% Made in Figure: ",
+  logic: "% Made in Logic: ",
+  formula: "% Made in Formula: ",
 };
 
 /** The text a save may hold, in characters. */

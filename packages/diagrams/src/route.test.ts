@@ -84,6 +84,32 @@ describe("lines with corners", () => {
   });
 });
 
+describe("lines to a lifeline", () => {
+  const long = { width: 100, height: 300 };
+  const [a, b] = [box(0, 0, long, "lifeline"), box(300, 0, long, "lifeline")];
+  const message = newArrow(
+    { shape: a.id, side: "right", at: 0.5 },
+    { shape: b.id, side: "left", at: 0.5 },
+  );
+
+  it("go straight from one line to the other", () => {
+    expect(route(message, a, b).pieces).toEqual([
+      { from: { x: 50, y: 150 }, to: { x: 350, y: 150 } },
+    ]);
+  });
+
+  it("change sides when the lifelines change places", () => {
+    const { pieces, sides } = route(message, { ...a, x: 600 }, b);
+    expect(sides).toEqual(["left", "right"]);
+    expect(pieces).toHaveLength(1);
+  });
+
+  it("go to the box at the top without a place", () => {
+    const { pieces } = route(newArrow({ shape: a.id }, { shape: b.id }), a, b);
+    expect(pieces).toEqual([{ from: { x: 100, y: 20 }, to: { x: 300, y: 20 } }]);
+  });
+});
+
 it("points a straight line at the middle of a shape", () => {
   const [a, b] = [box(0, 0, { width: 50 }), box(100, 100, { width: 50 }, "ellipse")];
   const { pieces } = route(
@@ -95,12 +121,46 @@ it("points a straight line at the middle of a shape", () => {
   expect(pieces[0]!.to.x).toBeCloseTo(125 - 25 * Math.SQRT1_2, 0);
 });
 
+describe("lines to rows", () => {
+  const [one, two] = [0, 400].map((x) =>
+    box(x, 0, { width: 216, height: 80 }, "entity"),
+  );
+
+  it("start at the side of the row that faces the other end", () => {
+    const from = { shape: one!.id, row: 1 };
+    const right = route(newArrow(from, { shape: two!.id, row: 0 }), one!, two!);
+    expect(right.sides).toEqual(["right", "left"]);
+    expect(right.pieces[0]!.from).toEqual({ x: 216, y: 28 + 26 * 1.5 });
+    expect(right.pieces.at(-1)!.to).toEqual({ x: 400, y: 28 + 26 / 2 });
+    const left = route(newArrow(from, { x: -200, y: 0 }), one!);
+    expect(left.sides[0]).toBe("left");
+  });
+
+  it("leave room for a crow's foot in a table that points to itself", () => {
+    const arrow = newArrow(
+      { shape: one!.id, row: 0 },
+      { shape: one!.id, row: 1 },
+      { startHead: "one", endHead: "zeroMany" },
+    );
+    const { corners } = route(arrow, one!);
+    expect(Math.min(...corners.map(({ x }) => Math.abs(x - 216)))).toBeGreaterThan(16);
+  });
+});
+
 it("finds the edge of a shape that isn't a box", () => {
   const triangle = box(0, 0, { height: 100 }, "triangle");
   expect(onSide(triangle, "left").x).toBeCloseTo(25);
   expect(onSide(triangle, "right").x).toBeCloseTo(75);
   const diamond = box(0, 0, { height: 100 }, "diamond");
   expect(onSide(diamond, "top", 0.25)).toEqual({ x: 25, y: 25 });
+});
+
+it("finds the point of a brace that is turned", () => {
+  const brace = box(0, 0, { width: 24, height: 120 }, "brace");
+  expect(onSide(brace, "left")).toEqual({ x: 0, y: 60 });
+  const lying = { ...brace, width: 120, height: 24, turn: 90 as const };
+  expect(onSide(lying, "top")).toEqual({ x: 60, y: 0 });
+  expect(onSide({ ...lying, turn: 270 }, "bottom")).toEqual({ x: 60, y: 24 });
 });
 
 it("measures along a line", () => {

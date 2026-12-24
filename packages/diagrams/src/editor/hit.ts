@@ -7,8 +7,11 @@ import {
   pointsOn,
   touches,
 } from "../geometry";
+import { cellAt, holdsText, linesOf } from "../grid";
 import { labelAt } from "../labels";
 import {
+  hasGrid,
+  holdsItems,
   isArrow,
   isPicture,
   isShape,
@@ -19,9 +22,8 @@ import {
   type Shape,
 } from "../model";
 import { paintOf } from "../paint";
-import { boundsOf, drawnArrow, shapesOf } from "../scene";
-import { outline, outlineOfShape, textIn } from "../shapes";
-import { sizeOf } from "../text";
+import { boundsOf, drawnArrow, shapesOf, showsSheet } from "../scene";
+import { LIFE, outline, wordsBox } from "../shapes";
 
 /** Whether a point is inside an outline. */
 function within(points: readonly Point[], { x, y }: Point): boolean {
@@ -41,20 +43,21 @@ const near = (points: readonly Point[], point: Point, most: number, closed: bool
   });
 
 const onText = (shape: Shape, point: Point) => {
-  const { lines, box } = textIn(shape);
-  if (!lines.length) return false;
-  const { width } = sizeOf(lines);
-  const free = box.width - width;
-  const align = shape.kind === "brace" ? "right" : shape.align;
-  const x = box.x + (align === "left" ? 0 : align === "right" ? free : free / 2);
-  return holds(grown({ ...box, x, width }, 2), point);
+  const box = wordsBox(shape);
+  return box !== null && holds(grown(box, 2), point);
 };
+/** Whether a point is on the line under a lifeline's box. */
+const onLifeline = ({ kind, x, y, width, height }: Shape, point: Point, most: number) =>
+  kind === "lifeline" &&
+  distanceTo(
+    point,
+    { x: x + width / 2, y: y + LIFE },
+    { x: x + width / 2, y: y + height },
+  ) <= most;
 
-const seeThrough = ({ kind, color }: Shape) =>
-  kind !== "picture" &&
-  (kind === "brace" ||
-    (kind === "frame" && color === "white") ||
-    paintOf(color).fill === null);
+const seeThrough = (shape: Shape) =>
+  shape.kind !== "picture" &&
+  (shape.kind === "brace" || showsSheet(shape) || paintOf(shape.color).fill === null);
 
 /** `on` is on the item itself; `in` is inside a shape you can see through. */
 function touch(
@@ -68,18 +71,29 @@ function touch(
     if (item.text.length && holds(label, point)) return "on";
     return near(pointsOn(pieces), point, most, false) ? "on" : null;
   }
-  // The caption and the labels are outside its box.
-  if (isPicture(item) && (onText(item, point) || labelAt(item, point, most)))
-    return "on";
+  // These have words beside or under them.
+  const outside = item.kind === "brace" || item.kind === "actor" || isPicture(item);
+  if (outside && onText(item, point)) return "on";
+  if (isPicture(item) && labelAt(item, point, most)) return "on";
   if (!holds(grown(item, most), point)) return null;
-  if (item.kind === "text") return "on";
-  const { edge, open } = outlineOfShape(item);
+  // A figure this thin is hard to hit between its lines.
+  if (item.kind === "text" || item.kind === "actor") return "on";
+  if (onLifeline(item, point, most)) return "on";
+  const { edge, open } = outline(item);
   const points = outlineOf(edge);
   if (near(points, point, most, !open) || onText(item, point)) return "on";
   if (item.kind === "brace") return "in";
   if (!within(points, point)) return null;
+  if (hasGrid(item) && item.kind === "lanes") {
+    const cell = cellAt(item, point);
+    if (cell && holdsText(item, cell)) return "on";
+    const { across, down } = linesOf(item);
+    const by = (places: readonly number[], at: number) =>
+      places.some((place) => Math.abs(place - at) <= most);
+    if (by(across, point.x) || by(down, point.y)) return "on";
+  }
   // A frame is a place to draw in: its inside is the sheet.
-  if (item.kind === "frame") return null;
+  if (holdsItems(item)) return null;
   return seeThrough(item) ? "in" : "on";
 }
 
@@ -100,15 +114,17 @@ export function shapeAt(drawing: Drawing, point: Point, most: number): Shape | n
   const all = drawing.items.filter(isShape).reverse();
   const holding = all.filter((shape) => {
     if (!holds(grown(shape, most), point)) return false;
-    if (shape.kind === "text" || shape.kind === "brace") return true;
-    const points = outlineOf(outlineOfShape(shape).edge);
+    if (shape.kind === "text" || shape.kind === "brace" || shape.kind === "actor")
+      return true;
+    if (onLifeline(shape, point, most)) return true;
+    const points = outlineOf(outline(shape).edge);
     return within(points, point) || near(points, point, most, true);
   });
   return (
-    holding.find(({ kind }) => kind !== "frame") ??
+    holding.find((shape) => !holdsItems(shape)) ??
     // The smallest frame around the point, and only near its edge: its inside is empty sheet.
     holding.find((frame) =>
-      near(outlineOf(outline("frame", frame).edge), point, most * 2, true),
+      near(outlineOf(outline(frame).edge), point, most * 2, true),
     ) ??
     null
   );
@@ -119,7 +135,7 @@ export function itemsIn(drawing: Drawing, box: Box): string[] {
   const shapes = shapesOf(drawing);
   return drawing.items
     .filter((item) =>
-      isShape(item) && item.kind !== "frame"
+      isShape(item) && !holdsItems(item)
         ? touches(box, item)
         : holdsBox(box, isShape(item) ? item : boundsOf(item, shapes)),
     )

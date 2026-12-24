@@ -86,6 +86,14 @@
   width: 14px;
   place-items: center;
 }
+.sk-menu-icon {
+  display: grid;
+  flex: none;
+}
+.sk-menu-icon svg {
+  width: 20px;
+  height: 20px;
+}
 .sk-menu-shortcut,
 .sk-menu-chevron {
   display: grid;

@@ -58,6 +58,14 @@ describe("a picture in a drawing", () => {
     expect(version(toJson({ items: [newShape("pill", box)] }))).toBe(1);
   });
 
+  it("goes together with shapes that need a later version", async () => {
+    const picture = newPicture(pixels, box, { text: [{ text: "Pollen" }] });
+    const drawing = { items: [picture, newShape("table", box)] };
+    const svg = await toSvg(drawing);
+    expect(JSON.parse(toJson(drawing))).toMatchObject({ version: 4 });
+    expect(toJson(drawingIn(svg)!)).toBe(toJson(drawing));
+  });
+
   it("is only pixels: nothing that is loaded or run", () => {
     const read = (own: object) => {
       const json = JSON.parse(toJson({ items: [newPicture(pixels, box)] })) as {

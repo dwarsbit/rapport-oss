@@ -1,5 +1,8 @@
-import { boxAround, holdsBox, OUT, touches } from "../geometry";
+import { boxAround, holdsBox, isLevel, middle, OUT, touches } from "../geometry";
+import { growsBy, linesOf, type Axis, type Changed } from "../grid";
 import {
+  hasGrid,
+  holdsItems,
   isArrow,
   isPicture,
   isShape,
@@ -8,21 +11,25 @@ import {
   newShape,
   onShape,
   SIZES,
+  turns,
   whole,
   type Arrow,
   type Box,
   type Drawing,
   type End,
+  type Gridded,
   type Item,
   type OnShape,
   type PictureShape,
   type Point,
   type Shape,
+  type ShapeKind,
   type Side,
+  type Turn,
 } from "../model";
-import { routed } from "../route";
+import { onLine, routed } from "../route";
 import { boundsOf, shapesOf } from "../scene";
-import { fitted, leastSize } from "../shapes";
+import { fitted, leastSize, LIFE, turnedAt, turnedSide } from "../shapes";
 
 /** What the editor does to a drawing. Each one gives a new drawing and leaves the old one be. */
 
@@ -101,9 +108,9 @@ export const ungrouped = (drawing: Drawing, ids: Ids): Drawing =>
 
 /* ---------- Moving ---------- */
 
-/** With what lies inside the frames that move: it moves along. */
+/** With what lies inside the frames and packages that move: it moves along. */
 export function withInside(drawing: Drawing, ids: Ids): Ids {
-  const frames = only(drawing, ids).filter(({ kind }) => kind === "frame") as Shape[];
+  const frames = only(drawing, ids).filter(isShape).filter(holdsItems);
   if (!frames.length) return ids;
   const all = new Set(ids);
   for (const item of drawing.items)
@@ -156,6 +163,147 @@ function movedLine(arrow: Arrow, drawing: Drawing, by: Point): Partial<Arrow> {
 
 /** The shortest side a picture can get by dragging. */
 const LEAST_PICTURE = 16;
+/** Whether an arrow goes from the line of one lifeline to that of another, or back to itself. */
+export const isMessage = (
+  { from, to }: Arrow,
+  shapes: ReadonlyMap<string, Shape>,
+): boolean =>
+  [from, to].every((end) => onShape(end) && onLine(end, shapes.get(end.shape) ?? null));
+
+/** A message this much lower on its lifelines, as far as both of them go. */
+export function later(drawing: Drawing, arrow: Arrow, by: number): Arrow {
+  const shapes = shapesOf(drawing);
+  const heightOf = (end: End) => (onShape(end) && shapes.get(end.shape)?.height) || 1;
+  const placeOf = (end: End) => heightOf(end) * ((onShape(end) && end.at) || 0.5);
+  const ends = [arrow.from, arrow.to];
+  const least = Math.max(...ends.map((end) => LIFE - placeOf(end)));
+  const most = Math.min(...ends.map((end) => heightOf(end) - placeOf(end)));
+  const down = Math.min(most, Math.max(least, by));
+  const moved = (end: End): End => ({
+    ...end,
+    at: (placeOf(end) + down) / heightOf(end),
+  });
+  return { ...arrow, from: moved(arrow.from), to: moved(arrow.to) };
+}
+
+/** Messages stay at their height when their lifeline gets another length. */
+export function keptLevels(before: Drawing, after: Drawing): Drawing {
+  const old = shapesOf(before);
+  const longer = new Map(
+    after.items.filter(isShape).flatMap((shape) => {
+      const was = old.get(shape.id);
+      return shape.kind === "lifeline" && was && was.height !== shape.height
+        ? [[shape.id, { was, now: shape }]]
+        : [];
+    }),
+  );
+  if (!longer.size) return after;
+  const end = (one: End): End => {
+    const change = onShape(one) && longer.get(one.shape);
+    if (!change || one.at === undefined || !one.side || !isLevel(one.side)) return one;
+    const { was, now } = change;
+    const y = was.y + was.height * one.at;
+    return { ...one, at: Math.min(1, Math.max(0, (y - now.y) / now.height)) };
+  };
+  return {
+    items: after.items.map((item) =>
+      isArrow(item) ? { ...item, from: end(item.from), to: end(item.to) } : item,
+    ),
+  };
+}
+
+/**
+ * Puts a shape with other rows or columns in the drawing. Arrows stay on their row, and what is
+ * drawn in a lane goes where the lane goes.
+ */
+export function regridded(
+  drawing: Drawing,
+  before: Gridded,
+  { shape: after, now }: Changed,
+  axis: Axis,
+): Drawing {
+  if (after === before) return drawing;
+  const end = (one: End): End => {
+    if (!onShape(one) || one.shape !== before.id || one.row === undefined) return one;
+    const row = axis === "row" ? now(one.row) : one.row;
+    if (row !== null) return row === one.row ? one : { ...one, row };
+    const { row: _, ...rest } = one;
+    return rest;
+  };
+  let next: Drawing = {
+    items: drawing.items.map((item) =>
+      item.id === before.id
+        ? after
+        : isArrow(item)
+          ? { ...item, from: end(item.from), to: end(item.to) }
+          : item,
+    ),
+  };
+  if (before.kind !== "lanes" || axis !== growsBy(before)) return next;
+  const places = (shape: Gridded) => linesOf(shape)[axis === "row" ? "down" : "across"];
+  const [old, fresh] = [places(before), places(after)];
+  const inside = withInside(drawing, new Set([before.id]));
+  for (let lane = 0; lane + 1 < old.length; lane++) {
+    const ids = new Set(
+      drawing.items
+        .filter((item) => isShape(item) && item.id !== before.id && inside.has(item.id))
+        .filter((item) => {
+          const at = middle(item as Shape)[axis === "row" ? "y" : "x"];
+          return at >= old[lane]! && at < old[lane + 1]!;
+        })
+        .map(({ id }) => id),
+    );
+    if (!ids.size) continue;
+    const to = now(lane);
+    // A lane goes with everything in it.
+    if (to === null) next = removed(next, ids);
+    else {
+      const by = fresh[to]! - old[lane]!;
+      next = moved(next, ids, axis === "row" ? { x: 0, y: by } : { x: by, y: 0 });
+    }
+  }
+  return next;
+}
+
+/** Turns shapes a quarter, each around its own middle, with the ends of arrows on their sides. */
+export function turnedShapes(drawing: Drawing, ids: Ids, by: 90 | 270): Drawing {
+  const turning = new Set<string>();
+  const next = changed(drawing, ids, (item) => {
+    if (isArrow(item) || !mayTurn(item)) return item;
+    turning.add(item.id);
+    const { x, y } = middle(item);
+    const [width, height] = [item.height, item.width];
+    const { turn = 0, ...rest } = item;
+    const now = (turn + by) % 360;
+    return fitted({
+      ...rest,
+      ...(now && turns(item) ? { turn: now as Turn } : {}),
+      x: x - width / 2,
+      y: y - height / 2,
+      width,
+      height,
+    });
+  });
+  const end = (one: End): End => {
+    if (!onShape(one) || !one.side || !turning.has(one.shape)) return one;
+    const { side, at } = one;
+    return {
+      ...one,
+      side: turnedSide(side, by),
+      ...(at === undefined ? {} : { at: turnedAt(side, at, by) }),
+    };
+  };
+  if (next === drawing) return drawing;
+  return {
+    items: next.items.map((item) =>
+      isArrow(item)
+        ? { ...item, from: end(item.from), to: end(item.to), tracks: [] }
+        : item,
+    ),
+  };
+}
+/** A bar has nothing to turn but its box. */
+export const mayTurn = (item: Item): boolean => turns(item) || item.kind === "bar";
 
 /** Moves and stretches items from one box to another. */
 export function resized(drawing: Drawing, ids: Ids, from: Box, to: Box): Drawing {
@@ -186,7 +334,8 @@ export function resized(drawing: Drawing, ids: Ids, from: Box, to: Box): Drawing
       width: Math.max(least.width, item.width * sx),
       height: Math.max(least.height, item.height * sy),
     };
-    if (item.kind === "text" && next.width !== item.width) next.wraps = true;
+    const along = item.turn === 90 || item.turn === 270 ? "height" : "width";
+    if (item.kind === "text" && next[along] !== item[along]) next.wraps = true;
     return fitted(next);
   });
 
@@ -301,12 +450,12 @@ export function ordered(drawing: Drawing, ids: Ids, order: Order): Drawing {
 export const removed = (drawing: Drawing, ids: Ids): Drawing =>
   whole({ items: drawing.items.filter(({ id }) => !ids.has(id)) });
 
-/** A frame starts at the back: what it is drawn around stays in reach. */
+/** A frame or a package starts at the back: what it is drawn around stays in reach. */
 export const added = (drawing: Drawing, ...items: Item[]): Drawing => ({
   items: [
-    ...items.filter(({ kind }) => kind === "frame"),
+    ...items.filter(holdsItems),
     ...drawing.items,
-    ...items.filter(({ kind }) => kind !== "frame"),
+    ...items.filter((item) => !holdsItems(item)),
   ],
 });
 
@@ -337,18 +486,32 @@ export function copied(items: readonly Item[], shapes = shapesOf({ items })): It
   });
 }
 
-/** What comes after one of these is a box with text, not another one like it. */
-export const standsAlone = ({ kind }: Shape): boolean =>
-  kind === "text" || kind === "frame" || kind === "brace" || kind === "picture";
-
 /** The room between a shape and one that is added beside it. */
 const APART = 60;
 
+/** Shapes that are rarely followed by another of their kind: after them comes an ordinary one. */
+const ONCE: ReadonlySet<ShapeKind> = new Set([
+  "text",
+  "frame",
+  "picture",
+  "table",
+  "lanes",
+  "brace",
+  "start",
+  "end",
+  "bar",
+]);
+/** The size of a shape that is added to one. */
+export const sizeAfter = (shape: Shape): readonly [number, number] =>
+  ONCE.has(shape.kind)
+    ? SIZES.rounded
+    : hasGrid(shape)
+      ? SIZES[shape.kind]
+      : [shape.width, shape.height];
+
 /** The box of a new shape beside another, moved over when something is there already. */
 export function besideBox(drawing: Drawing, shape: Shape, side: Side): Box {
-  const [width, height] = standsAlone(shape)
-    ? SIZES.rounded
-    : [shape.width, shape.height];
+  const [width, height] = sizeAfter(shape);
   const out = OUT[side];
   const start: Box = {
     x:
@@ -364,7 +527,10 @@ export function besideBox(drawing: Drawing, shape: Shape, side: Side): Box {
     width,
     height,
   };
-  const others = drawing.items.filter(isShape).filter(({ kind }) => kind !== "frame");
+  // What the shape is in may hold the new one too.
+  const others = drawing.items
+    .filter(isShape)
+    .filter((one) => !holdsItems(one) || (holdsItems(shape) && !holdsBox(one, shape)));
   for (let i = 0; i < 12; i++) {
     // First to one side, then to the other.
     const by = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
@@ -378,7 +544,7 @@ export function besideBox(drawing: Drawing, shape: Shape, side: Side): Box {
 
 /** A shape like another, for the end of an arrow from it. */
 export const shapeLike = (shape: Shape, box: Box): Shape =>
-  standsAlone(shape)
+  ONCE.has(shape.kind)
     ? newShape("rounded", box, { font: shape.font })
     : newShape(shape.kind, box, {
         color: shape.color,
@@ -387,12 +553,16 @@ export const shapeLike = (shape: Shape, box: Box): Shape =>
         font: shape.font,
         size: shape.size,
         align: shape.align,
+        ...(shape.turn ? { turn: shape.turn } : {}),
       });
 
 /** The side an arrow leaves by is only kept where it wouldn't choose it itself. */
 export function loosened(arrow: Arrow, shapes: ReadonlyMap<string, Shape>): Arrow {
-  const free = (end: End): End =>
-    onShape(end) && end.side && end.at === undefined ? { shape: end.shape } : end;
+  const free = (end: End): End => {
+    if (!onShape(end) || !end.side || end.at !== undefined) return end;
+    const { side: _, ...rest } = end;
+    return rest;
+  };
   const loose = { ...arrow, from: free(arrow.from), to: free(arrow.to) };
   const [one, two] = [routed(arrow, shapes).sides, routed(loose, shapes).sides];
   return one[0] === two[0] && one[1] === two[1] ? loose : arrow;
@@ -406,8 +576,15 @@ export function extended(
   style: Partial<Arrow> = {},
 ): { drawing: Drawing; shape: Shape } {
   const next = shapeLike(shape, besideBox(drawing, shape, side));
-  const from: OnShape = { shape: shape.id, side };
-  const arrow = newArrow(from, { shape: next.id }, { font: shape.font, ...style });
+  // From one lifeline to another goes a message, a little under their boxes.
+  const message = shape.kind === "lifeline" && isLevel(side);
+  const at = message ? { at: Math.min(1, 80 / shape.height) } : {};
+  const from: OnShape = { shape: shape.id, side, ...at };
+  const to: OnShape = {
+    shape: next.id,
+    ...(message ? { side: side === "left" ? "right" : "left", ...at } : {}),
+  };
+  const arrow = newArrow(from, to, { font: shape.font, ...style });
   const shapes = new Map([
     [shape.id, shape],
     [next.id, next],

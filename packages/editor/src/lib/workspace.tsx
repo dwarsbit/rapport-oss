@@ -1,9 +1,16 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ComponentType,
+} from "react";
 import { linkIndex, resolveRelative, type LinkIndex } from "./links";
 import { parentOf } from "./paths";
 import type { CellValue, DatabaseSettings, Entry, Field, FillValue } from "./database";
 import type { NewEntry } from "./database-binder";
 import type { WritingChecks } from "@scholarkit/writing";
+import type { WorkRequest } from "../editor/blocks";
 
 /** A new database: from a template, empty, or from a CSV file's rows. */
 export type DatabaseStart = { template: string } | { csv: string; name: string };
@@ -64,16 +71,60 @@ export interface ArgumentHost {
   check?(argdown: string): void;
 }
 
+/** A picture that a dialog saved in the project. */
+export interface MadePicture {
+  path: string;
+  name: string;
+}
+
 /**
  * How an app draws diagrams: pictures in the project that open again in the diagram editor.
  * Apps without it, and the phone apps, show a diagram as any other picture.
  */
 export interface DiagramHost {
   /** Opens the editor for a new diagram. Gives its path and name once it is saved, null when not. */
-  create(): Promise<{ path: string; name: string } | null>;
+  create(): Promise<MadePicture | null>;
   /** Opens the diagram at `path` in the editor. */
   edit(path: string): void;
   /** The first name of someone else who has the diagram open in the editor now. */
+  editing(path: string): string | null;
+}
+
+/**
+ * What an app can do with the math in a page: solve an equation, plot it and show the steps.
+ * Apps without it, and the phone apps, show an equation's TeX only, and a plot as any picture.
+ */
+export interface FormulaHost {
+  /** What stands under the TeX of an open equation. */
+  Card: ComponentType<{
+    tex: string;
+    /** The equations and formulas before it in the page. What they define counts. */
+    above: string[];
+    /** Puts an answer into the page. */
+    onAdd: (latex: string) => void;
+    /** Puts the plot that was kept at `path` into the page. */
+    onPlot: (path: string) => void;
+    /** A dialog opens over the page. */
+    onSheet?: () => void;
+  }>;
+  /** Opens the plot at `path` in the dialog. */
+  edit(path: string): void;
+  /** The first name of someone else who has the plot open in the dialog now. */
+  editing(path: string): string | null;
+}
+
+/**
+ * How an app makes automata, grammars, truth tables and proofs: pictures in the project that open
+ * again in the same dialog. Apps without it offer the small app the picture was made in.
+ */
+export interface WorkHost {
+  /** Opens the dialog for something new. Gives the pictures it saved, in order. */
+  create(request: WorkRequest): Promise<MadePicture[]>;
+  /** Whether the picture at `path` opens in the dialog. */
+  opens(path: string): boolean;
+  /** Opens the picture at `path`. Gives the new pictures made from it, which go under it. */
+  edit(path: string): Promise<MadePicture[]>;
+  /** The first name of someone else who has it open now. */
   editing(path: string): string | null;
 }
 
@@ -105,6 +156,8 @@ export interface Workspace {
   databases?: DatabaseHost;
   arguments?: ArgumentHost;
   diagrams?: DiagramHost;
+  formula?: FormulaHost;
+  works?: WorkHost;
   /**
    * Opens a picture in the small app it was made in, such as Automata. Missing where the project
    * isn't in the account, as that app reads it from there.

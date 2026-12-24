@@ -1,5 +1,19 @@
 import {
+  boxOfCell,
+  cellsOf,
+  inserted,
+  sameCell,
+  withKey,
+  without,
+  type Axis,
+  type Changed,
+  type Key,
+} from "../grid";
+import {
+  hasGrid,
+  holdsItems,
   isArrow,
+  isMute,
   isPicture,
   isShape,
   newPicture,
@@ -7,9 +21,12 @@ import {
   SIZES,
   styleFields,
   textOf,
+  textsOf,
   tidyText,
   MOST_LABELS,
+  withTexts,
   type Drawing,
+  type Gridded,
   type Item,
   type LabelView,
   type Mask,
@@ -29,21 +46,26 @@ import { labelsOf } from "../labels";
 import { boundsOf, shapesOf } from "../scene";
 import { bringIn, MOST_TEXT, newBox, PictureProblem, type Pixels } from "../pixels";
 import { fitted } from "../shapes";
+import { mayTidy, tidied, type Way } from "../tidy";
 import {
   added,
   aligned,
-  changed,
   boxOfItems,
+  changed,
   extended,
   grouped,
+  keptLevels,
   moved,
   ordered,
+  regridded,
   removed,
   spread,
+  turnedShapes,
   ungrouped,
   unitOf,
   withInside,
   type Alignment,
+  type Ids,
   type Order,
 } from "./arrange";
 import { copiedStyle, copyStyle, placed, readClipboard } from "./clipboard";
@@ -63,16 +85,31 @@ import {
   withoutLabel,
   withWords,
   wordsOf,
+  type Place,
 } from "./labels";
 import { toGrid } from "./snap";
 import type { DrawingStore } from "./store";
-import type { OpenFormula, Style } from "./store";
+import type { EditorState, OpenFormula, Style } from "./store";
 import { aroundCaret, mayHoldTex, trimmed, withTypedFormulas } from "./type";
 import type { Viewport } from "./viewport";
+
+/** What "Tidy up" is for: the shapes that are selected, or null for the whole drawing. */
+const toTidy = ({ drawing, selected }: EditorState): Ids | null => {
+  const shapes = drawing.items.filter((one) => isShape(one) && selected.has(one.id));
+  const [only, more] = shapes;
+  // A frame or lanes by themselves stand for what is in them.
+  const whole = only && !more && isShape(only) && holdsItems(only);
+  return more || (whole && mayTidy(drawing, selected)) ? selected : null;
+};
+/** Whether "Tidy up" has arrows to go by. */
+export const canTidy = (state: EditorState): boolean =>
+  mayTidy(state.drawing, toTidy(state));
 
 /** Everything the buttons, the menu and the keyboard do, in one place. */
 export function commandsOf(store: DrawingStore, viewport: Viewport) {
   const state = () => store.get();
+  /** Which words of the item are typed. */
+  const placeNow = (): Place => state().label ?? state().cell;
   /** Selects new items, and brings them into view. */
   const show = (drawing: Drawing, items: readonly Item[]) => {
     const ids = new Set(items.map(({ id }) => id));
@@ -121,10 +158,23 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
     commands.doneTyping();
     return read;
   };
+  const tidyFrom = (before: Drawing, ids: Ids | null, wish: Way | null) => {
+    const { drawing: after, way } = tidied(before, ids, wish);
+    const { selected } = state();
+    store.change(after, {
+      tool: "select",
+      tidy: { before, after, ids, selected, way },
+    });
+    const box = ids && boxOfItems(after, ids);
+    if (box) viewport.present(box);
+    else viewport.fit();
+  };
   let pastes = 0;
   /** What sets formulas was loaded for an earlier paste. */
   let pasted = false;
   let waiting = Promise.resolve();
+  /** The row that was added by going on after the last one. */
+  let fresh: { id: string; row: number } | null = null;
 
   const commands = {
     undo: store.undo,
@@ -216,6 +266,22 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
       const { drawing, selected } = state();
       store.change(spread(drawing, selected, axis));
     },
+    /** Lays out what the arrows connect, and shows the bar that can turn it or take it back. */
+    tidy() {
+      commands.doneTyping();
+      if (canTidy(state())) tidyFrom(state().drawing, toTidy(state()), null);
+    },
+    /** The same again, but with the arrows going this way. It stays one step to undo. */
+    tidyTo(way: Way) {
+      const { tidy, drawing } = state();
+      if (!tidy || tidy.after !== drawing) return;
+      if (tidy.before !== tidy.after) store.undo();
+      tidyFrom(tidy.before, tidy.ids, way);
+    },
+    /** Leaves it as it is now, without the bar. */
+    keepTidy() {
+      store.set({ tidy: null });
+    },
     order(to: Order) {
       const { drawing, selected } = state();
       store.change(ordered(drawing, selected, to));
@@ -242,7 +308,103 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
                 ...(item.kind === "text" && size.width ? { wraps: true } : {}),
               }),
       );
-      store.change({ items });
+      store.change(keptLevels(drawing, { items }));
+    },
+    /** A quarter turn clockwise, or back. */
+    turn(back = false) {
+      const { drawing, selected } = state();
+      store.change(turnedShapes(drawing, selected, back ? 270 : 90));
+    },
+
+    /* ---------- Rows and columns ---------- */
+
+    /** Changes the shapes with rows and columns that are selected. */
+    regrid(change: (shape: Gridded) => Gridded) {
+      const { drawing, selected } = state();
+      store.change(
+        changed(drawing, selected, (item) => (hasGrid(item) ? change(item) : item)),
+      );
+    },
+    /** Adds, removes or moves a row or column of a shape. */
+    regridOne(id: string, axis: Axis, change: (shape: Gridded) => Changed | null) {
+      commands.doneTyping();
+      const { drawing } = state();
+      const shape = gridIn(drawing, id);
+      const next = shape && change(shape);
+      if (next) store.change(regridded(drawing, shape, next, axis));
+    },
+    /** Adds a row or column at the end, and starts typing in it. */
+    grow(id: string, axis: Axis) {
+      const shape = gridIn(state().drawing, id);
+      if (!shape) return;
+      const { rows, columns } = shape.grid;
+      const at = axis === "row" ? rows.length : columns.length;
+      commands.regridOne(id, axis, (one) => inserted(one, axis, at));
+      // The name of a field comes before its key.
+      const column = shape.kind === "entity" ? 1 : 0;
+      commands.type(
+        id,
+        null,
+        axis === "row" ? { row: at, column } : { row: 0, column: at },
+      );
+    },
+    /** Says which key the field someone types in is. Typing goes on. */
+    key(key: Key) {
+      const { editing, cell, selected } = state();
+      const id = editing ?? [...selected][0];
+      if (id === undefined || !cell || cell.row < 0) return;
+      commands.doneTyping(true);
+      const { drawing } = state();
+      store.change(
+        changed(drawing, new Set([id]), (item) =>
+          hasGrid(item) ? withKey(item, cell.row, key) : item,
+        ),
+      );
+      commands.type(id, null, cell, Infinity);
+    },
+    /**
+     * From the cell someone types in to another: the next or the one before, or the one under it.
+     * After the last one, a table gets a new row. False when there is nowhere to go.
+     */
+    step(way: "next" | "back" | "under"): boolean {
+      const { editing, cell, drawing } = state();
+      const shape = editing === null ? null : gridIn(drawing, editing);
+      if (!shape || !cell) return false;
+      const cells = cellsOf(shape);
+      const at = cells.findIndex((one) => sameCell(one, cell));
+      // The name of a field comes before its key, which is there to pick in the panel.
+      const start = shape.kind === "entity" ? 1 : 0;
+      const next =
+        way === "under"
+          ? cells.find(
+              ({ row, column }) =>
+                row > cell.row && column === (cell.row < 0 ? start : cell.column),
+            )
+          : way === "next"
+            ? cells.find(({ row, column }, i) => i > at && (row < 0 || column >= start))
+            : cells[at - 1];
+      if (next) {
+        commands.doneTyping(true);
+        commands.type(shape.id, null, next);
+        return true;
+      }
+      if (way === "back" || (shape.kind !== "table" && shape.kind !== "entity"))
+        return false;
+      const row = shape.grid.rows.length;
+      const last = cellsIn(shape, row - 1).every((text) => !text.length);
+      // Enter in an empty row at the end is the way out of the table.
+      if (last && way === "under") return false;
+      commands.doneTyping(true);
+      const { drawing: now } = state();
+      const ends = gridIn(now, shape.id);
+      if (!ends) return false;
+      store.change(regridded(now, ends, inserted(ends, "row", row), "row"));
+      fresh = { id: shape.id, row };
+      commands.type(shape.id, null, {
+        row,
+        column: way === "under" ? cell.column : start,
+      });
+      return true;
     },
 
     style: (style: Style, key?: string) => store.style(style, key),
@@ -265,7 +427,9 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
           : {}),
         ...(isArrow(from)
           ? { route: from.route, startHead: from.startHead, endHead: from.endHead }
-          : { align: from.align }),
+          : hasGrid(from) || store.selection.some(hasGrid)
+            ? {}
+            : { align: from.align }),
       });
     },
     /** A look for all of the text, or off when all of it has it already. */
@@ -278,11 +442,14 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
           ? { small: on ? look : undefined }
           : { [look]: on };
       const items = drawing.items.map((item) => {
-        const words = wordsOf(item, label);
-        if (!selected.has(item.id) || !words.length) return item;
-        const text = tidyText(words.map((run) => ({ ...run, ...next })));
-        const changed = withWords(item, label, text);
-        return isShape(changed) ? fitted(changed) : changed;
+        if (!selected.has(item.id)) return item;
+        const change = (text: readonly Run[]) =>
+          tidyText(text.map((run) => ({ ...run, ...next })));
+        // All cells of a table, or else the words that are worked on.
+        const styled = hasGrid(item)
+          ? withTexts(item, change)
+          : withWords(item, label, change(wordsOf(item, label)));
+        return isShape(styled) ? fitted(styled) : styled;
       });
       store.change({ items });
     },
@@ -300,7 +467,7 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
     write(text: string) {
       commands.doneTyping();
       const [item] = store.selection;
-      if (!item) return;
+      if (!item || isMute(item) || hasGrid(item)) return;
       const { label } = state();
       const words = wordsOf(item, label);
       const { bold, italic } = words.at(-1) ?? {};
@@ -465,12 +632,20 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
 
     /* ---------- Typing ---------- */
 
-    /** Starts typing in an item. */
-    type(id: string, first: string | null = null, label: number | null = null) {
-      const { drawing, tool } = state();
+    /** Starts typing in an item: in a cell or a label, or else in its own text or first cell. */
+    type(
+      id: string,
+      first: string | null = null,
+      at: Place = null,
+      after: number | null = null,
+    ) {
+      const { drawing, tool, typings } = state();
       const item = drawing.items.find((one) => one.id === id);
-      if (!item) return;
-      const [only, more] = wordsOf(item, label);
+      if (!item || isMute(item)) return;
+      const place = hasGrid(item) ? (at ?? cellsOf(item)[0] ?? null) : at;
+      const label = typeof place === "number" ? place : null;
+      const cell = typeof place === "number" ? null : place;
+      const [only, more] = wordsOf(item, place);
       const now = {
         selected: new Set([id]),
         label,
@@ -480,38 +655,53 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
       // A text that is one formula has nothing else to type in.
       if (first === null && only?.formula && !more) {
         store.set(now);
-        return commands.openFormula(id, { before: [], after: [], tex: only.formula });
+        return commands.openFormula(
+          id,
+          { before: [], after: [], tex: only.formula },
+          cell,
+        );
       }
-      store.set({ ...now, editing: id, first, after: null, formula: null });
+      store.set({
+        ...now,
+        editing: id,
+        cell,
+        typings: typings + 1,
+        first,
+        after,
+        formula: null,
+      });
       const words =
         label !== null && isPicture(item)
           ? labelsOf(item).labels.find(({ index }) => index === label)?.words
-          : undefined;
+          : hasGrid(item) && cell
+            ? boxOfCell(item, cell)
+            : undefined;
       viewport.reveal(
         words ?? (isShape(item) ? item : boundsOf(item, shapesOf(drawing))),
       );
     },
-    typed(id: string, text: Run[]) {
-      const { drawing, label } = state();
-      const next = changed(drawing, new Set([id]), (item) => {
-        const changed = withWords(item, label, text);
-        return isShape(changed) ? fitted(changed) : changed;
+    typed(id: string, text: Run[], place = placeNow()) {
+      const next = changed(state().drawing, new Set([id]), (item) => {
+        const changed = withWords(item, place, text);
+        // Its cells made room for their words already.
+        return isShape(changed) && !hasGrid(changed) ? fitted(changed) : changed;
       });
       store.preview(next);
     },
     /** Typing is done, also of a formula, and so is cropping. A text without words goes. */
-    doneTyping() {
+    doneTyping(goesOn = false) {
       const { editing, formula, drawing, crop, label } = state();
       if (crop) {
         store.set({ crop: null });
         return store.finish();
       }
+      const place = placeNow();
       const id = editing ?? formula?.id;
       if (id === undefined) return;
       const item = drawing.items.find((one) => one.id === id);
       store.set({ editing: null, formula: null });
       if (!item) return store.finish();
-      const words = wordsOf(item, label);
+      const words = wordsOf(item, place);
       const text = trimmed(formula ? textWith(formula) : words);
       if (item.kind === "text" && !text.length) {
         store.preview(removed(drawing, new Set([id])), { selected: new Set() });
@@ -525,15 +715,24 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
         return store.finish();
       }
       const set = withTypedFormulas(text, (tex) => formulaOf(tex) !== null);
-      if (!sameText(set, words)) commands.typed(id, set);
+      if (!sameText(set, words)) commands.typed(id, set, place);
       store.finish();
-      if (mayHoldTex(set)) commands.setTyped(id, label);
+      if (mayHoldTex(set)) commands.setTyped(id, place);
+      if (goesOn || !fresh) return;
+      // A row that Tab or Enter added, and that nothing was typed in, was one too many.
+      const { row } = fresh;
+      const shape = fresh.id === id ? gridIn(state().drawing, id) : null;
+      fresh = null;
+      if (!shape || row !== shape.grid.rows.length - 1) return;
+      const one = without(shape, "row", row);
+      if (one && cellsIn(shape, row).every((text) => !text.length))
+        store.change(regridded(state().drawing, shape, one, "row"));
     },
     /** Makes formulas of the LaTeX typed between dollar signs, once we can set it. */
-    setTyped(id: string, label: number | null = null) {
+    setTyped(id: string, place: Place = null) {
       const wordsNow = () => {
         const item = state().drawing.items.find((one) => one.id === id);
-        return item && wordsOf(item, label);
+        return item && wordsOf(item, place);
       };
       const before = wordsNow();
       if (!before || !mayHoldTex(before)) return;
@@ -543,11 +742,7 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
           if (wordsNow() !== before || editing === id || formula?.id === id) return;
           const text = withTypedFormulas(before, (tex) => formulaOf(tex) !== null);
           if (sameText(text, before)) return;
-          const next = changed(state().drawing, new Set([id]), (item) => {
-            const changed = withWords(item, label, text);
-            return isShape(changed) ? fitted(changed) : changed;
-          });
-          store.preview(next);
+          commands.typed(id, text, place);
           store.finish();
         },
         // It stays as it was typed.
@@ -569,7 +764,7 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
         return;
       }
       const [item] = store.selection;
-      if (!item) return;
+      if (!item || isMute(item) || hasGrid(item)) return;
       const words = wordsOf(item, label);
       const [only, more] = words;
       if (only?.formula && !more) return commands.type(item.id, null, label);
@@ -581,6 +776,7 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
     openFormula(
       id: string,
       formula: Omit<OpenFormula, "id" | "typing"> & { typing?: boolean },
+      cell = state().cell,
     ) {
       const { drawing, label } = state();
       const item = drawing.items.find((one) => one.id === id);
@@ -588,11 +784,17 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
       store.set({
         editing: null,
         formula: { typing: false, ...formula, id },
+        cell,
         selected: new Set([id]),
         label,
         tool: "select",
       });
-      const box = isShape(item) ? item : boundsOf(item, shapesOf(drawing));
+      const box =
+        hasGrid(item) && cell
+          ? boxOfCell(item, cell)
+          : isShape(item)
+            ? item
+            : boundsOf(item, shapesOf(drawing));
       const room = FIELD_HEIGHT / viewport.latest.current.k;
       viewport.reveal({ ...box, height: box.height + room });
     },
@@ -652,6 +854,12 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
   return commands;
 }
 export type Commands = ReturnType<typeof commandsOf>;
+
+const gridIn = ({ items }: Drawing, id: string): Gridded | null => {
+  const item = items.find((one) => one.id === id);
+  return item && hasGrid(item) ? item : null;
+};
+const cellsIn = ({ grid }: Gridded, row: number) => grid.cells[row] ?? [];
 
 const sameText = (one: readonly Run[], other: readonly Run[]) =>
   JSON.stringify(one) === JSON.stringify(other);
@@ -715,7 +923,7 @@ export const hasLook = (
   label: number | null = null,
 ): boolean => {
   const runs = items
-    .flatMap((item) => wordsOf(item, label))
+    .flatMap((item) => (hasGrid(item) ? textsOf(item).flat() : wordsOf(item, label)))
     .filter(({ text }) => text.trim());
   return (
     runs.length > 0 &&

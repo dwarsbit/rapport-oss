@@ -17,11 +17,15 @@ import {
   extended,
   grouped,
   isGroup,
+  isMessage,
+  keptLevels,
+  later,
   moved,
   ordered,
   removed,
   resized,
   spread,
+  turnedShapes,
   ungrouped,
   unitOf,
   withInside,
@@ -40,6 +44,45 @@ const ids = (...items: { id: string }[]) => new Set(items.map(({ id }) => id));
 const of = <T extends Shape | Arrow>(drawing: Drawing, item: T) =>
   drawing.items.find(({ id }) => id === item.id) as T;
 
+describe("turning", () => {
+  const turn = (item: Shape, by: 90 | 270 = 90, ...more: Arrow[]) =>
+    turnedShapes({ items: [item, ...more] }, ids(item), by);
+
+  it("goes around the middle, and back", () => {
+    const shape = box(0, 0, "triangle");
+    const once = turn(shape);
+    expect(of(once, shape)).toMatchObject({ x: 25, y: -25, width: 50, height: 100 });
+    expect(of(once, shape).turn).toBe(90);
+    expect(turnedShapes(once, ids(shape), 270).items).toEqual([shape]);
+    let all: Drawing = { items: [shape] };
+    for (let i = 0; i < 4; i++) all = turnedShapes(all, ids(shape), 90);
+    expect(all.items).toEqual([shape]);
+  });
+
+  it("takes the ends of arrows along", () => {
+    const shape = box(0, 0, "triangle");
+    const to = { x: 300, y: 0 };
+    const arrow = newArrow({ shape: shape.id, side: "right", at: 0.2 }, to);
+    expect(of(turn(shape, 90, arrow), arrow).from).toEqual({
+      shape: shape.id,
+      side: "bottom",
+      at: 0.8,
+    });
+    expect(of(turn(shape, 270, arrow), arrow).from).toEqual({
+      shape: shape.id,
+      side: "top",
+      at: 0.2,
+    });
+  });
+
+  it("only lays a bar down, and leaves an actor standing", () => {
+    const [bar, actor] = [box(0, 0, "bar"), box(0, 0, "actor")];
+    expect(of(turn(bar), bar)).toMatchObject({ width: 50, height: 100 });
+    expect(of(turn(bar), bar).turn).toBeUndefined();
+    expect(turn(actor).items).toEqual([actor]);
+  });
+});
+
 describe("moving", () => {
   it("takes along what an arrow passes, once both its shapes move", () => {
     const [a, b] = [box(0, 0), box(200, 200)];
@@ -53,6 +96,21 @@ describe("moving", () => {
     expect(of(moved(drawing, ids(a, b), { x: 10, y: 20 }), arrow).tracks).toEqual([
       140,
     ]);
+  });
+
+  it("keeps messages where they are when a lifeline gets longer", () => {
+    const [a, b] = [box(0, 0, "lifeline"), box(200, 0, "lifeline")].map((one) => ({
+      ...one,
+      height: 200,
+    }));
+    const arrow = newArrow(
+      { shape: a!.id, side: "right", at: 0.5 },
+      { shape: b!.id, side: "left", at: 0.5 },
+    );
+    const before = { items: [a!, b!, arrow] };
+    const after = { items: [{ ...a!, height: 400 }, b!, arrow] };
+    const now = of(keptLevels(before, after), arrow);
+    expect([now.from, now.to]).toMatchObject([{ at: 0.25 }, { at: 0.5 }]);
   });
 
   it("takes along what lies in a frame", () => {
@@ -206,5 +264,33 @@ describe("what is under the pointer", () => {
     expect(itemAt(drawing, { x: 1, y: 150 }, 4)).toBe(frame);
     expect(shapeAt(drawing, { x: 150, y: 150 }, 10)).toBeNull();
     expect(itemsIn(drawing, { x: 10, y: 10, width: 50, height: 50 })).toEqual([]);
+  });
+});
+
+describe("a message between lifelines", () => {
+  const [a, b] = [0, 300].map((x) => box(x, 0, "lifeline", { height: 200 }));
+  const message = {
+    ...newArrow(
+      { shape: a!.id, side: "right", at: 0.5 },
+      { shape: b!.id, side: "left", at: 0.6 },
+    ),
+  };
+  const drawing: Drawing = { items: [a!, b!, message] };
+  const shapes = new Map([a!, b!].map((shape) => [shape.id, shape]));
+
+  it("is one when both ends are on a line", () => {
+    expect(isMessage(message, shapes)).toBe(true);
+    const toBox = { ...message, to: { shape: b!.id, side: "top" as const } };
+    expect(isMessage(toBox, shapes)).toBe(false);
+  });
+
+  it("moves up and down with both ends, as far as the lines go", () => {
+    const places = (by: number) => {
+      const { from, to } = later(drawing, message, by);
+      return [from, to].map((end) => Math.round(("at" in end ? end.at! : 0) * 200));
+    };
+    expect(places(20)).toEqual([120, 140]);
+    expect(places(500)).toEqual([180, 200]);
+    expect(places(-500)).toEqual([40, 60]);
   });
 });

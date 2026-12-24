@@ -6,6 +6,14 @@ import {
   teacherQuestionKinds,
 } from "./primer-quizzes.js";
 import { siteAddress, sitePagePath } from "./site-address.js";
+import {
+  askedWorkedFields,
+  isWorked,
+  workedAnswers,
+  workedFound,
+  workedKeys,
+  workedKinds,
+} from "./worked-questions.js";
 
 /** GET /api/health */
 export const healthResponse = z.object({
@@ -3232,6 +3240,7 @@ export type AdminMailRequest = z.infer<typeof adminMailRequest>;
 export * from "./paths.js";
 export * from "./project-files.js";
 export * from "./primer-quizzes.js";
+export * from "./worked-questions.js";
 export * from "./agreements.js";
 export * from "./primer-assignments.js";
 export * from "./primer-classes.js";
@@ -4236,7 +4245,12 @@ export const aiAppScope = z.enum([
   "binders:write",
   "cursive:read",
   "cursive:write",
+  "polemic:read",
+  "polemic:write",
+  "primer:read",
+  "primer:write",
   "waypoint:read",
+  "waypoint:write",
 ]);
 export type AiAppScope = z.infer<typeof aiAppScope>;
 
@@ -4276,15 +4290,21 @@ export const aiAppProjectsAccess = z.object({
 });
 export type AiAppProjectsAccess = z.infer<typeof aiAppProjectsAccess>;
 
-/** What the user lets an AI app do, per app: null (or false) where it may not use the app. */
+/** What an AI app may do in an app it uses as a whole: read it, or also add to it and change it. */
+export const aiAppWholeAccess = z.object({ write: z.boolean() });
+export type AiAppWholeAccess = z.infer<typeof aiAppWholeAccess>;
+
+/** What the user lets an AI app do, per app: null where it may not use the app. */
 export const aiAppAccess = z.object({
   binder: aiAppProjectsAccess.nullable(),
   cursive: aiAppProjectsAccess.nullable(),
-  waypoint: z.boolean(),
+  polemic: aiAppProjectsAccess.nullable().default(null),
+  primer: aiAppWholeAccess.nullable().default(null),
+  waypoint: aiAppWholeAccess.nullable(),
 });
 export type AiAppAccess = z.infer<typeof aiAppAccess>;
 
-/** What an AI app asked for, per app: null (or false) where it didn't ask for the app. */
+/** What an AI app asked for, per app: null where it didn't ask for the app. */
 const aiAppAsksIn = z.object({
   write: z.boolean(),
   /** It asked to add, but the account is an admin, which never lets an AI app add. */
@@ -4293,7 +4313,9 @@ const aiAppAsksIn = z.object({
 export const aiAppAsks = z.object({
   binder: aiAppAsksIn.nullable(),
   cursive: aiAppAsksIn.nullable(),
-  waypoint: z.boolean(),
+  polemic: aiAppAsksIn.nullable(),
+  primer: aiAppAsksIn.nullable(),
+  waypoint: aiAppAsksIn.nullable(),
 });
 export type AiAppAsks = z.infer<typeof aiAppAsks>;
 
@@ -4322,6 +4344,8 @@ export const oauthConsentInfo = z.object({
   asks: aiAppAsks,
   /** The Cursive projects the user can open, to pick which ones the AI app sees. */
   cursiveProjects: z.array(aiAppBinder),
+  /** The Polemic projects the user can open, likewise. */
+  polemicProjects: z.array(aiAppBinder),
   /** What the user allowed this app before, per app. */
   currentAccess: aiAppAccess.nullable(),
 });
@@ -4378,6 +4402,8 @@ export const aiAppsResponse = z.object({
   binders: z.array(aiAppBinder),
   /** The Cursive projects the user can open, to choose from in Edit access. */
   cursiveProjects: z.array(aiAppBinder),
+  /** The Polemic projects the user can open, likewise. */
+  polemicProjects: z.array(aiAppBinder),
   /** Requests today from all the account's AI apps, and how many the plan allows a UTC day. */
   today: z.object({
     calls: z.number().int().nonnegative(),
@@ -4803,6 +4829,7 @@ export const quizKinds = [
   "order",
   "match",
   "short",
+  ...workedKinds,
 ] as const;
 export const quizKind = z.enum(quizKinds);
 export type QuizKind = z.infer<typeof quizKind>;
@@ -4817,6 +4844,8 @@ export const quizSubjects = [
   "economics",
   "law",
   "humanities",
+  "computing",
+  "logic",
   "general",
 ] as const;
 export const quizSubject = z.enum(quizSubjects);
@@ -4881,6 +4910,18 @@ const quizQuestionBase = {
   point: z.string(),
   /** One hint; null in an exam rehearsal. */
   hint: z.string().nullable(),
+  /** For a part of a longer problem: what its parts are about, and which one this is. */
+  problem: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      text: z.string(),
+      /** From 0. The parts come after each other. */
+      at: z.number().int().nonnegative(),
+      of: z.number().int().positive(),
+    })
+    .nullable()
+    .default(null),
 };
 
 /** A question as the app sees it: never its answer. Choices, steps and labels come shuffled. */
@@ -4915,6 +4956,12 @@ export const quizMasterQuestion = z.discriminatedUnion("kind", [
     right: z.array(z.string()).min(3).max(6),
   }),
   z.object({ ...quizQuestionBase, kind: z.literal("short") }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.automaton }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.language }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.table }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.proof }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.counterexample }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.symbols }),
 ]);
 export type QuizMasterQuestion = z.infer<typeof quizMasterQuestion>;
 
@@ -4934,7 +4981,8 @@ export const quizMasterPlanRequest = z.object({
     .array(quizKind)
     .min(1)
     .max(quizKinds.length)
-    .default([...quizKinds]),
+    // An app that doesn't say can't show the newer kinds.
+    .default(quizKinds.filter((kind) => !isWorked({ kind }))),
   language: z.string().trim().min(2).max(35).default("en"),
   /** The degree's name, to pick the subject with the course's. */
   degree: z.string().trim().max(200).default(""),
@@ -4990,7 +5038,7 @@ export const quizDraftsRequest = z.object({
     .array(teacherQuestionKind)
     .min(1)
     .max(teacherQuestionKinds.length)
-    .default([...teacherQuestionKinds]),
+    .default(teacherQuestionKinds.filter((kind) => !isWorked({ kind }))),
   count: z.number().int().min(1).max(10).default(6),
   /** The language to write in when the material and the quiz leave it open, as a code: `nl`. */
   language: z.string().trim().min(2).max(35).default("en"),
@@ -5061,6 +5109,7 @@ export const quizMasterAnswer = z.discriminatedUnion("kind", [
     matched: z.array(z.number().int().min(0).nullable()).max(6),
   }),
   z.object({ kind: z.literal("short"), text: z.string().trim().max(2000) }),
+  ...workedAnswers,
 ]);
 export type QuizMasterAnswer = z.infer<typeof quizMasterAnswer>;
 
@@ -5079,6 +5128,7 @@ export const quizMasterKey = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("order"), order: z.array(z.number().int()) }),
   z.object({ kind: z.literal("match"), matched: z.array(z.number().int()) }),
   z.object({ kind: z.literal("short"), text: z.string() }),
+  ...workedKeys,
 ]);
 export type QuizMasterKey = z.infer<typeof quizMasterKey>;
 
@@ -5095,6 +5145,8 @@ export const quizMasterResult = z.object({
   /** Why the right answer is right. */
   why: z.string(),
   key: quizMasterKey,
+  /** For an answer the engines checked: what they found. */
+  found: workedFound.nullable().default(null),
   /** The passage it rests on: the part, the source's place in that part, its page and the words. */
   from: z
     .object({
@@ -5111,11 +5163,54 @@ export type QuizMasterResult = z.infer<typeof quizMasterResult>;
 export const quizMasterAnswerRequest = z.object({
   token: z.string().min(1).max(200_000),
   answers: z
-    .array(z.object({ id: z.string().min(1).max(8), answer: quizMasterAnswer }))
+    .array(
+      z.object({
+        id: z.string().min(1).max(8),
+        answer: quizMasterAnswer,
+        /** For a part that follows an earlier one: what the student answered there. */
+        earlier: quizMasterAnswer.nullable().default(null),
+      }),
+    )
     .min(1)
     .max(12),
 });
 export type QuizMasterAnswerRequest = z.input<typeof quizMasterAnswerRequest>;
+
+/** What a drill practices. Its questions are made by code, so it costs no credits. */
+export const drillKinds = [
+  "tables",
+  "arguments",
+  "proofs",
+  "automata",
+  "expressions",
+  "deterministic",
+  "words",
+] as const;
+export const drillKind = z.enum(drillKinds);
+export type DrillKind = z.infer<typeof drillKind>;
+
+/** GET /api/primer/worked: whether this server asks questions its engines check. */
+export const workedResponse = z.object({ on: z.boolean() });
+export type WorkedResponse = z.infer<typeof workedResponse>;
+
+/** POST /api/primer/drills, on every plan: a handful of new questions of one kind. */
+export const drillRequest = z.object({
+  drill: drillKind,
+  level: z.number().int().min(1).max(3).default(1),
+  count: z.number().int().min(1).max(5).default(3),
+});
+export type DrillRequest = z.input<typeof drillRequest>;
+
+/** The questions, sealed as the quiz master's. Answers go to POST /api/primer/drills/answer. */
+export const drillResponse = z.object({
+  token: z.string(),
+  expiresAt: z.string(),
+  questions: z.array(quizMasterQuestion).min(1),
+});
+export type DrillResponse = z.infer<typeof drillResponse>;
+
+export const drillAnswerResponse = z.object({ results: z.array(quizMasterResult) });
+export type DrillAnswerResponse = z.infer<typeof drillAnswerResponse>;
 
 export const quizMasterAnswerResponse = z.object({
   results: z.array(quizMasterResult),
@@ -5362,6 +5457,8 @@ export const primerCardSource = z.object({
     })
     .nullable()
     .default(null),
+  /** The AI app that added it through the MCP server, by name. */
+  addedBy: z.string().trim().max(100).optional(),
 });
 export type PrimerCardSource = z.infer<typeof primerCardSource>;
 

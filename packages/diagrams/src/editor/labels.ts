@@ -1,6 +1,8 @@
 import { cropOf, inPicture } from "../crop";
+import { textAt, withCellText, type Cell } from "../grid";
 import { visibleLabels } from "../labels";
 import {
+  hasGrid,
   isPicture,
   type Item,
   type PictureShape,
@@ -9,16 +11,24 @@ import {
 } from "../model";
 import type { Spot } from "../model";
 
-/** The words someone works on: an item's own, or those of one label on its picture. */
-export const wordsOf = (item: Item, label: number | null): readonly Run[] =>
-  label !== null && isPicture(item)
-    ? (item.picture.labels[label]?.text ?? [])
-    : item.text;
+/** Which words of an item: those of a cell, or of a label on its picture. Null for its own. */
+export type Place = Cell | number | null;
 
-export const withWords = (item: Item, label: number | null, text: Run[]): Item =>
-  label !== null && isPicture(item)
-    ? withLabel(item, label, (spot) => ({ ...spot, text }))
+/** The words someone works on. A shape with rows and columns has them only in its cells. */
+export function wordsOf(item: Item, place: Place): readonly Run[] {
+  if (hasGrid(item)) return isCell(place) ? textAt(item, place) : [];
+  return typeof place === "number" && isPicture(item)
+    ? (item.picture.labels[place]?.text ?? [])
+    : item.text;
+}
+
+export function withWords(item: Item, place: Place, text: Run[]): Item {
+  if (hasGrid(item)) return isCell(place) ? withCellText(item, place, text) : item;
+  return typeof place === "number" && isPicture(item)
+    ? withLabel(item, place, (spot) => ({ ...spot, text }))
     : { ...item, text };
+}
+const isCell = (place: Place): place is Cell => typeof place === "object" && !!place;
 
 export const withLabel = (
   shape: PictureShape,

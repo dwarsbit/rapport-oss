@@ -1,0 +1,408 @@
+// Questions a student answers with work an engine can check: an automaton, an expression, a truth
+// table, a proof, a counterexample or a sentence in symbols. A teacher's quiz, Practice's quiz
+// master and the drills all ask them. The answer to one is checked by the engines of Automata and
+// Logic (apps/api/src/checking), never by the model, and what comes back is evidence: a word the
+// automaton gets wrong, a line that doesn't follow, a case where two sentences differ.
+
+import { z } from "zod";
+import { itemId, words } from "./primer-text.js";
+
+export const workedKinds = [
+  "automaton",
+  "language",
+  "table",
+  "proof",
+  "counterexample",
+  "symbols",
+] as const;
+export const workedKind = z.enum(workedKinds);
+export type WorkedKind = z.infer<typeof workedKind>;
+
+export const isWorked = <T extends { kind: string }>(
+  one: T,
+): one is Extract<T, { kind: WorkedKind }> =>
+  (workedKinds as readonly string[]).includes(one.kind);
+
+/** The most of each thing that can be sent, so that checking it stays quick. */
+export const WORKED_MOST = {
+  states: 40,
+  transitions: 400,
+  expression: 300,
+  grammar: 1500,
+  words: 8,
+  word: 60,
+  formula: 200,
+  premises: 6,
+  /** Letters in a truth table: 16 rows. */
+  letters: 4,
+  columns: 24,
+  lines: 60,
+  things: 5,
+  versions: 40,
+  version: 60,
+} as const;
+
+// ---------- Automata and languages ----------
+
+const stateId = z.string().regex(/^[A-Za-z0-9_-]{1,24}$/);
+const coordinate = z.number().finite().min(-20_000).max(20_000);
+
+/** A finite automaton as it is drawn. */
+export const drawnAutomaton = z.object({
+  states: z
+    .array(
+      z.object({
+        id: stateId,
+        name: words(12),
+        x: coordinate,
+        y: coordinate,
+        accept: z.boolean().default(false),
+      }),
+    )
+    .max(WORKED_MOST.states),
+  start: stateId.nullable(),
+  transitions: z
+    .array(
+      z.object({
+        from: stateId,
+        to: stateId,
+        /** One character, or empty for a step without reading. */
+        read: words(2).refine((read) => [...read].length < 2),
+      }),
+    )
+    .max(WORKED_MOST.transitions),
+  /** Arrows someone moved, by "from>to". */
+  bends: z.record(z.string().max(50), coordinate).optional(),
+});
+export type DrawnAutomaton = z.infer<typeof drawnAutomaton>;
+
+/** The words a question is about, as an expression, a grammar or a drawn automaton. */
+export const wordsOf = z.discriminatedUnion("as", [
+  z.object({
+    as: z.literal("expression"),
+    text: words(WORKED_MOST.expression).default(""),
+  }),
+  z.object({ as: z.literal("grammar"), text: words(WORKED_MOST.grammar).default("") }),
+  z.object({ as: z.literal("automaton"), automaton: drawnAutomaton }),
+]);
+export type WordsOf = z.infer<typeof wordsOf>;
+
+/** What a student is given of the words: nothing, as text, or as a drawing. */
+export const wordsShown = z.enum(["no", "text", "drawing"]);
+export type WordsShown = z.infer<typeof wordsShown>;
+
+export const languageForm = z.enum(["expression", "grammar", "word"]);
+export type LanguageForm = z.infer<typeof languageForm>;
+
+const someWords = z.array(words(WORKED_MOST.word)).max(WORKED_MOST.words).default([]);
+
+const languageFields = {
+  language: wordsOf.default({ as: "expression", text: "" }),
+  shown: wordsShown.default("no"),
+  /** Words the teacher or the model says are in the language, or not: they test the answer. */
+  accepts: someWords,
+  rejects: someWords,
+  /**
+   * An earlier part of the same problem whose words this one is about. A mistake there doesn't
+   * count twice: an answer that is right for the student's own earlier part is right.
+   */
+  follows: itemId.nullable().default(null),
+};
+
+// ---------- Logic ----------
+
+const formula = words(WORKED_MOST.formula);
+const premises = z.array(formula).max(WORKED_MOST.premises).default([]);
+
+export const tableMode = z.enum(["formula", "argument", "compare"]);
+export type TableMode = z.infer<typeof tableMode>;
+
+/** What a truth table shows. */
+export const tableSays = z.enum([
+  "always",
+  "never",
+  "sometimes",
+  "valid",
+  "invalid",
+  "same",
+  "different",
+]);
+export type TableSays = z.infer<typeof tableSays>;
+
+export const tableSaysOf: Record<TableMode, TableSays[]> = {
+  formula: ["always", "sometimes", "never"],
+  argument: ["valid", "invalid"],
+  compare: ["same", "different"],
+};
+
+/** A small world: its things are 0, 1, 2 and so on. A row of a truth table is one of size 1. */
+export const smallWorld = z.object({
+  size: z.number().int().min(1).max(WORKED_MOST.things),
+  names: z.record(z.string().max(8), z.number().int().min(0)),
+  /** What each predicate is true of, by name and places, such as "L/2"; "P/0" is a sentence. */
+  holds: z.record(
+    z.string().max(12),
+    z.array(z.array(z.number().int().min(0)).max(4)).max(700),
+  ),
+});
+export type SmallWorld = z.infer<typeof smallWorld>;
+
+export const proofLine = z.object({
+  depth: z.number().int().min(0).max(12),
+  text: formula,
+  /** A rule's id or name, or "AS" for an assumption. */
+  rule: words(20),
+  cites: words(60),
+});
+export type ProofLine = z.infer<typeof proofLine>;
+
+const letters = z
+  .array(z.object({ letter: words(12), means: words(200) }))
+  .max(12)
+  .default([]);
+
+// ---------- What is asked ----------
+
+/** Words in the question and its answer that change from one student to the next. */
+export const questionVersions = z.object({
+  from: words(WORKED_MOST.version).default(""),
+  to: z.array(words(WORKED_MOST.version)).max(WORKED_MOST.versions).default([]),
+});
+export type QuestionVersions = z.infer<typeof questionVersions>;
+
+/** What someone writes to ask one, next to what every question has. */
+export const workedFields = {
+  automaton: {
+    kind: z.literal("automaton"),
+    ...languageFields,
+    /** One way to go for each symbol, and no steps without reading. */
+    deterministic: z.boolean().default(false),
+    /** With as few states as a deterministic one can have. */
+    fewest: z.boolean().default(false),
+  },
+  language: {
+    kind: z.literal("language"),
+    ...languageFields,
+    form: languageForm.default("expression"),
+    /** For a word: how long it is at least. */
+    least: z.number().int().min(0).max(20).default(0),
+  },
+  table: {
+    kind: z.literal("table"),
+    mode: tableMode.default("formula"),
+    /** For two formulas to compare: the first one. */
+    premises,
+    conclusion: formula.default(""),
+    /** A column for every part of a formula too. */
+    between: z.boolean().default(true),
+  },
+  proof: {
+    kind: z.literal("proof"),
+    premises,
+    conclusion: formula.default(""),
+    /** Rules that can't be used, by id. */
+    off: z.array(z.string().max(12)).max(30).default([]),
+  },
+  counterexample: {
+    kind: z.literal("counterexample"),
+    premises,
+    conclusion: formula.default(""),
+  },
+  symbols: {
+    kind: z.literal("symbols"),
+    /** What the letters stand for: the student gets these. */
+    letters,
+    formula: formula.default(""),
+  },
+} as const;
+
+const givenWords = z
+  .discriminatedUnion("as", [
+    z.object({ as: z.literal("text"), text: z.string() }),
+    z.object({ as: z.literal("drawing"), automaton: drawnAutomaton }),
+  ])
+  .nullable();
+
+/** The same without the answer. */
+export const askedWorkedFields = {
+  automaton: {
+    kind: z.literal("automaton"),
+    symbols: z.array(z.string()),
+    given: givenWords,
+    deterministic: z.boolean(),
+    fewest: z.boolean(),
+    follows: z.string().nullable(),
+  },
+  language: {
+    kind: z.literal("language"),
+    symbols: z.array(z.string()),
+    given: givenWords,
+    form: languageForm,
+    least: z.number().int(),
+    follows: z.string().nullable(),
+  },
+  table: {
+    kind: z.literal("table"),
+    mode: tableMode,
+    formulas: z.array(z.string()),
+    letters: z.array(z.string()),
+    /** The formulas to work out, in order. The rows go from all true to all false. */
+    columns: z.array(z.string()),
+  },
+  proof: {
+    kind: z.literal("proof"),
+    premises: z.array(z.string()),
+    conclusion: z.string(),
+    off: z.array(z.string()),
+  },
+  counterexample: {
+    kind: z.literal("counterexample"),
+    premises: z.array(z.string()),
+    conclusion: z.string(),
+    /** Sentences to make true or false. Empty when there are names and predicates. */
+    letters: z.array(z.string()),
+    names: z.array(z.string()),
+    predicates: z.array(z.object({ name: z.string(), places: z.number().int() })),
+  },
+  symbols: {
+    kind: z.literal("symbols"),
+    letters: z.array(z.object({ letter: z.string(), means: z.string() })),
+  },
+} as const;
+
+type Shape = typeof askedWorkedFields;
+/** What is asked, whoever asks it: a teacher, the quiz master or a drill. */
+export type AskedWork = {
+  [Kind in WorkedKind]: z.infer<z.ZodObject<Shape[Kind]>>;
+}[WorkedKind];
+
+// ---------- Answers ----------
+
+export const workedAnswers = [
+  z.object({ kind: z.literal("automaton"), automaton: drawnAutomaton }),
+  z.object({ kind: z.literal("language"), text: words(WORKED_MOST.grammar) }),
+  z.object({
+    kind: z.literal("table"),
+    /** By column, then by row. Null where nothing is filled in. */
+    cells: z.array(z.array(z.boolean().nullable()).max(16)).max(WORKED_MOST.columns),
+    says: tableSays.nullable(),
+  }),
+  z.object({
+    kind: z.literal("proof"),
+    lines: z.array(proofLine).max(WORKED_MOST.lines),
+  }),
+  z.object({ kind: z.literal("counterexample"), world: smallWorld }),
+  z.object({ kind: z.literal("symbols"), text: formula.trim() }),
+] as const;
+export const workedAnswer = z.discriminatedUnion("kind", workedAnswers);
+export type WorkedAnswer = z.infer<typeof workedAnswer>;
+
+/** A right answer, to show after marking. There can be many: this is one. */
+export const workedKeys = [
+  z.object({
+    kind: z.literal("automaton"),
+    automaton: drawnAutomaton.nullable(),
+    text: z.string().nullable(),
+  }),
+  z.object({ kind: z.literal("language"), text: z.string() }),
+  z.object({
+    kind: z.literal("table"),
+    cells: z.array(z.array(z.boolean())),
+    says: tableSays,
+  }),
+  z.object({
+    kind: z.literal("proof"),
+    /** Null when none was found in time. */
+    lines: z.array(proofLine).nullable(),
+  }),
+  z.object({ kind: z.literal("counterexample"), world: smallWorld.nullable() }),
+  z.object({ kind: z.literal("symbols"), text: z.string() }),
+] as const;
+export const workedKey = z.discriminatedUnion("kind", workedKeys);
+export type WorkedKey = z.infer<typeof workedKey>;
+
+// ---------- What was found ----------
+
+/** What shows that an answer is right or not. The app puts it into words. */
+export const evidence = z.discriminatedUnion("is", [
+  /** A word the answer gets wrong, with the states an automaton goes through on it. */
+  z.object({
+    is: z.literal("word"),
+    word: z.string(),
+    /** Whether the student's answer accepts it. */
+    accepts: z.boolean(),
+    path: z.array(z.string()).nullable(),
+  }),
+  /** Not deterministic: two ways to go, or a step without reading when `symbol` is empty. */
+  z.object({ is: z.literal("choice"), state: z.string(), symbol: z.string() }),
+  z.object({
+    is: z.literal("states"),
+    states: z.number().int(),
+    fewest: z.number().int(),
+  }),
+  z.object({ is: z.literal("no-start") }),
+  /** The answer can't be read as what was asked. */
+  z.object({ is: z.literal("unreadable") }),
+  z.object({ is: z.literal("short"), least: z.number().int() }),
+  /** Right as far as words up to this length say: grammars can't be compared for all of them. */
+  z.object({ is: z.literal("up-to-length"), length: z.number().int() }),
+  z.object({
+    is: z.literal("cells"),
+    /** Column and row of each one that is wrong or empty. */
+    wrong: z.array(z.tuple([z.number().int(), z.number().int()])),
+    says: z.boolean(),
+  }),
+  z.object({
+    is: z.literal("lines"),
+    /** The lines that don't follow, from 1, the premises counted. */
+    wrong: z.array(z.number().int()),
+    /** Whether the last line is the conclusion, outside every subproof. */
+    ends: z.boolean(),
+  }),
+  /** No counterexample: a premise (from 1) that is false there, or a conclusion that is true. */
+  z.object({ is: z.literal("premise"), premise: z.number().int() }),
+  z.object({ is: z.literal("conclusion") }),
+  /** A case where the student's sentence is true and the right one isn't, or the other way. */
+  z.object({ is: z.literal("case"), world: smallWorld, holds: z.boolean() }),
+  /** Right as far as cases with up to this many things say. */
+  z.object({ is: z.literal("up-to-size"), size: z.number().int() }),
+  /** It took too long to tell. Never counted as wrong. */
+  z.object({ is: z.literal("undecided") }),
+]);
+export type Evidence = z.infer<typeof evidence>;
+
+/** What marking one says next to its verdict. */
+export const workedFound = z.object({
+  evidence: evidence.nullable(),
+  /** Right for the student's own earlier part, which wasn't. */
+  followed: z.boolean(),
+});
+export type WorkedFound = z.infer<typeof workedFound>;
+
+// ---------- What can be wrong with a question ----------
+
+/** Why a question can't be asked: the engines work out every answer before a student sees it. */
+export const workedProblem = z.enum([
+  "no_answer",
+  /** The expression, grammar or formula can't be read. */
+  "unreadable",
+  /** One of the words that has to be accepted isn't, or one that has to be rejected is. */
+  "words_differ",
+  /** The language has no words, or every word. */
+  "nothing_to_find",
+  /** More letters, columns or states than fit. */
+  "too_large",
+  /** Nothing proves it: there is a counterexample. */
+  "not_valid",
+  /** There is no counterexample: the argument is valid. */
+  "is_valid",
+  /** A letter in the formula that isn't explained, or one explained that isn't in it. */
+  "letters_differ",
+  /** The part it follows isn't an earlier one about words. */
+  "no_earlier_part",
+  /** The words that change aren't in the question and its answer. */
+  "versions_same",
+  /** One of the versions doesn't work. */
+  "version_wrong",
+]);
+export type WorkedProblem = z.infer<typeof workedProblem>;

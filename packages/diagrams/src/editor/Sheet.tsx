@@ -9,9 +9,21 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { distance, grown, holds, OUT, pathData, pathOf, touches } from "../geometry";
+import { boxOfCell, cellAt, nearestCell, sameCell, type Cell } from "../grid";
+import {
+  distance,
+  grown,
+  holds,
+  isLevel,
+  middle,
+  OUT,
+  pathData,
+  pathOf,
+  touches,
+} from "../geometry";
 import { labelAt, labelsOf, paperOf, roomOfLabels } from "../labels";
 import {
+  hasGrid,
   isArrow,
   isPicture,
   isShape,
@@ -24,12 +36,13 @@ import {
   type Shape,
 } from "../model";
 import { drawnArrow, shapeMarks, shapesOf } from "../scene";
-import { onSide, outline, outlineOfShape, textIn } from "../shapes";
+import { onSide, targetPath, textIn } from "../shapes";
 import { lengthOf, pointAt } from "../route";
 import { boxOfItems, unitOf } from "./arrange";
 import type { Commands } from "./commands";
 import { CropFrame } from "./CropFrame";
 import type { Corner, Drag, Gestures, Hint } from "./gestures";
+import { addsAt, GridLines, GridTools } from "./GridTools";
 import { ItemView, Marks } from "./Marks";
 import type { EditorState } from "./store";
 import type { Viewport } from "./viewport";
@@ -75,6 +88,13 @@ export function Sheet({
   const { view, at } = viewport;
   const shapes = shapesOf(drawing);
   const [over, setOver] = useState<string | null>(null);
+  /** The cell under the pointer, in the shape that is selected. */
+  const [spot, setSpot] = useState<Cell | null>(null);
+  const [first] = drawing.items.filter(({ id }) => state.selected.has(id));
+  const gridded =
+    state.selected.size === 1 && first && hasGrid(first) && tool === "select"
+      ? first
+      : null;
   /** Someone came here with the Tab key, and has to see where they are. */
   const [ring, setRing] = useState(false);
   const { track, fingers } = useDrag(viewport, setDragging);
@@ -149,7 +169,7 @@ export function Sheet({
     if (label) commands.type(item.id, null, label.index);
     else if (isPicture(item) && holds(item, point)) commands.crop(item.id);
     // Below a picture is its caption.
-    else commands.type(item.id);
+    else commands.type(item.id, null, hasGrid(item) ? nearestCell(item, point) : null);
   };
 
   const step = view.k < 0.35 ? 80 : view.k < 0.7 ? 40 : 20;
@@ -199,8 +219,29 @@ export function Sheet({
               ? (gestures.target(point)?.id ?? null)
               : null,
         );
+        if (!gridded) return;
+        // A little outside too: that is where the grips are.
+        const { x, y, width, height } = gridded;
+        const near = GRIPS / view.k;
+        const inside = {
+          x: point.x < x && point.x > x - near ? x : point.x,
+          y: point.y < y && point.y > y - near ? y : point.y,
+        };
+        const found =
+          inside.x <= x + width && inside.y <= y + height
+            ? cellAt(gridded, inside)
+            : null;
+        // Above the first row is its title, and the grips of the columns.
+        const cell =
+          found && found.row < 0 && gridded.kind === "lanes" && !gridded.grid.side
+            ? cellAt(gridded, { x: inside.x, y: y + gridded.grid.title })
+            : found;
+        setSpot((old) => (sameCell(old, cell) ? old : cell));
       }}
-      onPointerLeave={() => setOver(null)}
+      onPointerLeave={() => {
+        setOver(null);
+        setSpot(null);
+      }}
     >
       <svg className="sk-figure-sheet" aria-hidden>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
@@ -220,6 +261,7 @@ export function Sheet({
               }
               dark={dark}
               typing={item.id === editing ? (state.label ?? "text") : null}
+              cell={item.id === editing ? state.cell : null}
               cropping={item.id === state.crop}
             />
           ))}
@@ -237,6 +279,7 @@ export function Sheet({
           drag={drag}
           dragging={dragging}
           target={hint.target ?? (tool === "arrow" && !dragging ? over : null)}
+          row={hint.row}
         />
         {guides.map(({ axis, at: place, from, to }, i) => {
           const [a, b] =
@@ -260,6 +303,9 @@ export function Sheet({
             />
           );
         })}
+        {hint.moving && (
+          <rect className="sk-figure-cell" {...boxToWindow(hint.moving, view)} />
+        )}
         {hint.marquee && (
           <rect className="sk-figure-marquee" {...boxToWindow(hint.marquee, view)} />
         )}
@@ -277,10 +323,25 @@ export function Sheet({
             : t("Let go to add a shape")}
         </div>
       )}
+      {gridded && !dragging && !state.formula && (
+        <GridTools
+          shape={gridded}
+          over={state.cell ?? spot}
+          view={view}
+          gestures={gestures}
+          commands={commands}
+          drag={(event, started) => {
+            stage.current?.focus({ preventScroll: true });
+            drag(event, started);
+          }}
+        />
+      )}
       {children}
     </div>
   );
 }
+/** How far outside a shape, in pixels, its rows still show their grips. */
+const GRIPS = 16;
 
 /** The place on the sheet under a press on something in its SVG. */
 export const onSheetAt = (event: ReactPointerEvent, view: Viewport["view"]): Point => {
@@ -302,13 +363,14 @@ export const boxToWindow = (box: Box, view: Viewport["view"]): Box => ({
 
 /** The frame, handles and dots around what is selected. They are as large at every zoom. */
 function Around({
-  state: { drawing, selected, tool, editing: typed, formula, crop, label },
+  state: { drawing, selected, tool, editing: typed, formula, cell, crop, label },
   shapes,
   viewport: { view },
   gestures,
   drag,
   dragging,
   target,
+  row,
 }: {
   state: EditorState;
   shapes: ReadonlyMap<string, Shape>;
@@ -317,16 +379,15 @@ function Around({
   drag: (event: ReactPointerEvent, started: Drag) => void;
   dragging: boolean;
   target: string | null;
+  /** The row of the target, where an arrow goes to one. */
+  row: number | undefined;
 }) {
   const editing = typed ?? formula?.id ?? null;
   const aimed = target && shapes.get(target);
   const lit = aimed && (
     <path
       className="sk-figure-target"
-      d={pathData(
-        (aimed.kind === "text" ? outline("rectangle", aimed) : outlineOfShape(aimed))
-          .edge,
-      )}
+      d={pathData(targetPath(aimed, row))}
       transform={`translate(${view.x} ${view.y}) scale(${view.k})`}
     />
   );
@@ -359,6 +420,10 @@ function Around({
     height: box.height + 2 * AROUND,
   };
   const single = items.length === 1 && isShape(first) ? first : null;
+  // Around a table you go on seeing everything while you type in its cells.
+  const gridded = single && hasGrid(single) && !formula ? single : null;
+  const typedRow =
+    gridded?.kind === "entity" && cell && cell.row >= 0 ? cell.row : null;
   const start = (corner: Corner) => (event: ReactPointerEvent) => {
     if (event.button !== 0) return;
     drag(event, gestures.resize(corner, at(event)));
@@ -387,10 +452,20 @@ function Around({
           ),
         )}
       <rect className="sk-figure-frame" {...frame} />
+      {gridded && tool === "select" && (
+        <GridLines
+          shape={gridded}
+          cell={cell}
+          view={view}
+          onDrag={(event, axis, line) =>
+            drag(event, gestures.moveLine(gridded, axis, line))
+          }
+        />
+      )}
       {single && isPicture(single) && label !== null && (
         <AroundLabel shape={single} label={label} view={view} />
       )}
-      {editing === null && (
+      {(editing === null || gridded) && (
         <>
           {(
             [
@@ -432,7 +507,13 @@ function Around({
             tool === "select" &&
             !dragging &&
             SIDES.map((side) => {
-              const edge = toWindow(onSide(single, side), view);
+              if (gridded && addsAt(gridded).some((one) => one === side)) return null;
+              // A field that is typed in is what the arrow comes from.
+              const onRow = typedRow !== null && isLevel(side) ? typedRow : null;
+              const place = onSide(single, side);
+              if (onRow !== null)
+                place.y = middle(boxOfCell(gridded!, { row: onRow, column: 0 })).y;
+              const edge = toWindow(place, view);
               const out = OUT[side];
               const x = out.x
                 ? (out.x > 0 ? right : frame.x) + out.x * (DOTS - AROUND)
@@ -451,7 +532,13 @@ function Around({
                   data-tooltip={t("Drag to connect, click to add a shape")}
                   onPointerDown={(event) => {
                     if (event.button !== 0) return;
-                    const from = { shape: single.id, side };
+                    // A message leaves a lifeline at a place on its line.
+                    const from =
+                      single.kind === "lifeline" && isLevel(side)
+                        ? { shape: single.id, side, at: 0.5 }
+                        : onRow !== null
+                          ? { shape: single.id, side, row: onRow }
+                          : { shape: single.id, side };
                     drag(event, gestures.connect(from, at(event), single));
                   }}
                   onDoubleClick={(event) => event.stopPropagation()}

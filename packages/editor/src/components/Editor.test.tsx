@@ -9,6 +9,8 @@ import {
   useWorkspace,
   WorkspaceProvider,
   type DiagramHost,
+  type FormulaHost,
+  type WorkHost,
   type Workspace,
 } from "../lib/workspace";
 import { Editor } from "./Editor";
@@ -53,21 +55,31 @@ function mount(
 }
 
 const PICTURE = "attachments/Study design.figure.svg";
+const TABLE = "attachments/Late train.logic.svg";
 
-/** A project with one diagram in it, in an app that draws them when `diagrams` is given. */
+/**
+ * A project with a diagram and a truth table in it, in an app that draws the one when `diagrams`
+ * is given and makes the other when `works` is.
+ */
 function Project({
   diagrams,
+  formula,
+  works,
   children,
 }: {
   diagrams?: DiagramHost;
+  formula?: FormulaHost;
+  works?: WorkHost;
   children: ReactNode;
 }) {
   const workspace = {
     ...useWorkspace(),
     active: "Plan.md",
-    files: new Set([PICTURE]),
+    files: new Set([PICTURE, TABLE, "attachments/Plot.formula.svg"]),
     fileUrl: () => Promise.resolve("data:image/svg+xml,%3Csvg/%3E"),
     diagrams,
+    formula,
+    works,
   };
   return <WorkspaceProvider value={workspace}>{children}</WorkspaceProvider>;
 }
@@ -225,6 +237,115 @@ describe("Editor", () => {
     const plain = await shown();
     expect(plain.querySelector("img")).not.toBeNull();
     expect(plain.querySelector(".diagram-edit")).toBeNull();
+  });
+
+  it("shows what the app can do with an equation, and puts answers and plots under it", async () => {
+    const edit = vi.fn();
+    const formula: FormulaHost = {
+      Card: ({ tex, above, onAdd, onPlot }) => (
+        <>
+          <output>{JSON.stringify({ tex, above })}</output>
+          <button onClick={() => onAdd("x = 2")}>answer</button>
+          <button onClick={() => onPlot("attachments/Plot.formula.svg")}>plot</button>
+        </>
+      ),
+      edit,
+      editing: () => null,
+    };
+    const page = "With $k = 2$ we get\n\n$$\nx = k\n$$\n\nThe end.\n\n$$\ny = 1\n$$";
+    const { onChange, container } = mount(page, undefined, false, (editor) => (
+      <Project formula={formula}>{editor}</Project>
+    ));
+    const open = () =>
+      act(() => {
+        container
+          .querySelector<HTMLElement>('[data-type="block-math"]')!
+          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+    const press = (name: string) =>
+      act(() =>
+        [...document.querySelectorAll("button")]
+          .find((one) => one.textContent === name)!
+          .click(),
+      );
+    open();
+    expect(JSON.parse(document.querySelector("output")!.textContent)).toEqual({
+      tex: "x = k",
+      above: ["k = 2"],
+    });
+    press("answer");
+    expect(document.querySelector("output")).toBeNull();
+    open();
+    press("plot");
+    expect(onChange).toHaveBeenLastCalledWith({
+      markdown: page.replace(
+        "\n\nThe end",
+        () =>
+          "\n\n![Plot](attachments/Plot.formula.svg){#fig-plot}\n\n$$\nx = 2\n$$\n\nThe end",
+      ),
+    });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    press("Edit plot");
+    expect(edit).toHaveBeenCalledWith("attachments/Plot.formula.svg");
+  });
+
+  it("puts what the dialog of Automata or Logic made where the caret is, in order", async () => {
+    const create = vi.fn(() =>
+      Promise.resolve([
+        { path: "attachments/Ends in 01.automata.svg", name: "Ends in 01" },
+        { path: "attachments/As a DFA.automata.svg", name: "As a DFA" },
+      ]),
+    );
+    const host: WorkHost = {
+      create,
+      edit: vi.fn(),
+      opens: () => true,
+      editing: () => null,
+    };
+    const { editor, onChange } = mount("Before\n\nAfter", undefined, false, (page) => (
+      <Project works={host}>{page}</Project>
+    ));
+    await act(async () => {
+      editor.view.focus();
+      editor.commands.setTextSelection(7);
+      const block = BLOCKS.find(({ id }) => id === "finite-automaton")!;
+      block.run(editor.chain()).run();
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(create).toHaveBeenCalledExactlyOnceWith({ app: "automata", kind: "fa" });
+    expect(onChange).toHaveBeenLastCalledWith({
+      markdown:
+        "Before\n\n![Ends in 01](attachments/Ends%20in%2001.automata.svg)\n\n![As a DFA](attachments/As%20a%20DFA.automata.svg)\n\nAfter",
+    });
+  });
+
+  it("opens a truth table again, and puts what was made from it under it", async () => {
+    const edit = vi.fn(() =>
+      Promise.resolve([{ path: "attachments/A proof.logic.svg", name: "A proof" }]),
+    );
+    const host: WorkHost = {
+      create: () => Promise.resolve([]),
+      edit,
+      opens: (path) => path.endsWith(".logic.svg"),
+      editing: () => "Sara",
+    };
+    const { container, onChange } = mount(
+      "![Late train](attachments/Late%20train.logic.svg)\n\nAfter",
+      undefined,
+      false,
+      (page) => <Project works={host}>{page}</Project>,
+    );
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(container.textContent).toContain("Sara is editing this");
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(".diagram-edit")!.click();
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(edit).toHaveBeenCalledExactlyOnceWith(TABLE);
+    expect(onChange).toHaveBeenLastCalledWith({
+      markdown:
+        "![Late train](attachments/Late%20train.logic.svg)\n\n![A proof](attachments/A%20proof.logic.svg)\n\nAfter",
+    });
   });
 
   it("says what an empty page is for", () => {

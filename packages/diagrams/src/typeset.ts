@@ -12,6 +12,8 @@ import "mathjax-full/js/input/tex/mhchem/MhchemConfiguration.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 import type { Formula } from "./formula";
 import type { Step } from "./geometry";
+import { addLetters, type Letters } from "./letters";
+import letters from "./letters.json";
 
 /**
  * Sets formulas with MathJax and makes one outline of each, so every picture we make can draw them
@@ -95,6 +97,10 @@ function pathOf(data: string): Step[] {
       const third = (from: number, to: number) => from + ((to - from) * 2) / 3;
       steps.push(["C", third(x, a), third(y, b), third(ex, a), third(ey, b), ex, ey]);
       [x, y] = [ex, ey];
+    } else if (name === "C") {
+      for (let i = 0; i < n.length; i += 6)
+        steps.push(["C", ...n.slice(i, i + 6)] as unknown as Step);
+      [x, y] = n.slice(-2) as [number, number];
     } else throw new CantDraw(name);
     handle = next;
   }
@@ -184,6 +190,13 @@ function drawn(adaptor: LiteAdaptor, node: LiteNode): Step[] {
   }
 }
 
+const written = (tex: string) =>
+  tex
+    // Pasted from a Mac, a letter and its accent can be two characters.
+    .replace(/\p{L}\p{M}+/gu, (letter) => letter.normalize("NFC"))
+    // MathJax sets a name with an accent in it as separate letters, with gaps between them.
+    .replace(/(\\operatorname\*?)\{(\p{L}*[^\p{ASCII}]\p{L}*)\}/gu, "$1{\\text{$2}}");
+
 export function typesetter(): Typeset {
   const adaptor = liteAdaptor();
   const input = new TeX<LiteElement, never, never>({
@@ -202,15 +215,19 @@ export function typesetter(): Typeset {
       throw error;
     },
   });
+  const output = new SVG<LiteElement, never, never>({ fontCache: "none" });
+  addLetters(output, letters as unknown as Letters);
   const page = new HTMLDocument(adaptor.parse("", "text/html"), adaptor as never, {
     InputJax: input,
-    OutputJax: new SVG({ fontCache: "none" }),
+    OutputJax: output,
   });
   return (tex) => {
     if (DEFINES.test(tex)) return null;
     try {
       input.reset();
-      const holder = page.convert(tex, { display: false }) as unknown as LiteElement;
+      const holder = page.convert(written(tex), {
+        display: false,
+      }) as unknown as LiteElement;
       const picture = adaptor.firstChild(holder) as LiteElement;
       const [left, top, width, height] = numbersIn(
         adaptor.getAttribute(picture, "viewBox") as string,

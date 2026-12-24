@@ -89,16 +89,19 @@ export async function toPdf(drawing: Drawing): Promise<Uint8Array> {
       out.push(`${drawn(path)} ${fill ? (line ? "B" : "f") : "S"}`);
     } else {
       out.push(`BT ${colorOf(mark.ink)} rg`);
-      let { x } = mark.at;
+      let { x, y } = mark.at;
+      // The way its line goes, and its letters' own way up.
+      const [ux, uy] = mark.turn ? [0, mark.turn === 90 ? 1 : -1] : [1, 0];
       for (const { text, face, style, width } of mark.line.pieces) {
         const { name, glyphs } = fonts.get(keyOf(face!, style))!;
         const shown = [...text].map((char) =>
           hex4(glyphs.get(char.codePointAt(0)!) ?? 0),
         );
         out.push(
-          `/${name} ${trim(mark.size)} Tf 1 0 0 -1 ${trim(x)} ${trim(mark.at.y)} Tm <${shown.join("")}> Tj`,
+          `/${name} ${trim(mark.size)} Tf ${ux} ${uy} ${uy} ${-ux || 0} ${trim(x)} ${trim(y)} Tm <${shown.join("")}> Tj`,
         );
-        x += width;
+        x += ux * width;
+        y += uy * width;
       }
       out.push("ET");
     }

@@ -7,6 +7,8 @@ import {
   type Color,
   type Drawing,
   type End,
+  type Grid,
+  type Gridded,
   type Item,
   type Run,
   type Shape,
@@ -14,6 +16,7 @@ import {
   type Side,
 } from "./model";
 import { fitted } from "./shapes";
+import { withKey } from "./grid";
 
 /**
  * Diagrams to start from. Their words stay English, as in most papers and in the guidelines they
@@ -55,6 +58,21 @@ const arrow = (from: End, to: End, style: Partial<Arrow> = {}): Arrow =>
   newArrow(from, to, { size: 12, ...style });
 const straight = (from: End, to: End, text: readonly Run[] = []): Arrow =>
   arrow(from, to, { route: "straight", text: [...text] });
+
+/** A shape with rows and columns, high enough for its cells. */
+const rows = (
+  kind: "lanes" | "class" | "entity",
+  [x, y]: readonly [number, number],
+  text: readonly Run[],
+  grid: Partial<Grid> & Pick<Grid, "columns" | "rows" | "cells">,
+  color: Color,
+): Gridded => {
+  const width = grid.columns.reduce((all, one) => all + one, 0);
+  const usual = newShape(kind, { x, y, width, height: 1 }, { color, text: [...text] });
+  const all = { ...usual.grid!, ...grid };
+  const height = all.title + all.rows.reduce((sum, one) => sum + one, 0);
+  return fitted({ ...usual, height, grid: all }) as Gridded;
+};
 
 const lowest = (shapes: readonly Shape[]) =>
   Math.max(...shapes.map(({ y, height }) => y + height));
@@ -442,6 +460,214 @@ function logicModel(): Drawing {
   };
 }
 
+/** Who does what in a study, from the ad to the data. */
+function lanes(): Drawing {
+  const people: readonly [string, number][] = [
+    ["Participant", 100],
+    ["Researcher", 136],
+    ["Assistant", 100],
+  ];
+  const sheet = rows(
+    "lanes",
+    [0, 0],
+    [bold("Testing one participant")],
+    {
+      title: 28,
+      columns: [36, 724],
+      rows: people.map(([, height]) => height),
+      cells: people.map(([name]) => [[bold(name)], []]),
+    },
+    "slate",
+  );
+  const says = (
+    at: readonly [number, number, number, number],
+    text: string,
+    kind: ShapeKind = "rounded",
+    color: Color = "white",
+  ) => shape(at, [plain(text)], { color }, kind);
+  const start = says([60, 56, 116, 44], "Answers the ad", "pill", "petrol");
+  const signs = says([222, 46, 116, 64], "Signs the consent form", "document");
+  const does = says([444, 54, 124, 48], "Does both tasks");
+  const paid = says([612, 56, 116, 44], "Gets paid", "pill", "petrol");
+  const checks = says([60, 176, 116, 48], "Checks the criteria");
+  const fits = says([222, 158, 116, 84], "Fits?", "diamond", "ochre");
+  const thanks = says([388, 178, 116, 44], "Says thanks", "pill", "gray");
+  const stores = says([616, 162, 108, 76], "Stores the data", "cylinder", "plum");
+  const runs = says([444, 290, 124, 48], "Runs the session");
+  return {
+    items: [
+      ...[sheet, start, signs, does, paid, checks, fits, thanks, stores, runs],
+      arrow(on(start, "bottom"), on(checks, "top")),
+      arrow(on(checks, "right"), on(fits, "left")),
+      arrow(on(fits, "top"), on(signs, "bottom"), {
+        text: [plain("Yes")],
+        labelAt: 0.35,
+      }),
+      arrow(on(fits, "right"), on(thanks, "left"), { text: [plain("No")] }),
+      arrow(on(signs, "right"), on(does, "left")),
+      arrow(on(does, "right"), on(paid, "left")),
+      arrow(on(runs, "top", 0.7), on(does, "bottom", 0.7), { startHead: "filled" }),
+      arrow(on(runs, "right"), on(stores, "bottom")),
+    ],
+  };
+}
+
+function classDiagram(): Drawing {
+  const made = (
+    at: readonly [number, number, number],
+    name: readonly Run[],
+    attributes: string,
+    methods: string,
+    color: Color = "white",
+  ) =>
+    rows(
+      "class",
+      [at[0], at[1]],
+      name,
+      {
+        columns: [at[2]],
+        rows: [1, 1],
+        cells: [attributes, methods].map((text) => [[plain(text)]]),
+      },
+      color,
+    );
+  const experiment = made(
+    [0, 10, 180],
+    [bold("Experiment")],
+    "title: string\nconditions: string[]",
+    "+ assign(p: Participant)",
+  );
+  const task = made(
+    [330, 0, 180],
+    [italic("«abstract»\n"), { text: "Task", bold: true, italic: true }],
+    "minutes: number",
+    "+ start()\n+ score(): number",
+    "ochre",
+  );
+  const person = made(
+    [0, 200, 180],
+    [bold("Participant")],
+    "code: string\nage: number",
+    "+ consent(): boolean",
+    "petrol",
+  );
+  const reading = made([240, 212, 160], [bold("Reading")], "text: string", "+ score()");
+  const recall = made(
+    [440, 212, 160],
+    [bold("Recall")],
+    "words: string[]",
+    "+ score()",
+  );
+  const is = (one: Shape, at: number) =>
+    arrow(on(one, "top"), on(task, "bottom", at), { endHead: "triangle" });
+  return {
+    items: [
+      ...[experiment, task, person, reading, recall],
+      arrow(on(experiment, "right"), on(task, "left"), {
+        startHead: "diamond",
+        endHead: "none",
+        text: [plain("1..*")],
+      }),
+      arrow(on(experiment, "bottom"), on(person, "top"), {
+        startHead: "diamondOpen",
+        endHead: "none",
+        text: [plain("0..*")],
+      }),
+      is(reading, 0.5),
+      is(recall, 0.5),
+    ],
+  };
+}
+
+function sequenceDiagram(): Drawing {
+  const height = 288;
+  const lines = ["Student", "Quiz page", "Database"].map((name, i) =>
+    shape([i * 180, 0, 116, height], [plain(name)], { color: "petrol" }, "lifeline"),
+  );
+  const says = (from: number, to: number, y: number, text: string, back = false) =>
+    arrow(
+      on(lines[from]!, from < to ? "right" : "left", y / height),
+      on(lines[to]!, from < to ? "left" : "right", y / height),
+      {
+        text: [plain(text)],
+        ...(back ? { lineStyle: "dashed", endHead: "open" } : {}),
+      },
+    );
+  return {
+    items: [
+      ...lines,
+      says(0, 1, 76, "answers"),
+      says(1, 2, 122, "save"),
+      says(2, 1, 168, "saved", true),
+      says(1, 0, 214, "score", true),
+    ],
+  };
+}
+
+function databaseModel(): Drawing {
+  const table = (
+    at: readonly [number, number],
+    name: string,
+    color: Color,
+    fields: readonly (readonly [name: string, type: string, key?: "PK" | "FK"])[],
+  ) => {
+    const made = rows(
+      "entity",
+      at,
+      [bold(name)],
+      {
+        columns: [38, 104, 74],
+        rows: fields.map(() => 26),
+        cells: fields.map(([field, type]) => [[], [plain(field)], [italic(type)]]),
+      },
+      color,
+    );
+    return fields.reduce(
+      (all, [, , key], row) => (key ? withKey(all, row, key) : all),
+      made,
+    );
+  };
+  const participant = table([0, 0], "participant", "petrol", [
+    ["id", "integer", "PK"],
+    ["code", "text"],
+    ["age", "integer"],
+    ["condition", "text"],
+  ]);
+  const session = table([300, 0], "session", "ochre", [
+    ["id", "integer", "PK"],
+    ["participant_id", "integer", "FK"],
+    ["started_at", "date"],
+  ]);
+  const item = table([0, 196], "item", "plum", [
+    ["id", "integer", "PK"],
+    ["question", "text"],
+    ["scale", "text"],
+  ]);
+  const response = table([300, 170], "response", "raspberry", [
+    ["id", "integer", "PK"],
+    ["session_id", "integer", "FK"],
+    ["item_id", "integer", "FK"],
+    ["answer", "text"],
+  ]);
+  const field = (one: Shape, side: Side, row: number): End => ({
+    shape: one.id,
+    row,
+    side,
+  });
+  const many = { startHead: "one", endHead: "zeroMany" } as const;
+  return {
+    items: [
+      ...[participant, session, item, response],
+      arrow(field(participant, "right", 0), field(session, "left", 1), {
+        ...many,
+        endHead: "oneMany",
+      }),
+      arrow(field(session, "right", 0), field(response, "right", 1), many),
+      arrow(field(item, "right", 0), field(response, "left", 2), many),
+    ],
+  };
+}
+
 export const TEMPLATES: readonly Template[] = [
   {
     id: "participant-flow",
@@ -498,5 +724,29 @@ export const TEMPLATES: readonly Template[] = [
     name: () => t("Logic model"),
     about: () => t("From inputs to impact"),
     draw: logicModel,
+  },
+  {
+    id: "lanes",
+    name: () => t("Procedure in lanes"),
+    about: () => t("Who does what, and when"),
+    draw: lanes,
+  },
+  {
+    id: "class-diagram",
+    name: () => t("Class diagram"),
+    about: () => t("Classes and relations, in UML"),
+    draw: classDiagram,
+  },
+  {
+    id: "sequence-diagram",
+    name: () => t("Sequence diagram"),
+    about: () => t("Messages in order, in UML"),
+    draw: sequenceDiagram,
+  },
+  {
+    id: "database-model",
+    name: () => t("Database model"),
+    about: () => t("Tables, keys and relations"),
+    draw: databaseModel,
   },
 ];

@@ -11,7 +11,9 @@ import {
   type KeyboardEvent,
 } from "react";
 import { showFonts } from "../fonts";
+import { nearestCell, wordsIn } from "../grid";
 import {
+  hasGrid,
   isPicture,
   isShape,
   textOf,
@@ -35,9 +37,10 @@ import { NoticeBar } from "./NoticeBar";
 import { Panel } from "./Panel";
 import { PictureMenu, pickPictures, type ProjectPictures } from "./PictureMenu";
 import { Sheet } from "./Sheet";
-import { DrawingStore, type Tool } from "./store";
+import { DrawingStore, mayStillTidy, type Tool } from "./store";
 import { Templates } from "./Templates";
 import { TextBox } from "./TextBox";
+import { TidyBar } from "./TidyBar";
 import { TOOL_KEYS, Tools, ZoomBar } from "./Tools";
 import { useViewport } from "./viewport";
 
@@ -230,7 +233,8 @@ export function DrawingEditor({
   const say = (item: Item | null) => {
     if (!item) return;
     const name = isShape(item) ? shapeName(item.kind) : t("Arrow");
-    const text = textOf(item.text).replaceAll("\n", " ");
+    const words = hasGrid(item) ? wordsIn(item) : textOf(item.text);
+    const text = words.replace(/[\n\t]+/g, " ");
     setSaid(text ? `${name}: ${text}` : name);
   };
 
@@ -322,6 +326,10 @@ export function DrawingEditor({
         commands.type(single.id, null, label);
         return true;
       case "Escape":
+        if (mayStillTidy(state)) {
+          commands.keepTidy();
+          return true;
+        }
         // Nothing left to let go of: Escape is for the window around the editor.
         if (tool === "select" && !selection.length) return false;
         if (tool !== "select") store.set({ tool: "select" });
@@ -343,6 +351,10 @@ export function DrawingEditor({
     // On a shape, a letter starts its text. Without one, it picks a tool.
     if (single) {
       commands.type(single.id, event.key, label);
+      return true;
+    }
+    if (name === "t" && shiftKey) {
+      commands.tidy();
       return true;
     }
     if (name === "i" && !shiftKey && !selection.length) {
@@ -444,14 +456,16 @@ export function DrawingEditor({
               copyFromMenu,
               pointer && !item ? at : undefined,
               askPicture,
+              item && hasGrid(item) ? nearestCell(item, at) : null,
             ),
           );
         }}
       >
         {typed && (
           <TextBox
-            key={`${typed.id} ${state.label}`}
+            key={`${typed.id} ${state.typings}`}
             item={typed}
+            cell={state.cell}
             label={state.label}
             shapes={shapesOf(drawing)}
             view={viewport.view}
@@ -480,6 +494,7 @@ export function DrawingEditor({
         {state.formula && (
           <FormulaField
             formula={state.formula}
+            cell={state.cell}
             drawing={drawing}
             viewport={viewport}
             commands={commands}
@@ -532,6 +547,11 @@ export function DrawingEditor({
       )}
       <NoticeBar notice={state.notice} onClose={commands.quiet} />
       <ZoomBar state={state} commands={commands} viewport={viewport} />
+      <TidyBar
+        state={state}
+        commands={commands}
+        onDone={() => stage.current?.focus({ preventScroll: true })}
+      />
       {selection.length > 0 && (
         <Panel
           state={state}

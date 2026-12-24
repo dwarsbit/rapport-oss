@@ -2,7 +2,8 @@ import { t } from "@scholarkit/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formulaOf, loadFormulas, placedPath } from "../formula";
 import { pathData } from "../geometry";
-import { isShape, MOST_TEX, type Box, type Drawing } from "../model";
+import { boxOfCell, type Cell } from "../grid";
+import { hasGrid, isShape, MOST_TEX, type Box, type Drawing } from "../model";
 import { boundsOf, drawnArrow, shapesOf } from "../scene";
 import type { Commands } from "./commands";
 import type { OpenFormula } from "./store";
@@ -76,12 +77,15 @@ const [GAP, EDGE] = [16, 8];
 /** Where a formula is written, below the shape that shows it. */
 export function FormulaField({
   formula: { id, tex },
+  cell,
   drawing,
   viewport: { view, size },
   commands,
   onDone,
 }: {
   formula: OpenFormula;
+  /** The cell it is in, in a shape with rows and columns. */
+  cell: Cell | null;
   drawing: Drawing;
   viewport: Viewport;
   commands: Commands;
@@ -128,9 +132,12 @@ export function FormulaField({
   const item = drawing.items.find((one) => one.id === id);
   if (!item) return null;
   const shapes = shapesOf(drawing);
-  const box: Box = isShape(item)
-    ? boundsOf(item, shapes)
-    : drawnArrow(item, shapes).label;
+  const box: Box =
+    hasGrid(item) && cell
+      ? boxOfCell(item, cell)
+      : isShape(item)
+        ? boundsOf(item, shapes)
+        : drawnArrow(item, shapes).label;
   const middle = (box.x + box.width / 2) * view.k + view.x;
   const [top, bottom] = [
     box.y * view.k + view.y,

@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
 import { unzlibSync } from "fflate";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { newShape, textOf, toJson, type Drawing } from "./model";
+import {
+  newShape,
+  textOf,
+  toJson,
+  type Drawing,
+  type ShapeKind,
+  type Turn,
+} from "./model";
 import { PALETTE } from "./paint";
 import { toPdf } from "./pdf";
 import { drawingIn, inDark, toSvg } from "./picture";
@@ -96,6 +103,19 @@ describe("a diagram's file", () => {
     expect(high!.y).toBeLessThan(x!.y);
   });
 
+  it("turns text along with its shape", async () => {
+    const box = { x: 0, y: 0, width: 40, height: 100 };
+    const said = async (turn: Turn, kind: ShapeKind = "chevron") => {
+      const shape = newShape(kind, box, { text: [{ text: "Up" }], turn });
+      return /<text[^>]*>/.exec(await toSvg({ items: [shape] }))![0];
+    };
+    // Its line goes through the middle, and the letters stand a little beside it.
+    expect(await said(90)).toMatch(/rotate\(90 15\.1 41\./);
+    expect(await said(270)).toMatch(/rotate\(270 24\.9 58\./);
+    for (const level of [await said(180), await said(90, "brace")])
+      expect(level).not.toContain("rotate");
+  });
+
   it("has a dark version with the same fonts", async () => {
     const svg = await toSvg(studyDesign());
     const dark = (await inDark(svg))!;
@@ -120,6 +140,32 @@ vi.mock("./png", async (original) => ({
     }),
   }),
 }));
+
+describe("rows and columns", () => {
+  const run = (text: string) => [{ text }];
+  const box = { x: 0, y: 0, width: 240, height: 60 };
+  const table = newShape("table", box);
+  const cells = [
+    [run("Age"), run("SD")],
+    [run("21.4"), []],
+  ];
+  const items = [{ ...table, grid: { ...table.grid!, cells } }];
+
+  it("have the text of every cell in a picture and a PDF", async () => {
+    const svg = await toSvg({ items });
+    for (const word of ["Age", "SD", "21.4"]) expect(svg).toContain(`>${word}<`);
+    expect(await toPdf({ items })).toBeInstanceOf(Uint8Array);
+  });
+
+  it("have lines around the headings only when you ask for it", async () => {
+    const lines = async (lines: "all" | "rows" | "head") => {
+      const [shape] = items;
+      const drawing = { items: [{ ...shape!, grid: { ...shape!.grid, lines } }] };
+      return (await toSvg(drawing)).match(/<path/g)!.length;
+    };
+    expect(await lines("all")).toBeGreaterThan(await lines("rows"));
+  });
+});
 
 describe("a PDF", () => {
   it("is as large as the drawing, and holds its text and fonts", async () => {

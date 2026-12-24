@@ -1,6 +1,8 @@
 import { boxAround } from "../geometry";
+import { wordsIn } from "../grid";
 import {
   fromJson,
+  hasGrid,
   isShape,
   newShape,
   textOf,
@@ -26,7 +28,7 @@ const alone = (drawing: Drawing, ids: Ids): Drawing => ({
 export function written(drawing: Drawing, ids: Ids): { html: string; text: string } {
   const part = alone(drawing, ids);
   const text = part.items
-    .flatMap((item) => textsOf(item).map(textOf))
+    .flatMap((item) => (hasGrid(item) ? [wordsIn(item)] : textsOf(item).map(textOf)))
     .filter(Boolean)
     .join("\n");
   const escape = (value: string) =>

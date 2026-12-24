@@ -20,16 +20,21 @@ import {
   Layers,
   List,
   ListOrdered,
+  ListTree,
   Minus,
   Network,
   PenLine,
   Play,
   Quote,
+  Sprout,
   SquareCheck,
   Superscript,
   Table,
+  Table2,
+  Tally5,
   Target,
   TextCursorInput,
+  Waypoints,
   Workflow,
 } from "lucide-react";
 import { msg, t } from "@scholarkit/i18n";
@@ -46,6 +51,19 @@ function requestFiles(kind: "image" | "file"): boolean {
 /** Asks the open editor for a new diagram, where the caret is. */
 function requestDiagram(): boolean {
   window.dispatchEvent(new CustomEvent("cursive:new-diagram"));
+  return true;
+}
+
+/** What the small apps make, by the name each gives its kinds. */
+export interface WorkRequest {
+  app: "automata" | "logic";
+  /** What to start with; without it the dialog shows everything there is to start with. */
+  kind?: "fa" | "pda" | "tm" | "grammar" | "lsystem" | "table" | "proof";
+}
+
+/** Asks the open editor for something new from Automata or Logic, where the caret is. */
+function requestWork(detail: WorkRequest): boolean {
+  window.dispatchEvent(new CustomEvent("cursive:new-work", { detail }));
   return true;
 }
 
@@ -69,6 +87,10 @@ export interface BlockItem {
   needsArguments?: boolean;
   /** The block only works in an app with the diagram editor. */
   needsDiagrams?: boolean;
+  /** The block only works in an app with the dialogs of Automata and Logic. */
+  needsWorks?: boolean;
+  /** The slash menu shows it only once someone types for it. */
+  onlyTyped?: boolean;
   isActive?: (editor: Editor) => boolean;
   run: (chain: ChainedCommands) => ChainedCommands;
 }
@@ -150,6 +172,79 @@ const TUTORIAL: Array<{
     description: t("Work that learners hand in"),
     keywords: ["homework", "submit", "task", "rubric"],
     glyph: ClipboardList,
+  },
+];
+
+/**
+ * What Automata and Logic can start with: typing one opens it right away. The first
+ * keyword is the command itself, so it works in every language.
+ */
+const WORKS: Array<
+  Required<WorkRequest> &
+    Pick<BlockItem, "id" | "title" | "description" | "keywords" | "glyph">
+> = [
+  {
+    id: "finite-automaton",
+    app: "automata",
+    kind: "fa",
+    title: t("Finite automaton"),
+    description: t("A DFA or NFA to test and convert"),
+    keywords: ["finite", "dfa", "nfa", "state", "machine", "regular"],
+    glyph: Waypoints,
+  },
+  {
+    id: "pushdown-automaton",
+    app: "automata",
+    kind: "pda",
+    title: t("Pushdown automaton"),
+    description: t("States with a stack"),
+    keywords: ["pushdown", "pda", "stack"],
+    glyph: Layers,
+  },
+  {
+    id: "turing-machine",
+    app: "automata",
+    kind: "tm",
+    title: t("Turing machine"),
+    description: t("One to five tapes to write on"),
+    keywords: ["turing", "tm", "tape"],
+    glyph: Tally5,
+  },
+  {
+    id: "grammar",
+    app: "automata",
+    kind: "grammar",
+    title: t("Grammar"),
+    description: t("Rules to parse words with"),
+    keywords: ["grammar", "parse", "tree", "cfg", "context-free", "syntax"],
+    glyph: ListTree,
+  },
+  {
+    id: "l-system",
+    app: "automata",
+    kind: "lsystem",
+    title: t("L-system"),
+    description: t("Rules that grow plants and curves"),
+    keywords: ["l-system", "lindenmayer", "fractal", "plant"],
+    glyph: Sprout,
+  },
+  {
+    id: "truth-table",
+    app: "logic",
+    kind: "table",
+    title: t("Truth table"),
+    description: t("For an argument or a formula"),
+    keywords: ["truth", "propositional", "tautology", "valid"],
+    glyph: Table2,
+  },
+  {
+    id: "proof",
+    app: "logic",
+    kind: "proof",
+    title: t("Proof"),
+    description: t("Natural deduction, line by line"),
+    keywords: ["proof", "fitch", "derivation", "deduction", "counterexample"],
+    glyph: ListTree,
   },
 ];
 
@@ -263,6 +358,41 @@ export const BLOCKS: BlockItem[] = [
     needsDiagrams: true,
     run: (chain) => chain.command(requestDiagram),
   },
+  {
+    id: "automata",
+    title: t("Automata"),
+    description: t("Automata, grammars and L-systems"),
+    keywords: ["automata", "automaton", "machine", "jflap"],
+    group: msg("Media"),
+    glyph: Waypoints,
+    opensField: true,
+    turnInto: false,
+    needsWorks: true,
+    run: (chain) => chain.command(() => requestWork({ app: "automata" })),
+  },
+  {
+    id: "logic",
+    title: t("Logic"),
+    description: t("Truth tables and proofs"),
+    keywords: ["logic", "argument", "formula", "valid"],
+    group: msg("Media"),
+    glyph: "⊢",
+    opensField: true,
+    turnInto: false,
+    needsWorks: true,
+    run: (chain) => chain.command(() => requestWork({ app: "logic" })),
+  },
+  ...WORKS.map(({ app, kind, keywords, ...block }): BlockItem => ({
+    ...block,
+    // Typing the app's own name lists what it makes under it.
+    keywords: [...keywords, app],
+    group: msg("Media"),
+    opensField: true,
+    turnInto: false,
+    needsWorks: true,
+    onlyTyped: true,
+    run: (chain) => chain.command(() => requestWork({ app, kind })),
+  })),
   {
     id: "file",
     title: t("File"),
@@ -450,7 +580,7 @@ export const BLOCKS: BlockItem[] = [
  */
 export function filterBlocks(query: string, blocks: BlockItem[] = BLOCKS): BlockItem[] {
   const q = query.trim().toLowerCase();
-  if (!q) return blocks;
+  if (!q) return blocks.filter((block) => !block.onlyTyped);
   const rank = (block: BlockItem): number => {
     const title = block.title.toLowerCase();
     if (title.startsWith(q)) return 0;
@@ -458,11 +588,17 @@ export function filterBlocks(query: string, blocks: BlockItem[] = BLOCKS): Block
     if (block.keywords.some((keyword) => keyword.startsWith(q))) return 2;
     return -1;
   };
-  return blocks
-    .map((block, index) => ({ block, index, rank: rank(block) }))
-    .filter((entry) => entry.rank >= 0)
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map((entry) => entry.block);
+  return (
+    blocks
+      .map((block, index) => ({ block, index, rank: rank(block) }))
+      .filter((entry) => entry.rank >= 0)
+      // One that the menu doesn't list comes after the ones people know from it.
+      .map((entry) =>
+        entry.block.onlyTyped ? { ...entry, rank: entry.rank + 0.5 } : entry,
+      )
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map((entry) => entry.block)
+  );
 }
 
 /** The block the caret is in, for the label on the "Turn into" button. */

@@ -11,13 +11,48 @@ import {
   writeFileSync,
   mkdirSync,
 } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 
 const CALLS = new Set(["t", "msg", "rich", "tn"]);
 
-/** Every .ts and .tsx file under `dir`, tests and catalogs left out, sorted. */
+/**
+ * An entry of a package and what it loads of its own package, sorted: an app that shows a part
+ * of a package needs the text of that part only.
+ */
+function filesFrom(entry) {
+  const found = new Set();
+  const visit = (path) => {
+    if (found.has(path)) return;
+    found.add(path);
+    const file = ts.createSourceFile(
+      path,
+      readFileSync(path, "utf8"),
+      ts.ScriptTarget.Latest,
+    );
+    for (const statement of file.statements) {
+      const from = literal(statement.moduleSpecifier);
+      const typesOnly =
+        statement.isTypeOnly ||
+        statement.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword;
+      if (!from?.startsWith(".") || typesOnly) continue;
+      const base = join(dirname(path), from.replace(/\.js$/, ""));
+      const next = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
+        .map((end) => base + end)
+        .find((one) => /\.tsx?$/.test(one) && existsSync(one));
+      if (next) visit(next);
+    }
+  };
+  visit(entry);
+  return [...found].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Every .ts and .tsx file under `dir`, tests and catalogs left out, sorted. Of a file instead of a
+ * folder: that file and those it loads.
+ */
 export function sourceFiles(dir) {
+  if (/\.tsx?$/.test(dir)) return filesFrom(dir);
   const out = [];
   const walk = (d) => {
     for (const entry of readdirSync(d, { withFileTypes: true }).sort((a, b) =>
@@ -76,7 +111,8 @@ export function messagesIn(source, fileName = "file.tsx") {
 
 /**
  * Every message under `srcDir` (a folder, or several: the app's own and those of
- * the shared packages it shows), first occurrence first.
+ * the shared packages it shows; or a file that a package is used through), first
+ * occurrence first.
  */
 export function collect(srcDir) {
   const messages = new Map();

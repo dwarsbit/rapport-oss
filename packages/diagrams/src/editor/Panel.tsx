@@ -15,11 +15,17 @@ import {
   Ban,
   Bold,
   ChevronDown,
+  Columns3,
   Crop,
   Group,
   Image,
   Italic,
+  PanelLeft,
+  PanelTop,
   Plus,
+  RotateCcw,
+  RotateCw,
+  Rows3,
   Subscript,
   Superscript,
   Ungroup,
@@ -27,11 +33,29 @@ import {
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import {
+  CLASS_KINDS,
+  classKind,
+  evened,
+  flipped,
+  growsBy,
+  keyOf,
+  KEYS,
+  withClassKind,
+  withHeadings,
+  withPart,
+  withTitle,
+  type Cell,
+  type ClassKind,
+  type Key,
+} from "../grid";
+import {
   ALIGNS,
   COLORS,
   FONTS,
+  hasGrid,
   HEADS,
   isArrow,
+  isMute,
   isPicture,
   isShape,
   LABEL_VIEWS,
@@ -40,20 +64,31 @@ import {
   MOST_DESCRIPTION,
   LINE_WIDTHS,
   ROUTES,
+  RULES,
+  type Align,
   textOf,
   type Arrow,
   type Color,
+  type Gridded,
   type Item,
   type OwnColor,
   type PictureShape,
   type Shape,
 } from "../model";
 import { paintOf } from "../paint";
-import { isGroup } from "./arrange";
+import { isGroup, mayTurn } from "./arrange";
 import { hasLook, type Commands, type TextLook } from "./commands";
+import {
+  DashIcon,
+  HeadIcon,
+  MaskIcon,
+  OrderIcon,
+  RouteIcon,
+  RulesIcon,
+  WidthIcon,
+} from "./icons";
 import { visibleLabels } from "../labels";
 import { hidesPart } from "./crop";
-import { DashIcon, HeadIcon, MaskIcon, OrderIcon, RouteIcon, WidthIcon } from "./icons";
 import {
   colorName,
   fontLabel,
@@ -61,6 +96,7 @@ import {
   maskName,
   MOD,
   routeName,
+  rulesName,
   SHIFT_MOD,
   styleLabel,
   viewName,
@@ -174,6 +210,7 @@ export function Panel({
     );
   return (
     <aside className="sk-figure-panel" aria-label={t("Options")}>
+      <GridSection shapes={selection} cell={state.cell} commands={commands} />
       {color}
       {arrows.length > 0 ? (
         <Section title={shapes.length ? t("Line") : t("Arrow")}>
@@ -183,12 +220,13 @@ export function Panel({
       ) : (
         lined.length > 0 && <Section title={t("Line")}>{lineRows}</Section>
       )}
-      {shapes.length > 0 ? (
+      {shapes.length > 0 && selection.every(isMute) ? null : shapes.length > 0 ? (
         <TextSection
           items={selection}
           shapes={shapes}
           commands={commands}
           typing={state.editing !== null}
+          cell={state.cell}
         />
       ) : (
         <LabelSection
@@ -228,6 +266,7 @@ export function Choice<T extends string | number>({
   value,
   name,
   icon,
+  typing = false,
   onPick,
 }: {
   label: string;
@@ -235,6 +274,8 @@ export function Choice<T extends string | number>({
   value: T | undefined;
   name: (option: T) => string;
   icon: (option: T) => ReactNode;
+  /** Whether the field that is typed in keeps the keyboard. */
+  typing?: boolean;
   onPick: (option: T) => void;
 }) {
   return (
@@ -244,6 +285,7 @@ export function Choice<T extends string | number>({
           key={option}
           label={name(option)}
           on={option === value}
+          {...keepsField(typing)}
           onClick={() => onPick(option)}
         >
           {icon(option)}
@@ -259,12 +301,14 @@ function Pick<T extends string | number>({
   value,
   options,
   name = String,
+  icon,
   onPick,
 }: {
   label: string;
   value: T | undefined;
   options: readonly T[];
   name?: (option: T) => string;
+  icon?: (option: T) => ReactNode;
   onPick: (option: T) => void;
 }) {
   return (
@@ -282,11 +326,15 @@ function Pick<T extends string | number>({
           entries: options.map((option) => ({
             label: name(option),
             checked: option === value,
+            ...(icon ? { icon: icon(option) } : {}),
             onSelect: () => onPick(option),
           })),
         });
       }}
     >
+      {value !== undefined && icon && (
+        <span className="sk-figure-shown">{icon(value)}</span>
+      )}
       {value === undefined ? "–" : name(value)}
       <ChevronDown aria-hidden />
     </button>
@@ -603,6 +651,212 @@ function ColorField({
   );
 }
 
+/* ---------- Rows and columns ---------- */
+
+const keyName = (key: Key) => (key === "" ? t("None") : key);
+const classKindName = (kind: ClassKind) =>
+  kind === "class"
+    ? t("Class")
+    : kind === "abstract"
+      ? t("Abstract class")
+      : kind === "interface"
+        ? t("Interface")
+        : t("Enumeration");
+
+/** What only a table, lanes, a class or a database's table has. */
+function GridSection({
+  shapes: items,
+  cell,
+  commands,
+}: {
+  shapes: readonly Item[];
+  cell: Cell | null;
+  commands: Commands;
+}) {
+  const shapes = items.filter(hasGrid);
+  const [only] = shapes;
+  const kind = common(items, (item) => item.kind);
+  if (!only || !kind) return null;
+  const { regrid } = commands;
+  const toggle = (
+    label: string,
+    on: boolean | undefined,
+    change: (shape: Gridded, on: boolean) => Gridded,
+  ) => ({ label, on, onClick: () => regrid((shape) => change(shape, !on)) });
+  switch (kind) {
+    case "table":
+      return (
+        <Section title={t("Table")}>
+          <Row label={t("Headings")}>
+            <div className="sk-figure-choice" role="group" aria-label={t("Headings")}>
+              <IconButton
+                {...toggle(
+                  t("In the first row"),
+                  common(shapes, ({ grid }) => grid.head),
+                  (shape, on) => withHeadings(shape, "head", on),
+                )}
+              >
+                <PanelTop />
+              </IconButton>
+              <IconButton
+                {...toggle(
+                  t("In the first column"),
+                  common(shapes, ({ grid }) => grid.side),
+                  (shape, on) => withHeadings(shape, "side", on),
+                )}
+              >
+                <PanelLeft />
+              </IconButton>
+            </div>
+          </Row>
+          <Row label={t("Lines")}>
+            <Choice
+              label={t("Lines")}
+              options={RULES}
+              value={common(shapes, ({ grid }) => grid.lines)}
+              name={rulesName}
+              icon={(lines) => <RulesIcon lines={lines} />}
+              onPick={(lines) =>
+                regrid((shape) => ({ ...shape, grid: { ...shape.grid, lines } }))
+              }
+            />
+          </Row>
+          <Row label={t("Columns")}>
+            <button
+              type="button"
+              className="sk-figure-pick is-plain"
+              onClick={() => regrid(evened)}
+            >
+              {t("Same width")}
+            </button>
+          </Row>
+        </Section>
+      );
+    case "lanes":
+      return (
+        <Section title={t("Lanes")}>
+          <Row label={t("Direction")}>
+            <Choice
+              label={t("Direction")}
+              options={["across", "down"]}
+              value={common(shapes, ({ grid }) => (grid.side ? "across" : "down"))}
+              name={(way) => (way === "across" ? t("Across") : t("Down"))}
+              icon={(way) => (way === "across" ? <Rows3 /> : <Columns3 />)}
+              onPick={(way) =>
+                regrid((shape) =>
+                  shape.grid.side === (way === "across") ? shape : flipped(shape),
+                )
+              }
+            />
+          </Row>
+          <Row label={t("Show")}>
+            <Toggles
+              all={[
+                toggle(
+                  t("Title"),
+                  common(shapes, ({ grid }) => grid.title > 0),
+                  withTitle,
+                ),
+              ]}
+            />
+          </Row>
+          {shapes.length === 1 && (
+            <Row label={t("Add")}>
+              <button
+                type="button"
+                className="sk-figure-pick is-plain"
+                onClick={() => commands.grow(only.id, growsBy(only))}
+              >
+                {t("Lane")}
+              </button>
+            </Row>
+          )}
+        </Section>
+      );
+    case "class":
+      return (
+        <Section title={t("Class")}>
+          <Row label={t("Kind")}>
+            <Pick
+              label={t("Kind")}
+              value={common(shapes, classKind)}
+              options={CLASS_KINDS}
+              name={classKindName}
+              onPick={(next) => regrid((shape) => withClassKind(shape, next))}
+            />
+          </Row>
+          <Row label={t("Show")}>
+            <Toggles
+              all={[t("Attributes"), t("Methods")].map((label, part) =>
+                toggle(
+                  label,
+                  common(shapes, ({ grid }) => grid.rows[part]! > 0),
+                  (shape, on) => withPart(shape, part, on),
+                ),
+              )}
+            />
+          </Row>
+        </Section>
+      );
+    case "entity":
+      if (shapes.length !== 1 || !cell || cell.row < 0) return null;
+      return (
+        <Section title={t("Field")}>
+          <Row label={t("Key")}>
+            <div
+              className="sk-figure-choice is-words"
+              role="group"
+              aria-label={t("Key")}
+            >
+              {KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="sk-figure-tool"
+                  aria-pressed={keyOf(only, cell.row) === key}
+                  title={
+                    key === "PK"
+                      ? t("Primary key")
+                      : key === "FK"
+                        ? t("Foreign key")
+                        : undefined
+                  }
+                  {...keepsField(true)}
+                  onClick={() => commands.key(key)}
+                >
+                  {keyName(key)}
+                </button>
+              ))}
+            </div>
+          </Row>
+        </Section>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Parts that are shown or not. */
+const Toggles = ({
+  all,
+}: {
+  all: readonly { label: string; on: boolean | undefined; onClick: () => void }[];
+}) => (
+  <span className="sk-figure-inserts">
+    {all.map(({ label, on, onClick }) => (
+      <button
+        key={label}
+        type="button"
+        className="sk-figure-pick is-plain"
+        aria-pressed={on ?? "mixed"}
+        onClick={onClick}
+      >
+        {label}
+      </button>
+    ))}
+  </span>
+);
+
 /* ---------- Text ---------- */
 
 const TEXT_SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64];
@@ -619,6 +873,7 @@ function TextSection({
   label = null,
   commands,
   typing,
+  cell = null,
 }: {
   items: readonly Item[];
   /** The ones whose text has a side to go to. */
@@ -627,6 +882,8 @@ function TextSection({
   label?: number | null;
   commands: Commands;
   typing: boolean;
+  /** The cell that is typed in. */
+  cell?: Cell | null;
 }) {
   const { style } = commands;
   const size = common(items, (item) => item.size);
@@ -651,7 +908,10 @@ function TextSection({
       </Row>
       <LooksRow items={items} label={label} commands={commands} typing={typing} />
       <SignsRow items={items} commands={commands} typing={typing} />
-      {shapes.length > 0 && <AlignRow shapes={shapes} commands={commands} />}
+      {/* The names of lanes are always in the middle. */}
+      {!shapes.every(({ kind }) => kind === "lanes") && (
+        <AlignRow shapes={shapes} commands={commands} typing={typing} cell={cell} />
+      )}
     </Section>
   );
 }
@@ -659,15 +919,30 @@ function TextSection({
 const AlignRow = ({
   shapes,
   commands,
+  typing = false,
+  cell = null,
 }: {
   shapes: readonly Shape[];
   commands: Commands;
+  typing?: boolean;
+  /** The cell that is typed in: its column is the one that is aligned. */
+  cell?: Cell | null;
 }) => (
   <Row label={t("Align")}>
     <Choice
       label={t("Align text")}
       options={ALIGNS}
-      value={common(shapes, (shape) => shape.align)}
+      typing={typing}
+      value={common(
+        shapes.flatMap((shape): readonly Align[] =>
+          !hasGrid(shape)
+            ? [shape.align]
+            : cell
+              ? shape.grid.aligns.slice(cell.column, cell.column + 1)
+              : shape.grid.aligns,
+        ),
+        (align) => align,
+      )}
       name={(align) =>
         align === "left" ? t("Left") : align === "center" ? t("Center") : t("Right")
       }
@@ -742,7 +1017,8 @@ function SignsRow({
   typing: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  if (items.length !== 1) return null;
+  // In a table they go where someone types.
+  if (items.length !== 1 || (!typing && items.some(hasGrid))) return null;
   const insert = (sign: string) => {
     if (typing || document.activeElement?.matches(".sk-figure-input, .sk-figure-tex"))
       document.execCommand("insertText", false, sign);
@@ -823,7 +1099,7 @@ function ArrowRows({
       </Row>
       {ends.map(([end, label]) => (
         <Row key={end} label={label}>
-          <Choice
+          <Pick
             label={label}
             options={HEADS}
             value={common(arrows, (arrow) => arrow[end])}
@@ -989,6 +1265,18 @@ function ArrangeSection({
               onClick={() => commands.spread("y")}
             >
               <AlignVerticalSpaceAround />
+            </IconButton>
+          </div>
+        </Row>
+      )}
+      {shapes.some(mayTurn) && (
+        <Row label={t("Turn")}>
+          <div className="sk-figure-choice" role="group" aria-label={t("Turn")}>
+            <IconButton label={t("Turn left")} onClick={() => commands.turn(true)}>
+              <RotateCcw />
+            </IconButton>
+            <IconButton label={t("Turn right")} onClick={() => commands.turn()}>
+              <RotateCw />
             </IconButton>
           </div>
         </Row>

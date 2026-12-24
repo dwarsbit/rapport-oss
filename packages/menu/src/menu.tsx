@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 
@@ -23,6 +24,8 @@ export type MenuItem =
       checked?: boolean;
       /** A key hint at the end of the row, such as "Ctrl+C". */
       shortcut?: string;
+      /** What the item gives, drawn: for a choice that is easier to see than to read. */
+      icon?: ReactNode;
       /** In bold: what the menu was opened for, such as a correction. */
       strong?: boolean;
     }
@@ -292,6 +295,11 @@ function MenuList({
                   {entry.checked ? <CheckIcon /> : null}
                 </span>
               )}
+              {entry.icon ? (
+                <span className="sk-menu-icon" aria-hidden>
+                  {entry.icon}
+                </span>
+              ) : null}
               <span className="sk-menu-label">{entry.label}</span>
               {entry.shortcut && !entry.items ? (
                 <span className="sk-menu-shortcut" aria-hidden>

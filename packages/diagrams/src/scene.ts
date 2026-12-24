@@ -3,18 +3,24 @@ import {
   distance,
   grown,
   holds,
+  middle,
   pathOf,
   polygon,
+  turned,
+  turnedPath,
   type Path,
   type Piece,
 } from "./geometry";
 import {
+  hasGrid,
+  holdsItems,
   isArrow,
   isPicture,
   isShape,
   type Arrow,
   type Box,
   type Drawing,
+  type Gridded,
   type Head,
   type Item,
   type Picture,
@@ -28,13 +34,25 @@ import { labelsOf, paperOf, roomOfLabels } from "./labels";
 import { paintOf } from "./paint";
 import {
   between,
+  headLength,
   boxOfPieces,
   lengthOfAll,
   pointAt,
   routed,
   type Routed,
 } from "./route";
-import { CORNER, ellipsePath, outlineOfShape, roundedPath, textIn } from "./shapes";
+import { cellsOf, isHeading, linesOf, placedCell, type Cell } from "./grid";
+import {
+  CORNER,
+  CORNERS,
+  ellipsePath,
+  LIFE,
+  outline,
+  roundedPath,
+  roundedTop,
+  textIn,
+  wordsBox,
+} from "./shapes";
 import { layOut, lineHeight, sizeOf, SMALL, type Line } from "./text";
 
 /**
@@ -52,6 +70,8 @@ export type Mark =
       dash: readonly number[];
       /** It is a formula in this text. */
       written?: Part;
+      /** The cell that text is in, for a shape with rows and columns. */
+      cell?: Cell;
     }
   | {
       is: "text";
@@ -61,6 +81,10 @@ export type Mark =
       align: Shape["align"];
       size: number;
       ink: string;
+      /** Its line goes down or up instead of to the right: it is turned around `at`. */
+      turn?: 90 | 270;
+      /** The cell it is in, for a shape with rows and columns. */
+      cell?: Cell;
       of: Part;
     };
 
@@ -99,9 +123,9 @@ function textMarks(
   size: number,
   ink: string,
   of: Part = "text",
-): Mark[] {
+): WordMark[] {
   let top = box.y;
-  return lines.flatMap((line): Mark[] => {
+  return lines.flatMap((line): WordMark[] => {
     const y = top + line.base;
     top += line.height;
     if (!line.pieces.length) return [];
@@ -112,7 +136,7 @@ function textMarks(
     // Small letters stand at another height, and a formula is an outline: each piece gets its own
     // place.
     let from = x;
-    return line.pieces.map((piece): Mark => {
+    return line.pieces.map((piece): WordMark => {
       const { small, formula, width } = piece;
       const at = { x: from, y: small ? y - SMALL[small] * size : y };
       from += width;
@@ -137,6 +161,117 @@ function textMarks(
       };
     });
   });
+}
+
+/** What text is made of: words, and the paths of formulas. */
+type WordMark = Exclude<Mark, PictureMark>;
+
+/** Marks turned around a point. */
+const turnedMarks = (marks: WordMark[], around: Point, turn: 90 | 270): WordMark[] =>
+  marks.map((mark) =>
+    mark.is === "path"
+      ? { ...mark, path: turnedPath(mark.path, around, turn) }
+      : { ...mark, at: turned(mark.at, around, turn), turn },
+  );
+
+/** A shape you see the sheet through when it is white, so what is in it isn't hidden. */
+export const showsSheet = ({ kind, color }: Shape): boolean =>
+  holdsItems({ kind }) && color === "white";
+
+/** Shapes with rows and columns: headings in the shape's color, the rest as white as the sheet. */
+function gridMarks(shape: Gridded, dark: boolean): Mark[] {
+  const { kind, x, y, width, height, grid, size, color, lineWidth } = shape;
+  const { fill, line, ink } = paintOf(color, dark);
+  const plain = paintOf("white", dark);
+  const { across, down } = linesOf(shape);
+  const [top, end] = [down[0]!, x + width];
+  const dash = dashes(shape.lineStyle, lineWidth);
+  const { edge } = outline(shape);
+  const marks: Mark[] = [];
+  const area = (path: Path, color: string | null) => {
+    if (color)
+      marks.push({ is: "path", path, fill: color, line: null, width: 0, dash: [] });
+  };
+  const rule = (from: Point, to: Point, thick = false) => {
+    if (!lineWidth) return;
+    marks.push({
+      is: "path",
+      path: [
+        ["M", from.x, from.y],
+        ["L", to.x, to.y],
+      ],
+      fill: null,
+      line,
+      width: thick ? lineWidth : Math.min(lineWidth, Math.max(0.75, lineWidth * 0.66)),
+      dash: thick ? dash : [],
+    });
+  };
+  const level = (at: number, thick = false) =>
+    rule({ x, y: at }, { x: end, y: at }, thick);
+
+  // Lanes are drawn in: you see the sheet through them.
+  area(edge, fill && kind !== "lanes" ? plain.fill : null);
+  // White on white wouldn't show what is a heading.
+  const strong = color === "white" ? paintOf("gray", dark).fill : fill;
+  const heading = (box: Box) => {
+    const { x, y, width, height } = box;
+    area(
+      kind === "entity" && box.y === shape.y
+        ? roundedTop(box, CORNERS)
+        : polygon([
+            [x, y],
+            [x + width, y],
+            [x + width, y + height],
+            [x, y + height],
+          ]),
+      strong,
+    );
+  };
+  if (grid.title) heading({ x, y, width, height: grid.title });
+  if (grid.head) heading({ x, y: top, width, height: grid.rows[0]! });
+  if (grid.side) {
+    const from = grid.head ? down[1]! : top;
+    heading({ x, y: from, width: grid.columns[0]!, height: y + height - from });
+  }
+
+  // Only the lines around the headings: the way journals set a table.
+  const open = kind === "table" && grid.lines === "head";
+  if (kind === "table" || kind === "lanes" || kind === "class")
+    if (!open)
+      grid.rows.forEach((high, row) => {
+        if (row && high && !(row === 1 && grid.head)) level(down[row]!);
+      });
+  if (kind === "lanes" || (kind === "table" && grid.lines === "all"))
+    across.slice(1, -1).forEach((at) => {
+      rule({ x: at, y: top }, { x: at, y: y + height });
+    });
+  if (grid.title && down.at(-1)! > top) level(top, true);
+  if (grid.head && grid.rows.length > 1) level(down[1]!, true);
+
+  for (const cell of cellsOf(shape)) {
+    const { lines, box, align, turn, around } = placedCell(shape, cell);
+    const words = textMarks(
+      lines,
+      box,
+      align,
+      size,
+      isHeading(shape, cell) ? ink : plain.ink,
+    );
+    marks.push(
+      ...(turn ? turnedMarks(words, around, turn) : words).map((mark) => ({
+        ...mark,
+        cell,
+      })),
+    );
+  }
+  if (!lineWidth) return marks;
+  if (open) {
+    level(y, true);
+    level(y + height, true);
+    // The edge goes last, over the headings.
+  } else
+    marks.push({ is: "path", path: edge, fill: null, line, width: lineWidth, dash });
+  return marks;
 }
 
 /** What is around a picture and on it: its letter, and its labels with their lines. */
@@ -202,10 +337,12 @@ function labelMarks(shape: PictureShape, dark: boolean): Mark[] {
 }
 
 export function shapeMarks(shape: Shape, dark = false): Mark[] {
-  const { kind, lineWidth: width, lineStyle, size, align } = shape;
+  if (hasGrid(shape)) return gridMarks(shape, dark);
+  const { kind, lineWidth: width, lineStyle, size } = shape;
   const { fill, line, ink } = paintOf(shape.color, dark);
   const dash = dashes(lineStyle, width);
-  const { edge, extra, open } = outlineOfShape(shape);
+  const { edge, extra, open } = outline(shape);
+  const plain = { is: "path", fill: null, line: null, width: 0, dash: [] } as const;
   const marks: Mark[] = [];
   if (isPicture(shape)) {
     marks.push({
@@ -222,8 +359,14 @@ export function shapeMarks(shape: Shape, dark = false): Mark[] {
     marks.push({
       is: "path",
       path: edge,
-      // A white frame shows the sheet, so what is in it isn't hidden.
-      fill: open || (kind === "frame" && shape.color === "white") ? null : fill,
+      fill:
+        kind === "start" || kind === "bar"
+          ? line
+          : kind === "end"
+            ? paintOf("white", dark).fill
+            : open || showsSheet(shape)
+              ? null
+              : fill,
       line: width ? line : null,
       width,
       dash,
@@ -231,7 +374,26 @@ export function shapeMarks(shape: Shape, dark = false): Mark[] {
     if (extra && width)
       marks.push({ is: "path", path: extra, fill: null, line, width, dash });
   }
-  const { lines, box } = textIn(shape);
+  if (kind === "end") {
+    const inner = grown(shape, -Math.min(shape.width, shape.height) * 0.22);
+    marks.push({ ...plain, path: ellipsePath(inner), fill: line });
+  }
+  if (kind === "lifeline" && width) {
+    const x = shape.x + shape.width / 2;
+    const thin = Math.min(width, 1.25);
+    marks.push({
+      is: "path",
+      path: [
+        ["M", x, shape.y + LIFE],
+        ["L", x, shape.y + shape.height],
+      ],
+      fill: null,
+      line,
+      width: thin,
+      dash: dashes("dashed", thin),
+    });
+  }
+  const { lines, box, align, turn } = textIn(shape);
   const color =
     kind === "text" && shape.color !== "white"
       ? line
@@ -239,69 +401,100 @@ export function shapeMarks(shape: Shape, dark = false): Mark[] {
         kind === "picture"
         ? paintOf("white", dark).ink
         : ink;
-  marks.push(...textMarks(lines, box, kind === "brace" ? "right" : align, size, color));
+  const words = textMarks(lines, box, align, size, color);
+  marks.push(...(turn ? turnedMarks(words, middle(shape), turn) : words));
   return marks;
 }
 
 /* ---------- Arrows ---------- */
 
-const headLength = (head: Head, width: number) =>
-  head === "filled" ? 6 + width * 2.6 : head === "open" ? 5 + width * 2.4 : 0;
+/** How many of a thing there are: a line for one, a ring for none, a foot for many. */
+const COUNTS: Partial<Record<Head, { many: boolean; none: boolean }>> = {
+  one: { many: false, none: false },
+  zeroOne: { many: false, none: true },
+  oneMany: { many: true, none: false },
+  zeroMany: { many: true, none: true },
+};
+
+/** Heads with an inside: the line stops in them, else its own end would stick out past the tip. */
+const isSolid = (head: Head) =>
+  head === "filled" ||
+  head === "triangle" ||
+  head === "diamond" ||
+  head === "diamondOpen";
 
 function headMarks(
   head: Head,
   tip: Point,
   back: Point,
   line: string,
+  /** The color of the sheet, for a head that is hollow. */
+  paper: string | null,
   width: number,
 ): Mark[] {
   if (head === "none") return [];
-  if (head === "dot") {
-    const r = 2 + width * 1.2;
-    const box = { x: tip.x - r, y: tip.y - r, width: 2 * r, height: 2 * r };
-    return [
-      {
-        is: "path",
-        path: ellipsePath(box),
-        fill: line,
-        line: null,
-        width: 0,
-        dash: [],
-      },
-    ];
-  }
+  const filled = { is: "path", fill: line, line: null, width: 0, dash: [] } as const;
+  const lined = { is: "path", fill: null, line, width, dash: [] } as const;
+  const ring = ({ x, y }: Point, r: number) =>
+    ellipsePath({ x: x - r, y: y - r, width: 2 * r, height: 2 * r });
+  if (head === "dot") return [{ ...filled, path: ring(tip, 2 + width * 1.2) }];
+
   const length = headLength(head, width);
   const away = distance(tip, back) || 1;
   const [ux, uy] = [(back.x - tip.x) / away, (back.y - tip.y) / away];
-  const half = length * (head === "filled" ? 0.42 : 0.5);
   const at = (along: number, side: number) =>
     [tip.x + ux * along - uy * side, tip.y + uy * along + ux * side] as const;
-  if (head === "filled")
-    return [
-      {
-        is: "path",
-        path: polygon([at(0, 0), at(length, half), at(length, -half)]),
-        fill: line,
-        line: null,
-        width: 0,
-        dash: [],
-      },
+  const wedge = (half: number) =>
+    polygon([at(0, 0), at(length, half), at(length, -half)]);
+  const count = COUNTS[head];
+  if (count) {
+    const by = length / 21.5;
+    const across = (along: number): Path => [
+      ["M", ...at(along * by, 6.5 * by)],
+      ["L", ...at(along * by, -6.5 * by)],
     ];
-  const [one, two] = [at(length, half), at(length, -half)];
-  return [
-    {
-      is: "path",
-      path: [
-        ["M", ...one],
-        ["L", tip.x, tip.y],
-        ["L", ...two],
-      ],
-      fill: null,
-      line,
-      width,
-      dash: [],
-    },
-  ];
+    const { many, none } = count;
+    const near: Path = many
+      ? [
+          ["M", ...at(0, 7 * by)],
+          ["L", ...at(12 * by, 0)],
+          ["L", ...at(0, -7 * by)],
+        ]
+      : across(8);
+    const [x, y] = at((many ? 16.5 : 14) * by, 0);
+    return [
+      { ...lined, path: none ? near : [...near, ...across(many ? 16 : 13)] },
+      ...(none ? [{ ...lined, path: ring({ x, y }, 4.5 * by), fill: paper }] : []),
+    ];
+  }
+  switch (head) {
+    case "filled":
+      return [{ ...filled, path: wedge(length * 0.42) }];
+    case "triangle":
+      return [{ ...lined, path: wedge(length * 0.5), fill: paper }];
+    case "diamond":
+    case "diamondOpen": {
+      const half = [length / 2, length * 0.3] as const;
+      return [
+        {
+          ...lined,
+          path: polygon([at(0, 0), at(...half), at(length, 0), at(half[0], -half[1])]),
+          fill: head === "diamond" ? line : paper,
+        },
+      ];
+    }
+    default:
+      return [
+        {
+          ...lined,
+          path: [
+            ["M", ...at(length, length * 0.5)],
+            ["L", tip.x, tip.y],
+            ["L", ...at(length, -length * 0.5)],
+          ],
+        },
+      ];
+  }
 }
 
 export interface DrawnArrow extends Routed {
@@ -323,10 +516,8 @@ export function drawnArrow(
   dark = false,
 ): DrawnArrow {
   const route = routed(arrow, shapes);
-  const { line, ink } = {
-    line: paintOf(arrow.color, dark).line,
-    ink: paintOf("white", dark).ink,
-  };
+  const { line } = paintOf(arrow.color, dark);
+  const { ink, fill: paper } = paintOf("white", dark);
   const { lineWidth: width, size } = arrow;
   const whole = lengthOfAll(route.pieces);
   const idOf = (end: Arrow["from"]) => ("shape" in end ? end.shape : null);
@@ -347,8 +538,7 @@ export function drawnArrow(
 
   const room = length / 2;
   const back = (head: Head) => Math.min(room, headLength(head, width) || 4);
-  // The line stops inside a filled head: its own end would stick out past the tip.
-  const stop = (head: Head) => (head === "filled" ? back(head) * 0.8 : 0);
+  const stop = (head: Head) => (isSolid(head) ? back(head) * 0.8 : 0);
   const [first, last] = [stop(arrow.startHead), length - stop(arrow.endHead)];
 
   const lines = arrow.text.length
@@ -382,6 +572,7 @@ export function drawnArrow(
       pieces[0]!.from,
       pointAt(pieces, back(arrow.startHead)),
       line,
+      paper,
       width,
     ),
     ...headMarks(
@@ -389,6 +580,7 @@ export function drawnArrow(
       pieces.at(-1)!.to,
       pointAt(pieces, length - back(arrow.endHead)),
       line,
+      paper,
       width,
     ),
     ...textMarks(lines, grown(label, -LABEL_ROOM), "center", size, ink),
@@ -425,28 +617,18 @@ export function boundsOf(item: Item, shapes: ReadonlyMap<string, Shape>): Box {
     const drawn = drawnArrow(item, shapes);
     const line = grown(boxOfPieces(drawn.pieces), item.lineWidth / 2);
     const heads = drawn.marks.flatMap((mark) =>
-      mark.is === "path" && mark.fill
-        ? [boxOfPath(mark.path)]
-        : mark.is === "path" && mark.line
-          ? [grown(boxOfPath(mark.path), mark.width / 2)]
-          : [],
+      mark.is === "path" && (mark.fill || mark.line)
+        ? [grown(boxOfPath(mark.path), mark.line ? mark.width / 2 : 0)]
+        : [],
     );
     return boxAround([line, ...heads, ...(item.text.length ? [drawn.label] : [])])!;
   }
-  const { lines, box } = textIn(item);
-  const wide = sizeOf(lines);
-  const free = box.width - wide.width;
-  const align = item.kind === "brace" ? "right" : item.align;
-  const text = {
-    x: box.x + (align === "left" ? 0 : align === "right" ? free : free / 2),
-    y: box.y,
-    ...wide,
-  };
+  const words = wordsBox(item);
   const { x, y, width, height } = item;
   const own = { x, y, width, height };
   return boxAround([
     item.kind === "text" ? own : grown(own, item.lineWidth / 2),
-    ...(lines.length ? [text] : []),
+    ...(words ? [words] : []),
     ...(isPicture(item) ? roomOfLabels(item) : []),
   ])!;
 }

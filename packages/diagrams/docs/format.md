@@ -19,26 +19,26 @@ A diagram is an SVG file whose name ends in `.figure.svg`. Any program that show
 
 | Field     | What it holds                                 |
 | --------- | --------------------------------------------- |
-| `version` | `1`, `2` or `3`                               |
+| `version` | `1`, `2`, `3` or `4`                          |
 | `items`   | Shapes and arrows, the ones at the back first |
 
-A writer gives the lowest version that has everything in the drawing, so older apps keep opening what they can show. Version 2 added small letters and formulas in a text, and version 3 added pictures. A reader refuses a `version` higher than the ones it knows. It leaves out items and fields that aren't as described here, and gives a missing field its usual value. A writer leaves out fields that have their usual value.
+A writer gives the lowest version that has everything in the drawing, so older apps keep opening what they can show. Version 2 added small letters and formulas in a text, and version 3 added pictures. Version 4 added the kinds of shapes and line ends that say so below, `turn`, and shapes with rows and columns. A reader refuses a `version` higher than the ones it knows. It leaves out items and fields that aren't as described here, and gives a missing field its usual value. A writer leaves out fields that have their usual value.
 
 Places and sizes are in pixels of 1/96 inch, `y` going down, rounded to two decimals. The parts of a side or a line (`at`, `labelAt`) have four.
 
 ### Every item
 
-| Field       | What it holds                                                                                                                         | Usual value                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `id`        | 1 to 64 letters, digits, `-` or `_`, its own in the drawing                                                                           | needed                        |
-| `kind`      | A kind of shape, or `arrow`                                                                                                           | needed                        |
-| `color`     | `white`, `gray`, `petrol`, `ochre`, `rust`, `plum`, `moss`, `slate`, `raspberry`, or `{"fill": "#rrggbb" or null, "line": "#rrggbb"}` | `white`                       |
-| `lineWidth` | 0 to 20                                                                                                                               | `1.5`                         |
-| `lineStyle` | `solid`, `dashed` or `dotted`                                                                                                         | `solid`, for a frame `dashed` |
-| `text`      | A string, or a list of strings and [pieces with a style](#text). `\n` starts a new line                                               | none                          |
-| `font`      | `sans`, `serif` or `mono`                                                                                                             | `sans`                        |
-| `size`      | 6 to 200                                                                                                                              | `14`, for an arrow `13`       |
-| `groups`    | The ids of the groups it is in, the innermost first                                                                                   | none                          |
+| Field       | What it holds                                                                                                                         | Usual value                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `id`        | 1 to 64 letters, digits, `-` or `_`, its own in the drawing                                                                           | needed                                        |
+| `kind`      | A kind of shape, or `arrow`                                                                                                           | needed                                        |
+| `color`     | `white`, `gray`, `petrol`, `ochre`, `rust`, `plum`, `moss`, `slate`, `raspberry`, or `{"fill": "#rrggbb" or null, "line": "#rrggbb"}` | `white`                                       |
+| `lineWidth` | 0 to 20                                                                                                                               | `1.5`                                         |
+| `lineStyle` | `solid`, `dashed` or `dotted`                                                                                                         | `solid`, for a frame `dashed`                 |
+| `text`      | A string, or a list of strings and [pieces with a style](#text). `\n` starts a new line                                               | none                                          |
+| `font`      | `sans`, `serif` or `mono`                                                                                                             | `sans`                                        |
+| `size`      | 6 to 200                                                                                                                              | `14`, for an arrow and a shape with rows `13` |
+| `groups`    | The ids of the groups it is in, the innermost first                                                                                   | none                                          |
 
 A named color has a light and a dark version. An own color looks the same in both.
 
@@ -57,12 +57,50 @@ A formula is `{"formula": "\\bar{x}_1"}`: up to 1000 characters of LaTeX for mat
 
 ### Shapes
 
-| Field                       | What it holds                                                                                                                                               | Usual value                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `kind`                      | `rectangle`, `rounded`, `pill`, `ellipse`, `diamond`, `triangle`, `parallelogram`, `hexagon`, `cylinder`, `document`, `brace`, `frame`, `text` or `picture` | needed                                 |
-| `x`, `y`, `width`, `height` | Its box                                                                                                                                                     | needed                                 |
-| `align`                     | `left`, `center` or `right`                                                                                                                                 | `center`, for a frame or a text `left` |
-| `wraps`                     | `true` for a text that keeps its width                                                                                                                      | `false`                                |
+| Field                       | What it holds                                                                                                   | Usual value                                               |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `kind`                      | One of [the kinds](#kinds-of-shapes)                                                                            | needed                                                    |
+| `x`, `y`, `width`, `height` | Its box                                                                                                         | needed                                                    |
+| `align`                     | `left`, `center` or `right`                                                                                     | `center`, for a frame, a text, a note or a package `left` |
+| `wraps`                     | `true` for a text that keeps its width                                                                          | `false`                                                   |
+| `grid`                      | The [rows and columns](#rows-and-columns) of a `table`, `lanes`, a `class` or an `entity`. Needs version 4      | empty ones                                                |
+| `turn`                      | `90`, `180` or `270`: how far it is turned, clockwise. Its box is the one it has after turning. Needs version 4 | none                                                      |
+
+Text turns along with its shape, but isn't upside down after half a turn, and the text beside a brace stays level. A `frame`, `picture`, `actor`, `lifeline`, `start`, `end` or `bar` has no `turn`, and neither has a shape with rows.
+
+#### Kinds of shapes
+
+| Kinds                                                                                                                                          | Since version |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `rectangle`, `rounded`, `pill`, `ellipse`, `diamond`, `triangle`, `parallelogram`, `hexagon`, `cylinder`, `document`, `brace`, `frame`, `text` | 1             |
+| [`picture`](#pictures)                                                                                                                         | 3             |
+| `trapezoid`, `cube`, `cloud`, `callout`, `chevron`, `blockArrow`, `subprocess`, `manualInput`                                                  | 4             |
+| For UML: `note`, `package`, `component`, `actor`, `lifeline`, `start`, `end`, `bar`                                                            | 4             |
+| [With rows and columns](#rows-and-columns): `table`, `lanes`, `class`, `entity`                                                                | 4             |
+
+- A `lifeline` is a box of 40 high with a line down from it. An arrow's end on its `left` or `right` is on that line, `at` counting from the top of the box to the end of the line. Which of the two it is follows from where the other end is.
+- A `start`, an `end` and a `bar` have no text.
+
+### Rows and columns
+
+A `table`, `lanes`, a `class` (for UML) and an `entity` (a table of a database) have a `grid`:
+
+| Field     | What it holds                                                                                                  | Usual value |
+| --------- | -------------------------------------------------------------------------------------------------------------- | ----------- |
+| `columns` | How wide each column is, from the left                                                                         | needed      |
+| `rows`    | How high each row is, from the top                                                                             | needed      |
+| `cells`   | A list for each row, with a [text](#text) for each column                                                      | empty cells |
+| `title`   | How high the title above the rows is, which shows the shape's `text`. `0` for none                             | `0`         |
+| `head`    | `true` when the first row holds headings                                                                       | `false`     |
+| `side`    | `true` when the first column holds headings                                                                    | `false`     |
+| `lines`   | For a table: `all`, `rows` for no lines between columns, or `head` for one above, under and below the headings | `all`       |
+| `aligns`  | For each column `left`, `center` or `right`                                                                    | `left`      |
+
+- The shape's box is as wide as its columns, and as high as its title and rows. When it isn't, a reader stretches the columns and rows to fit it. A row is always high enough for its text.
+- A `table` has any number of rows and columns, up to 100 columns and 1000 rows, and no title.
+- `lanes` go across, with their names in the first column (`side`, two columns), or down, with their names in the first row (`head`, two rows). Only the names have text. Names of lanes that go across are written upwards.
+- A `class` has its name as its title and one column with two rows: its attributes and its methods. A row of `0` high is hidden.
+- An `entity` has its name as its title and three columns: the key (such as `PK` or `FK`), the name and the type of each field.
 
 ### Pictures
 
@@ -87,16 +125,18 @@ A label is `{"x": …, "y": …, "text": …}`: a place in the picture's pixels 
 
 ### Arrows
 
-| Field                  | What it holds                                                                                                                                      | Usual value                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `from`, `to`           | On a shape: `{"shape": id, "side": …, "at": …}`. On the sheet: `{"x": …, "y": …, "side": …}`                                                       | needed                      |
-| `route`                | `straight`, `corners` or `curved`                                                                                                                  | `corners`                   |
-| `startHead`, `endHead` | `none`, `open`, `filled` or `dot`                                                                                                                  | `none`, `filled`            |
-| `through`              | Places `{"x": …, "y": …}` a straight or curved line passes                                                                                         | none                        |
-| `tracks`               | For a line with corners: where its inner parts are, by turns a `y` and an `x`, starting with the one that crosses the way it leaves its first side | none, so the editor chooses |
-| `labelAt`              | Where along the line its text is, from 0 to 1                                                                                                      | `0.5`                       |
+| Field                  | What it holds                                                                                                                                                                             | Usual value                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `from`, `to`           | On a shape: `{"shape": id, "side": …, "at": …}`. On the sheet: `{"x": …, "y": …, "side": …}`                                                                                              | needed                      |
+| `route`                | `straight`, `corners` or `curved`                                                                                                                                                         | `corners`                   |
+| `startHead`, `endHead` | `none`, `open`, `filled` or `dot`. Since version 4 also `triangle`, `diamond` and `diamondOpen` for UML, and `one`, `zeroOne`, `oneMany` and `zeroMany` for how many of a thing there are | `none`, `filled`            |
+| `through`              | Places `{"x": …, "y": …}` a straight or curved line passes                                                                                                                                | none                        |
+| `tracks`               | For a line with corners: where its inner parts are, by turns a `y` and an `x`, starting with the one that crosses the way it leaves its first side                                        | none, so the editor chooses |
+| `labelAt`              | Where along the line its text is, from 0 to 1                                                                                                                                             | `0.5`                       |
 
 An end's `side` is `top`, `right`, `bottom` or `left`, and `at` is how far along that side it is, from 0 to 1. Without a side, the end goes to the side that faces the other end. An arrow to a shape that isn't in the drawing is left out.
+
+An end on an `entity` can be on one of its rows: `{"shape": id, "row": 2}`, counted from 0. It is then on the `left` or the `right`, half way down that row. Without a `side`, that is the one that faces the other end.
 
 ## Changing the format
 

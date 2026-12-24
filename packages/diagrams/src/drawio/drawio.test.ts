@@ -157,17 +157,21 @@ describe("shapes", () => {
     ]);
   });
 
-  it("with a title along their side are two boxes", () => {
+  it("with a title along their side and a color inside are two boxes", () => {
     const page = read(
       shape(
         "s",
         "Session",
-        "swimlane;startSize=30;fillColor=#f5f5f5;",
+        "swimlane;startSize=30;fillColor=#f5f5f5;swimlaneFillColor=#ffeecc;",
         [0, 0, 300, 200],
       ) + shape("a", "", "ellipse;", [10, 40, 50, 50], "s"),
     );
     const [body, title, inner] = shapes(page);
-    expect(body).toMatchObject({ height: 200, color: { fill: null }, text: [] });
+    expect(body).toMatchObject({
+      height: 200,
+      color: { fill: "#ffeecc" },
+      text: [],
+    });
     expect(title).toMatchObject({
       height: 30,
       text: [{ text: "Session", bold: true }],
@@ -198,25 +202,80 @@ describe("shapes", () => {
 
   it("we don't have say so", () => {
     const page = read(
-      shape("a", "", "shape=cloud;", [0, 0, 90, 60]) +
+      shape("a", "", "shape=mxgraph.aws4.user;", [0, 0, 90, 60]) +
         shape(
           "b",
           "Tracker",
           "shape=image;verticalLabelPosition=bottom;verticalAlign=top;image=data:image/png,AAAA;",
           [0, 100, 60, 60],
         ) +
-        shape("c", "Up", "rounded=0;rotation=90;", [0, 200, 100, 20]) +
+        shape("c", "Up", "rounded=0;rotation=30;", [0, 200, 100, 20]) +
         shape("d", "", "ellipse;shadow=1;", [0, 300, 60, 60]) +
         shape("e", "", "shape=toString;", [0, 400, 60, 60]),
     );
     expect(counts(page)).toEqual({ picture: 1, shape: 2, turned: 1, effect: 1 });
-    const [cloud, picture, label, turned] = shapes(page);
-    expect(cloud!.kind).toBe("rectangle");
+    const [user, picture, label, turned] = shapes(page);
+    expect(user!.kind).toBe("rectangle");
     expect(picture).toMatchObject({ color: "gray", lineStyle: "dashed", text: [] });
     expect([...page.pictures.keys()]).toEqual([picture!.id]);
     expect(label).toMatchObject({ kind: "text", y: 162 });
-    expect(turned).toMatchObject({ x: 40, y: 160, width: 20, height: 100 });
+    expect(turned).toMatchObject({ x: 0, y: 200, width: 100, height: 20 });
     expect(page.differences[0]!.items).toEqual([picture!.id]);
+  });
+
+  it("turn a quarter, with their text or without", () => {
+    const at: At = [0, 0, 100, 40];
+    const page = read(
+      shape("a", "Up", "rounded=0;rotation=-90;", at) +
+        shape("b", "Side", "rounded=0;horizontal=0;", at) +
+        shape("c", "", "shape=singleArrow;direction=south;", at) +
+        shape("d", "", "triangle;", at) +
+        shape("e", "Step", "shape=step;rotation=90;", at) +
+        shape("f", "", "shape=step;flipH=1;", at) +
+        shape("g", "Or", "triangle;", at),
+    );
+    expect(page.differences).toEqual([]);
+    const found = shapes(page);
+    expect(found.map(({ turn }) => turn)).toEqual([
+      ...[270, 270, 90, 90, 90, 180, 90],
+      // The words of a triangle stand up, though it lies on its side.
+      undefined,
+    ]);
+    expect(found[0]).toMatchObject({ x: 30, y: -30, width: 40, height: 100 });
+    expect(found[1]).toMatchObject({ width: 100, height: 40 });
+    expect(found[6]!.text).toEqual([]);
+    expect(found[7]!.groups).toEqual(found[6]!.groups);
+  });
+
+  it("say so when they can't be turned the way they were", () => {
+    const at: At = [0, 0, 100, 40];
+    const page = read(
+      shape("a", "", "shape=note;flipH=1;", at) +
+        shape("b", "Down", "rounded=0;rotation=180;", at) +
+        shape("c", "", "shape=umlActor;rotation=90;", at),
+    );
+    expect(counts(page)).toEqual({ turned: 3 });
+  });
+
+  it("of UML are ours", () => {
+    const page = read(
+      shape(
+        "a",
+        "Ada",
+        "shape=umlActor;verticalLabelPosition=bottom;",
+        [0, 0, 30, 60],
+      ) +
+        shape("b", "", "ellipse;shape=startState;fillColor=#000000;", [0, 0, 30, 30]) +
+        shape("c", "survey", "shape=folder;", [0, 0, 100, 60]) +
+        shape("d", "", "shape=module;", [0, 0, 100, 60]),
+    );
+    expect(page.differences).toEqual([]);
+    expect(shapes(page)).toMatchObject([
+      { kind: "actor", height: 84, text: [{ text: "Ada" }] },
+      { kind: "start", color: "white" },
+      { kind: "package" },
+      { kind: "component" },
+    ]);
   });
 
   it("that are hidden are left out", () => {
@@ -446,16 +505,57 @@ describe("arrows", () => {
     const page = read(
       A +
         B +
-        arrow("e", `source="a" target="b"`, "endArrow=diamondThin;endFill=0;") +
-        arrow("f", `source="a" target="b"`, "endArrow=block;endFill=0;") +
-        arrow("g", `source="a" target="b"`, "endArrow=block;endFill=1;"),
+        arrow("e", `source="a" target="b"`, "endArrow=async;") +
+        arrow("f", `source="a" target="b"`, "endArrow=classic;endFill=0;") +
+        arrow("g", `source="a" target="b"`, "endArrow=ERmany;"),
     );
     expect(arrows(page).map(({ endHead }) => endHead)).toEqual([
       "filled",
       "filled",
-      "filled",
+      "oneMany",
     ]);
-    expect(counts(page)).toEqual({ arrowhead: 2 });
+    expect(counts(page)).toEqual({ arrowhead: 3 });
+  });
+
+  it("have the line ends of UML and databases", () => {
+    const ends = [
+      "startArrow=diamondThin;endArrow=none;",
+      "startArrow=diamond;startFill=0;endArrow=open;",
+      "endArrow=block;endFill=0;",
+      "startArrow=ERmandOne;endArrow=ERzeroToMany;endFill=0;",
+      "startArrow=ERzeroToOne;endArrow=ERoneToMany;",
+    ];
+    const page = read(
+      A +
+        B +
+        ends.map((style, i) => arrow(`e${i}`, `source="a" target="b"`, style)).join(""),
+    );
+    expect(arrows(page).map(({ startHead, endHead }) => [startHead, endHead])).toEqual([
+      ["diamond", "none"],
+      ["diamondOpen", "open"],
+      ["none", "triangle"],
+      ["one", "zeroMany"],
+      ["zeroOne", "oneMany"],
+    ]);
+    expect(page.differences).toEqual([]);
+  });
+
+  it("go from line to line at the height they were led through", () => {
+    const line = (id: string, x: number) =>
+      shape(id, id, "shape=umlLifeline;", [x, 0, 100, 200]);
+    const page = read(
+      line("a", 0) +
+        line("b", 300) +
+        arrow(
+          "e",
+          `source="a" target="b"`,
+          "",
+          `<Array as="points"><mxPoint x="200" y="100"/></Array>`,
+        ),
+    );
+    const [{ from, to }] = arrows(page) as [Arrow];
+    expect(from).toMatchObject({ at: 0.5 });
+    expect(to).toMatchObject({ at: 0.5 });
   });
 
   it("end where a shape without a look is, or on the sheet", () => {
@@ -471,6 +571,152 @@ describe("arrows", () => {
       { x: 7, y: 8 },
     ]);
     expect(counts(page)).toEqual({ loose: 1 });
+  });
+});
+
+describe("rows and columns", () => {
+  const CELL = "shape=partialRectangle;fillColor=none;";
+  /** A table with its rows and cells, as draw.io writes one. */
+  const table = (id: string, style: string, title: number, ...rows: string[][]) =>
+    shape(id, title ? "session" : "", `shape=table;startSize=${title};${style}`, [
+      0,
+      0,
+      rows[0]!.length * 90,
+      title + rows.length * 30,
+    ]) +
+    rows
+      .map(
+        (row, r) =>
+          shape(
+            `${id}${r}`,
+            "",
+            "shape=tableRow;fillColor=none;",
+            [0, title + r * 30, row.length * 90, 30],
+            id,
+          ) +
+          row
+            .map((text, c) =>
+              shape(`${id}${r}${c}`, text, CELL, [c * 90, 0, 90, 30], `${id}${r}`),
+            )
+            .join(""),
+      )
+      .join("");
+  const words = ({ grid }: Shape) => grid!.cells.map((row) => row.map(textOf));
+
+  it("make a table", () => {
+    const page = read(table("t", "columnLines=0;", 0, ["", "n"], ["Paper", "32"]));
+    const [one, more] = shapes(page);
+    expect(more).toBeUndefined();
+    expect(one).toMatchObject({ kind: "table", width: 180, height: 60, groups: [] });
+    expect(one!.grid).toMatchObject({ lines: "rows", aligns: ["center", "center"] });
+    expect(words(one!)).toEqual([
+      ["", "n"],
+      ["Paper", "32"],
+    ]);
+    expect(page.differences).toEqual([]);
+  });
+
+  it("make a table of a database, with arrows to its rows", () => {
+    const rows = [
+      ["PK", "id"],
+      ["FK", "person_id"],
+      ["", "date"],
+    ];
+    const page = read(
+      table("s", "", 30, ...rows) +
+        B +
+        arrow("e", `source="s1" target="b"`, "exitX=1;exitY=0.5;") +
+        arrow("f", `source="b" target="s"`),
+    );
+    const [one, two] = shapes(page);
+    expect(one).toMatchObject({ kind: "entity", text: [{ text: "session" }] });
+    expect(words(one!)).toEqual(rows.map((row) => [...row, ""]));
+    expect(arrows(page)).toMatchObject([
+      { from: { shape: one!.id, row: 1, side: "right" }, to: { shape: two!.id } },
+      { to: { shape: one!.id } },
+    ]);
+  });
+
+  it("stay cell by cell when ours can't hold them", () => {
+    const wide = table("t", "", 0, ["a", "b"], ["c", "d"]).replace(
+      `id="t00" value="a" style="`,
+      `id="t00" value="a" style="colspan=2;`,
+    );
+    expect(shapes(read(wide)).some(({ kind }) => kind === "table")).toBe(false);
+    const colored = table("t", "", 0, ["a", "b"], ["c", "d"]).replace(
+      `id="t11" value="d" style="shape=partialRectangle;fillColor=none;`,
+      `id="t11" value="d" style="shape=partialRectangle;fillColor=#ffcccc;`,
+    );
+    expect(shapes(read(colored)).some(({ kind }) => kind === "table")).toBe(false);
+  });
+
+  it("make a class of a list with a line in it, and of a text with lines", () => {
+    const text = "text;strokeColor=none;fillColor=none;";
+    const page = read(
+      shape(
+        "c",
+        "Task",
+        "swimlane;childLayout=stackLayout;startSize=26;",
+        [0, 0, 160, 112],
+      ) +
+        shape("d", "+ a", text, [0, 26, 160, 26], "c") +
+        shape("e", "+ b", text, [0, 52, 160, 26], "c") +
+        shape("f", "", "line;", [0, 78, 160, 8], "c") +
+        shape("g", "+ run()", text, [0, 86, 160, 26], "c") +
+        shape(
+          "h",
+          "<p><b>Lab</b></p><hr/><p>+ name</p>",
+          "overflow=fill;html=1;",
+          [300, 0, 160, 90],
+        ) +
+        arrow("i", `source="g" target="h"`),
+    );
+    const [one, two] = shapes(page);
+    expect([one, two].map((each) => [each!.kind, textOf(each!.text)])).toEqual([
+      ["class", "Task"],
+      ["class", "Lab"],
+    ]);
+    expect(words(one!)).toEqual([["+ a\n+ b"], ["+ run()"]]);
+    expect(two!.grid!.rows[1]).toBe(0);
+    expect(two!.height).toBe(90);
+    expect(arrows(page)[0]!.from).toEqual({ shape: one!.id });
+  });
+
+  it("make lanes of a pool, with what is in them on top", () => {
+    const lane = (id: string, y: number) =>
+      shape(id, id, "swimlane;horizontal=0;startSize=30;", [0, y, 400, 100], "p");
+    const page = read(
+      shape("p", "Pool", "swimlane;startSize=30;", [10, 10, 400, 230]) +
+        lane("One", 30) +
+        lane("Two", 130) +
+        shape("a", "Step", "rounded=1;", [50, 20, 80, 40], "Two"),
+    );
+    const [lanes, step] = shapes(page);
+    expect(lanes).toMatchObject({
+      kind: "lanes",
+      x: 10,
+      y: 10,
+      width: 400,
+      height: 230,
+    });
+    expect(lanes!.grid).toMatchObject({ title: 30, side: true, rows: [100, 100] });
+    expect(words(lanes!).map(([name]) => name)).toEqual(["One", "Two"]);
+    expect(step).toMatchObject({ x: 60, y: 160, groups: [] });
+    expect(page.differences).toEqual([]);
+  });
+
+  it("make one lane of a box with a title", () => {
+    const page = read(
+      shape(
+        "s",
+        "Session",
+        "swimlane;startSize=30;fillColor=#f5f5f5;",
+        [0, 0, 300, 200],
+      ),
+    );
+    expect(shapes(page)).toMatchObject([
+      { kind: "lanes", width: 300, height: 200, color: { fill: "#f5f5f5" } },
+    ]);
   });
 });
 

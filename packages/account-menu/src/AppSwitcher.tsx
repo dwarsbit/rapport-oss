@@ -202,8 +202,8 @@ const FolderIcon = () => (
 );
 
 export interface AppSwitcherProps {
-  /** The app that is open. */
-  app: ListedApp;
+  /** The app that is open; null for one that isn't in the list yet. */
+  app: ListedApp | null;
   /** Its icon, as it shows at the top left. */
   children: ReactNode;
   /**

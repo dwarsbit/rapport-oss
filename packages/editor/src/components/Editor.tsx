@@ -38,12 +38,17 @@ import {
 } from "../editor/collab";
 import { CitationMarks } from "../editor/citation-marks";
 import { Find, findTargetFor } from "../editor/find";
-import { createFileDropController, FileDrop, insertFiles } from "../editor/media";
+import {
+  createFileDropController,
+  FileDrop,
+  insertFiles,
+  picturesOn,
+} from "../editor/media";
 import { offerFindTarget } from "../lib/find";
 import { createLinkMenuController, PageLinkMenu } from "../editor/page-link";
 import { relativeHref } from "../lib/links";
 import { parentOf } from "../lib/paths";
-import { useWorkspace } from "../lib/workspace";
+import { useWorkspace, type MadePicture } from "../lib/workspace";
 import { createWritingController, Writing } from "../editor/writing";
 import { createSlashController, Slash } from "../editor/slash";
 import { tidyMarkdown } from "../lib/page-file";
@@ -72,7 +77,12 @@ import {
 import { AssignmentView, QuizView } from "./TutorialViews";
 import { t } from "@scholarkit/i18n";
 import { openContextMenu, showMenu, type MenuItem } from "@scholarkit/menu";
-import { BLOCKS, currentBlock, type BlockItem } from "../editor/blocks";
+import {
+  BLOCKS,
+  currentBlock,
+  type BlockItem,
+  type WorkRequest,
+} from "../editor/blocks";
 
 export interface EditorChange {
   markdown: string;
@@ -239,6 +249,7 @@ export function Editor({
   const hasDatabases = Boolean(workspace.databases);
   const hasArguments = Boolean(workspace.arguments);
   const hasDiagrams = Boolean(workspace.diagrams);
+  const hasWorks = Boolean(workspace.works);
   useEffect(
     () =>
       controller.setOffers(
@@ -246,9 +257,10 @@ export function Editor({
           (!item.needsDatabases || hasDatabases) &&
           (!item.needsArguments || hasArguments) &&
           (!item.needsDiagrams || hasDiagrams) &&
+          (!item.needsWorks || hasWorks) &&
           (!offers || offers(item)),
       ),
-    [controller, hasDatabases, hasArguments, hasDiagrams, offers],
+    [controller, hasDatabases, hasArguments, hasDiagrams, hasWorks, offers],
   );
   const fileInput = useRef<HTMLInputElement>(null);
   const fileKind = useRef<"image" | "file">("image");
@@ -452,27 +464,37 @@ export function Editor({
     return () => window.removeEventListener("cursive:add-files", pick);
   }, [editor]);
 
-  // The Diagram block of the slash menu opens the app's diagram editor. What it saves goes
-  // where the caret was, as a picture.
+  // The Diagram block of the slash menu opens the app's diagram editor, and Automata and Logic
+  // their dialog. What these save goes where the caret was, as pictures.
   useEffect(() => {
-    const draw = () => {
-      const { diagrams } = workspaceRef.current;
-      if (!editor.view.hasFocus() || !diagrams) return;
+    const make = (dialog: () => Promise<MadePicture[]>) => {
+      if (!editor.view.hasFocus()) return;
       queueMicrotask(() => {
         const { active } = workspaceRef.current;
-        void diagrams.create().then((made) => {
+        void dialog().then((made) => {
           if (editor.isDestroyed) return;
           // Read now: a co-author may have written above the caret in the meantime.
           const at = editor.state.selection.from;
-          if (!made) return void editor.commands.focus();
-          const href = relativeHref(active ? parentOf(active) : "", made.path);
-          const file = { href, name: made.name, image: true, alt: made.name };
-          insertFiles(editor, [file], at);
+          if (!made.length) return void editor.commands.focus();
+          insertFiles(editor, picturesOn(active, made), at);
         });
       });
     };
+    const draw = () => {
+      const { diagrams } = workspaceRef.current;
+      if (diagrams) make(async () => [await diagrams.create()].filter((one) => !!one));
+    };
+    const work = (event: Event) => {
+      const { works } = workspaceRef.current;
+      const { detail } = event as CustomEvent<WorkRequest>;
+      if (works) make(() => works.create(detail));
+    };
     window.addEventListener("cursive:new-diagram", draw);
-    return () => window.removeEventListener("cursive:new-diagram", draw);
+    window.addEventListener("cursive:new-work", work);
+    return () => {
+      window.removeEventListener("cursive:new-diagram", draw);
+      window.removeEventListener("cursive:new-work", work);
+    };
   }, [editor]);
 
   // Blocks move with the pointer, not the browser's drag and drop: the

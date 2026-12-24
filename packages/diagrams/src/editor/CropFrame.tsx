@@ -4,7 +4,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { wholeBox } from "../crop";
 import { pathData } from "../geometry";
 import { MASKS, type PictureShape } from "../model";
-import { outlineOfShape } from "../shapes";
+import { outline } from "../shapes";
 import type { Commands } from "./commands";
 import type { Corner, Drag, Gestures } from "./gestures";
 import { MaskIcon } from "./icons";
@@ -59,7 +59,7 @@ export function CropFrame({
         {shape.picture.mask !== "rectangle" && (
           <path
             data-strong
-            d={pathData(outlineOfShape(shape).edge)}
+            d={pathData(outline(shape).edge)}
             transform={`translate(${view.x} ${view.y}) scale(${view.k})`}
           />
         )}

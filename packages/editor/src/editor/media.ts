@@ -1,5 +1,7 @@
 import { Extension, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { relativeHref } from "../lib/links";
+import { parentOf } from "../lib/paths";
 
 /**
  * Images and attached files. Both are Markdown's own: an image is
@@ -237,6 +239,18 @@ export interface AddedFile {
   /** What an image shows, when that is known. */
   alt?: string;
 }
+
+/** Pictures that a dialog saved in the project, as the page `active` points to them. */
+export const picturesOn = (
+  active: string | null,
+  made: readonly { path: string; name: string }[],
+): AddedFile[] =>
+  made.map(({ path, name }) => ({
+    href: relativeHref(active ? parentOf(active) : "", path),
+    name,
+    image: true,
+    alt: name,
+  }));
 
 /**
  * Puts files in the page at `pos`, or at the caret: each image on a

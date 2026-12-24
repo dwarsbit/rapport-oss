@@ -1,4 +1,4 @@
-import type { Box, Point, Side } from "./model";
+import type { Box, Point, Side, Turn } from "./model";
 
 /** A path as pictures, PDFs and canvases all draw it: to a point, a line, a curve, or closed. */
 export type Step =
@@ -144,6 +144,31 @@ export const polygon = (points: readonly (readonly [number, number])[]): Path =>
   ...points.map(([x, y], i): Step => [i ? "L" : "M", x, y]),
   ["Z"],
 ];
+
+/** A point turned around another, clockwise. */
+export function turned({ x, y }: Point, around: Point, turn: Turn): Point {
+  const [dx, dy] = [x - around.x, y - around.y];
+  const [tx, ty] = turn === 90 ? [-dy, dx] : turn === 180 ? [-dx, -dy] : [dy, -dx];
+  return { x: around.x + tx, y: around.y + ty };
+}
+export const turnedPath = (path: Path, around: Point, turn: Turn): Path =>
+  path.map((step): Step => {
+    if (step[0] === "Z") return step;
+    const numbers = step.slice(1) as number[];
+    const next = numbers.flatMap((x, i) => {
+      if (i % 2) return [];
+      const point = turned({ x, y: numbers[i + 1]! }, around, turn);
+      return [point.x, point.y];
+    });
+    return [step[0], ...next] as unknown as Step;
+  });
+/** A box turned around a point. */
+export function turnedBox(box: Box, around: Point, turn: Turn): Box {
+  const { x, y } = turned(middle(box), around, turn);
+  const [width, height] =
+    turn === 180 ? [box.width, box.height] : [box.height, box.width];
+  return { x: x - width / 2, y: y - height / 2, width, height };
+}
 
 /** Where a path goes, as straight parts between points. */
 export function outlineOf(path: Path): Point[] {

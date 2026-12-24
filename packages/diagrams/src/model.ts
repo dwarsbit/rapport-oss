@@ -25,7 +25,29 @@ export const SHAPE_KINDS = [
   "brace",
   "frame",
   "text",
+  // Since version 3.
   "picture",
+  // Since version 4.
+  "trapezoid",
+  "cube",
+  "cloud",
+  "callout",
+  "chevron",
+  "blockArrow",
+  "subprocess",
+  "manualInput",
+  "note",
+  "package",
+  "component",
+  "actor",
+  "lifeline",
+  "start",
+  "end",
+  "bar",
+  "table",
+  "lanes",
+  "class",
+  "entity",
 ] as const;
 export type ShapeKind = (typeof SHAPE_KINDS)[number];
 /** The ones you draw on the sheet. A picture comes from a file. */
@@ -93,6 +115,30 @@ export const sameStyle = (one: TextStyle, other: TextStyle): boolean =>
   Boolean(one.italic) === Boolean(other.italic) &&
   one.small === other.small;
 
+/** How far a shape is turned, clockwise. */
+export const TURNS = [90, 180, 270] as const;
+export type Turn = (typeof TURNS)[number];
+
+/** The lines in a table: all, none between columns, or only around its headings and under it. */
+export const RULES = ["all", "rows", "head"] as const;
+export type Rules = (typeof RULES)[number];
+
+/** The rows and columns of a table, of lanes, and of a class or a table of a database. */
+export interface Grid {
+  /** How high the title above the rows is; 0 for none. */
+  title: number;
+  /** How wide the columns are, and how high the rows. */
+  columns: readonly number[];
+  rows: readonly number[];
+  /** The texts of each row, one for each column. */
+  cells: readonly (readonly Run[][])[];
+  /** The first row, and the first column, hold headings. */
+  head: boolean;
+  side: boolean;
+  lines: Rules;
+  aligns: readonly Align[];
+}
+
 interface Common {
   id: string;
   color: Color;
@@ -152,7 +198,15 @@ export interface Shape extends Common, Box {
   wraps?: boolean;
   /** Every `picture` has one, and nothing else does. Its `text` is the caption below it. */
   picture?: Picture;
+  /** Quarter turns. Its box is the one it has after turning. */
+  turn?: Turn;
+  /** Its rows and columns, for the kinds that have them. */
+  grid?: Grid;
 }
+/** A shape with rows and columns. */
+export type Gridded = Shape & { grid: Grid };
+export const hasGrid = (item: Item): item is Gridded =>
+  item.kind !== "arrow" && item.grid !== undefined;
 
 /** An arrow's end on a shape. Without a side, it goes where the other end is. */
 export interface OnShape {
@@ -160,6 +214,8 @@ export interface OnShape {
   side?: Side;
   /** How far along that side, from 0 to 1. Half way when it isn't given. */
   at?: number;
+  /** The row of a database's table it is on, instead of `at`. */
+  row?: number;
 }
 /** An arrow's end on the empty sheet. */
 export interface OnSheet extends Point {
@@ -170,7 +226,20 @@ export type End = OnShape | OnSheet;
 export const ROUTES = ["straight", "corners", "curved"] as const;
 export type Route = (typeof ROUTES)[number];
 
-export const HEADS = ["none", "open", "filled", "dot"] as const;
+export const HEADS = [
+  "none",
+  "open",
+  "filled",
+  "dot",
+  // Since version 3: for UML, and how many of a thing there are for a database.
+  "triangle",
+  "diamond",
+  "diamondOpen",
+  "one",
+  "zeroOne",
+  "oneMany",
+  "zeroMany",
+] as const;
 export type Head = (typeof HEADS)[number];
 
 export interface Arrow extends Common {
@@ -208,17 +277,26 @@ export const isPicture = (item: Item): item is PictureShape =>
   item.kind === "picture" && item.picture !== undefined;
 export const onShape = (end: End): end is OnShape => "shape" in end;
 
-/** Every text an item has: its own, and those of the labels on a picture. */
-export const textsOf = (item: Item): (readonly Run[])[] => [
-  item.text,
-  ...(isPicture(item) ? item.picture.labels.map(({ text }) => text) : []),
-];
-
 /** The words, with a formula between dollar signs: the way it is typed. */
 export const textOf = (runs: readonly Run[]): string =>
   runs.map(({ text, formula }) => (formula ? `$${formula}$` : text)).join("");
 
+/** Every text an item has: its own, and those of its cells or of the labels on its picture. */
+export const textsOf = (item: Item): readonly (readonly Run[])[] => [
+  item.text,
+  ...(hasGrid(item) ? item.grid.cells.flat() : []),
+  ...(isPicture(item) ? item.picture.labels.map(({ text }) => text) : []),
+];
+/** The item with its own text changed, and those of its cells. */
+export function withTexts<T extends Item>(item: T, change: (text: Run[]) => Run[]): T {
+  const text = change(item.text);
+  if (!hasGrid(item)) return { ...item, text };
+  const cells = item.grid.cells.map((row) => row.map(change));
+  return { ...item, text, grid: { ...item.grid, cells } };
+}
+
 export const DEFAULT_SIZE = 14;
+/** The size of text beside a line, and in rows. */
 export const LABEL_SIZE = 13;
 const LEAST_SIZE = 6;
 const MOST_SIZE = 200;
@@ -249,30 +327,145 @@ export const SIZES: Record<ShapeKind, readonly [number, number]> = {
   frame: [320, 220],
   text: [40, 20],
   picture: [420, 280],
+  trapezoid: [140, 60],
+  cube: [120, 90],
+  cloud: [150, 90],
+  callout: [150, 80],
+  chevron: [150, 60],
+  blockArrow: [150, 70],
+  subprocess: [150, 60],
+  manualInput: [140, 70],
+  note: [150, 70],
+  package: [240, 160],
+  component: [160, 70],
+  actor: [70, 110],
+  lifeline: [120, 300],
+  start: [20, 20],
+  end: [26, 26],
+  bar: [140, 6],
+  table: [360, 120],
+  lanes: [640, 360],
+  class: [180, 128],
+  entity: [216, 106],
 };
+
+/* ---------- Rows and columns ---------- */
+
+/** How high a row is, and a title above the rows. */
+export const ROW = 26;
+export const TITLE = 28;
+/** How wide the names of lanes that go across are. */
+export const NAMES = 36;
+
+const emptyCells = (rows: number, columns: number): Run[][][] =>
+  Array.from({ length: rows }, () => Array.from({ length: columns }, () => []));
+/** `count` parts of one length. */
+const evenly = (length: number, count: number): number[] =>
+  Array.from({ length: count }, () => length / count);
+
+/** The empty rows and columns a shape starts with; undefined for a kind without them. */
+function newGrid(kind: ShapeKind, { width, height }: Box): Grid | undefined {
+  const usual = { title: 0, head: false, side: false, lines: "all" } as const;
+  switch (kind) {
+    case "table": {
+      const columns = Math.max(1, Math.round(width / 120));
+      const rows = Math.max(1, Math.round(height / 30));
+      return {
+        ...usual,
+        columns: evenly(width, columns),
+        rows: evenly(height, rows),
+        cells: emptyCells(rows, columns),
+        head: true,
+        aligns: Array.from({ length: columns }, (_, i) => (i ? "center" : "left")),
+      };
+    }
+    case "lanes": {
+      const rows = Math.max(1, Math.round(height / 120));
+      return {
+        ...usual,
+        columns: [NAMES, Math.max(NAMES, width - NAMES)],
+        rows: evenly(height, rows),
+        cells: emptyCells(rows, 2),
+        side: true,
+        aligns: ["center", "left"],
+      };
+    }
+    case "class":
+      return {
+        ...usual,
+        title: 32,
+        columns: [width],
+        rows: evenly(Math.max(2, height - 32), 2),
+        cells: emptyCells(2, 1),
+        aligns: ["left"],
+      };
+    case "entity": {
+      const rows = Math.max(1, Math.round((height - TITLE) / ROW));
+      return {
+        ...usual,
+        title: TITLE,
+        columns: [38, 104, 74].map((part) => (part / 216) * width),
+        rows: evenly(Math.max(rows, height - TITLE), rows),
+        cells: emptyCells(rows, 3),
+        aligns: ["left", "left", "left"],
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** What is drawn in one of these moves along with it, and it starts at the back. */
+export const holdsItems = ({ kind }: Pick<Item, "kind">): boolean =>
+  kind === "frame" || kind === "package" || kind === "lanes";
+/** Shapes without words. */
+export const isMute = ({ kind }: Pick<Item, "kind">): boolean =>
+  kind === "start" || kind === "end" || kind === "bar";
+/** Shapes that keep a turn: the others look the same on their side, or make no sense there. */
+export const turns = ({ kind }: Pick<Item, "kind">): boolean => !STAYS.has(kind);
+const STAYS: ReadonlySet<Item["kind"]> = new Set([
+  "arrow",
+  "frame",
+  "picture",
+  "actor",
+  "lifeline",
+  "start",
+  "end",
+  "bar",
+  "table",
+  "lanes",
+  "class",
+  "entity",
+]);
+
+const LEFT: ReadonlySet<ShapeKind> = new Set(["frame", "text", "note", "package"]);
 
 export const newShape = (
   kind: ShapeKind,
   { x, y, width, height }: Box,
   style: Partial<Omit<Shape, "kind" | "id">> = {},
-): Shape => ({
-  color: "white",
-  // A picture has no border until someone gives it one.
-  lineWidth: kind === "picture" ? 0 : 1.5,
-  lineStyle: kind === "frame" ? "dashed" : "solid",
-  text: [],
-  font: "sans",
-  size: kind === "picture" ? LABEL_SIZE : DEFAULT_SIZE,
-  align: kind === "frame" || kind === "text" ? "left" : "center",
-  groups: [],
-  ...style,
-  x,
-  y,
-  width,
-  height,
-  kind,
-  id: newId(),
-});
+): Shape => {
+  const grid = newGrid(kind, { x, y, width, height });
+  return {
+    color: "white",
+    // A picture has no border until someone gives it one.
+    lineWidth: kind === "picture" ? 0 : 1.5,
+    lineStyle: kind === "frame" ? "dashed" : "solid",
+    text: [],
+    font: "sans",
+    size: grid || kind === "picture" ? LABEL_SIZE : DEFAULT_SIZE,
+    align: LEFT.has(kind) ? "left" : "center",
+    groups: [],
+    ...(grid ? { grid } : {}),
+    ...style,
+    x,
+    y,
+    width,
+    height,
+    kind,
+    id: newId(),
+  };
+};
 
 export const newPicture = (
   picture: Pick<Picture, "src" | "width" | "height"> & Partial<Picture>,
@@ -319,15 +512,26 @@ export const newArrow = (
 /* ---------- The file ---------- */
 
 /** The newest version of the format we read. */
-export const VERSION = 3;
+export const VERSION = 4;
+
+const FIRST_KINDS: ReadonlySet<string> = new Set(
+  SHAPE_KINDS.slice(0, SHAPE_KINDS.indexOf("picture") + 1),
+);
+const FIRST_HEADS: ReadonlySet<Head> = new Set(["none", "open", "filled", "dot"]);
+const isFourth = (item: Item): boolean =>
+  isArrow(item)
+    ? !FIRST_HEADS.has(item.startHead) || !FIRST_HEADS.has(item.endHead)
+    : !FIRST_KINDS.has(item.kind) || item.turn !== undefined;
 
 /** The first version that has everything in a drawing: older apps open what they can show. */
 const versionOf = ({ items }: Drawing): number =>
-  items.some(isPicture)
-    ? 3
-    : items.some(({ text }) => text.some(({ small, formula }) => small || formula))
-      ? 2
-      : 1;
+  items.some(isFourth)
+    ? 4
+    : items.some(isPicture)
+      ? 3
+      : items.some(({ text }) => text.some(({ small, formula }) => small || formula))
+        ? 2
+        : 1;
 
 /** The file was written by a later version of the format than this app knows. */
 export class NewerFormat extends Error {}
@@ -349,6 +553,7 @@ export function toJson(drawing: Drawing): string {
     const fields = Object.entries(item).flatMap(([name, value]) => {
       const always = ["id", "kind", "x", "y", "width", "height", "from", "to"];
       const known = (usual as unknown as Record<string, unknown>)[name];
+      if (name === "grid") return [[name, shortGrid(value as Grid)] as const];
       if (!always.includes(name) && JSON.stringify(known) === JSON.stringify(value))
         return [];
       if (name === "text") return [[name, shortText(value as Run[])] as const];
@@ -365,7 +570,7 @@ export function toJson(drawing: Drawing): string {
 }
 
 /** Text in the usual style is only its words. */
-const shortText = (runs: Run[]): string | (string | Partial<Run>)[] => {
+const shortText = (runs: readonly Run[]): string | (string | Partial<Run>)[] => {
   const short = runs.map((run) =>
     run.formula
       ? { formula: run.formula }
@@ -375,6 +580,18 @@ const shortText = (runs: Run[]): string | (string | Partial<Run>)[] => {
   );
   return short.every((run) => typeof run === "string") ? short.join("") : short;
 };
+
+/** Rows and columns without what is as usual. */
+const shortGrid = ({ title, columns, rows, cells, ...grid }: Grid) => ({
+  ...(title ? { title } : {}),
+  columns,
+  rows,
+  cells: cells.map((row) => row.map((text) => shortText(text))),
+  ...(grid.head ? { head: true } : {}),
+  ...(grid.side ? { side: true } : {}),
+  ...(grid.lines === "all" ? {} : { lines: grid.lines }),
+  ...(grid.aligns.every((align) => align === "left") ? {} : { aligns: grid.aligns }),
+});
 
 /** A picture without what is as usual. */
 const shortPicture = (
@@ -437,12 +654,28 @@ export const openDrawing = (source: string): Drawing | null =>
 
 /** Arrows to a shape that isn't there would have no place: they go. */
 export function whole(drawing: Drawing): Drawing {
-  const shapes = new Set(drawing.items.filter(isShape).map(({ id }) => id));
-  const held = (end: End) => !onShape(end) || shapes.has(end.shape);
-  const items = drawing.items.filter(
-    (item) => isShape(item) || (held(item.from) && held(item.to)),
+  const shapes = new Map(
+    drawing.items.filter(isShape).map((shape) => [shape.id, shape]),
   );
-  return items.length === drawing.items.length ? drawing : { items };
+  const held = (end: End) => !onShape(end) || shapes.has(end.shape);
+  /** On a row that isn't there, an end holds on to the shape. */
+  const end = (one: End): End => {
+    if (!onShape(one) || one.row === undefined) return one;
+    const shape = shapes.get(one.shape);
+    if (shape?.kind === "entity" && one.row < shape.grid!.rows.length) return one;
+    const { row: _, ...rest } = one;
+    return rest;
+  };
+  let same = true;
+  const items = drawing.items.flatMap((item): Item[] => {
+    if (isShape(item)) return [item];
+    const [from, to] = [end(item.from), end(item.to)];
+    const kept = held(from) && held(to);
+    if (kept && from === item.from && to === item.to) return [item];
+    same = false;
+    return kept ? [{ ...item, from, to }] : [];
+  });
+  return same ? drawing : { items };
 }
 
 const isNumber = (value: unknown): value is number =>
@@ -533,6 +766,53 @@ function readCommon(fields: Fields): Partial<Common> {
   return common;
 }
 
+const [MOST_COLUMNS, MOST_ROWS] = [100, 1000];
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/** Rows and columns as their kind has them; undefined when the file has others, or none. */
+function readGrid(kind: ShapeKind, value: unknown): Grid | undefined {
+  if (!isFields(value)) return undefined;
+  const sizes = (list: unknown, most: number, least: number) => {
+    const all = listOf(list);
+    const read = all.filter((one): one is number => isNumber(one) && one >= least);
+    return read.length && read.length === all.length && read.length <= most
+      ? read
+      : null;
+  };
+  const columns = sizes(value.columns, MOST_COLUMNS, 1);
+  // Only a class hides rows.
+  const rows = sizes(value.rows, MOST_ROWS, kind === "class" ? 0 : 1);
+  if (!columns || !rows) return undefined;
+  const { head, side } = value;
+  const fits = {
+    table: true,
+    lanes: side === true ? columns.length === 2 : head === true && rows.length === 2,
+    class: columns.length === 1 && rows.length === 2,
+    entity: columns.length === 3,
+  }[kind as string];
+  if (!fits) return undefined;
+  const texts = listOf(value.cells).map(listOf);
+  const aligns = listOf(value.aligns);
+  const across = kind === "lanes" && side === true;
+  const title = isNumber(value.title) && kind !== "table" ? value.title : 0;
+  return {
+    title: Math.max(kind === "class" || kind === "entity" ? 1 : 0, title),
+    columns,
+    rows,
+    cells: rows.map((_, row) =>
+      columns.map((_, column) =>
+        kind === "lanes" && (across ? column : row) > 0
+          ? []
+          : readText(texts[row]?.[column]),
+      ),
+    ),
+    head: kind === "table" ? head === true : kind === "lanes" && !across,
+    side: kind === "table" ? side === true : across,
+    lines: (kind === "table" && oneOf(RULES, value.lines)) || "all",
+    aligns: columns.map((_, i) => oneOf(ALIGNS, aligns[i]) ?? "left"),
+  };
+}
+
 /** Without the fields that weren't there, so the usual ones stay. */
 const given = <T extends object>(fields: T): Partial<T> =>
   Object.fromEntries(
@@ -551,12 +831,16 @@ function readShape(fields: Fields, pixels: ReadonlyMap<string, string>): Shape |
     ...readCommon(fields),
     align: oneOf(ALIGNS, fields.align),
     wraps: fields.wraps === true ? true : undefined,
+    turn: oneOf(TURNS, fields.turn),
+    grid: readGrid(kind, fields.grid),
   });
-  return {
+  const shape = {
     ...newShape(kind, { x, y, width, height }, read),
     id,
     ...(picture ? { picture } : {}),
   };
+  if (!turns(shape)) delete shape.turn;
+  return isMute(shape) ? { ...shape, text: [] } : shape;
 }
 
 /** Only pixels, and only in the two kinds every program shows: never an address to load. */
@@ -647,6 +931,9 @@ function readEnd(value: unknown): End | null {
   const side = oneOf(SIDES, value.side);
   const shape = readId(value.shape);
   if (shape) {
+    const { row } = value;
+    if (isNumber(row) && Number.isInteger(row) && row >= 0)
+      return { shape, row, ...(side === "left" || side === "right" ? { side } : {}) };
     const at = isNumber(value.at) ? Math.min(1, Math.max(0, value.at)) : undefined;
     return { shape, ...given({ side, at: side ? at : undefined }) };
   }

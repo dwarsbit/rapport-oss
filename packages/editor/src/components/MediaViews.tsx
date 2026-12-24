@@ -5,6 +5,7 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import {
+  ChartSpline,
   ExternalLink,
   File,
   FileArchive,
@@ -12,6 +13,7 @@ import {
   FileSpreadsheet,
   FileText,
   ImageOff,
+  PencilLine,
   Workflow,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -22,7 +24,8 @@ import { cn } from "../lib/cn";
 import { PageLinkView } from "./PageLinks";
 import { isDiagramPath, useDiagramPicture } from "@scholarkit/diagrams";
 import { t } from "@scholarkit/i18n";
-import { madeIn } from "@scholarkit/account-menu/work";
+import { madeIn, workInDark } from "@scholarkit/account-menu/work";
+import { picturesOn } from "../editor/media";
 import { rich } from "@scholarkit/i18n/react";
 
 /** The name of the file at the end of an address. */
@@ -39,6 +42,9 @@ export function fileName(href: string): string {
   }
 }
 
+/** Whether a picture is a plot, which holds the formulas it was made from. */
+const isPlotPath = (path: string) => /\.formula\.svg$/i.test(path);
+
 /**
  * An image on a line of its own. Selected in a page you edit, it shows
  * the field for its description: what the image shows, for readers
@@ -50,6 +56,7 @@ export function ImageView({
   selected,
   editor,
   updateAttributes,
+  getPos,
 }: ReactNodeViewProps) {
   const src = node.attrs.src as string;
   const alt = node.attrs.alt as string;
@@ -60,16 +67,48 @@ export function ImageView({
   });
   const file = useFile(src);
   const figure = useRef<HTMLDivElement>(null);
-  const url = useDiagramPicture(src, file.url, figure);
-  const { diagrams, openWork } = useWorkspace();
+  const app = madeIn(src);
+  const drawn = app && app.host !== "figure" ? workInDark : undefined;
+  const url = useDiagramPicture(src, file.url, figure, drawn);
+  const { diagrams, formula, works, openWork, active } = useWorkspace();
   const diagram =
     diagrams && editor.isEditable && file.path && file.url && isDiagramPath(file.path)
       ? file.path
       : null;
-  const drawing = diagram ? diagrams!.editing(diagram) : null;
-  // A diagram that this app draws itself doesn't need another app to change it.
-  const work =
-    openWork && !diagram && editor.isEditable && file.path ? madeIn(file.path) : null;
+  const made =
+    works && editor.isEditable && file.path && file.url && works.opens(file.path)
+      ? file.path
+      : null;
+  const change = async () => {
+    const added = await works!.edit(made!);
+    // What was made from it, such as its DFA, goes under it, wherever it is by now.
+    const at = getPos();
+    if (!added.length || editor.isDestroyed || at === undefined) return;
+    const size = editor.state.doc.nodeAt(at)?.nodeSize ?? 0;
+    const images = picturesOn(active, added).map(({ href, alt }) => ({
+      type: "image",
+      attrs: { src: href, alt, title: "" },
+    }));
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(at + size, images)
+      .run();
+  };
+  const plot =
+    formula && editor.isEditable && file.path && file.url && isPlotPath(file.path)
+      ? file.path
+      : null;
+  /** What this app opens again itself, and who has it open now. */
+  const own = diagram
+    ? { edit: () => diagrams!.edit(diagram), by: diagrams!.editing(diagram) }
+    : plot
+      ? { edit: () => formula!.edit(plot), by: formula!.editing(plot) }
+      : made
+        ? { edit: () => void change(), by: works!.editing(made) }
+        : null;
+  // What this app changes itself doesn't need another app.
+  const work = openWork && !own && editor.isEditable && file.path && app;
   const [broken, setBroken] = useState<string | null>(null);
   const failed = url === null || (url !== undefined && broken === url);
   return (
@@ -98,8 +137,8 @@ export function ImageView({
       ) : (
         <div
           ref={figure}
-          className={cn("image-shown", diagram && "diagram-block")}
-          onDoubleClick={diagram ? () => diagrams!.edit(diagram) : undefined}
+          className={cn("image-shown", own && "diagram-block")}
+          onDoubleClick={own?.edit}
         >
           <img
             src={url}
@@ -110,19 +149,25 @@ export function ImageView({
             draggable={false}
             onError={() => setBroken(url)}
           />
-          {diagram && (
-            <button
-              type="button"
-              className="diagram-edit"
-              onClick={() => diagrams!.edit(diagram)}
-            >
-              <Workflow aria-hidden />
-              {t("Edit diagram")}
+          {own && (
+            <button type="button" className="diagram-edit" onClick={own.edit}>
+              {diagram ? (
+                <Workflow aria-hidden />
+              ) : plot ? (
+                <ChartSpline aria-hidden />
+              ) : (
+                <PencilLine aria-hidden />
+              )}
+              {diagram ? t("Edit diagram") : plot ? t("Edit plot") : t("Edit")}
             </button>
           )}
-          {drawing && (
+          {own?.by && (
             <span className="diagram-drawing">
-              {t("{name} is editing this diagram", { name: drawing })}
+              {diagram
+                ? t("{name} is editing this diagram", { name: own.by })
+                : plot
+                  ? t("{name} is editing this plot", { name: own.by })
+                  : t("{name} is editing this", { name: own.by })}
             </span>
           )}
           {work && (

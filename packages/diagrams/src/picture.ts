@@ -62,7 +62,7 @@ function written(mark: Mark, shown: ReadonlyMap<Mark, Shown>): string {
       : "";
     return `<path d="${pathData(path)}" fill="${fill ?? "none"}"${stroke}/>`;
   }
-  const { line, at, align, size, ink } = mark;
+  const { line, at, align, size, ink, turn } = mark;
   // Anchored where it is aligned: a program with another font still centers it.
   const [anchor, x] =
     align === "left"
@@ -74,7 +74,8 @@ function written(mark: Mark, shown: ReadonlyMap<Mark, Shown>): string {
     text: escaped(text),
     font: fontAttributes(face, style),
   }));
-  const place = `x="${trim(x)}" y="${trim(at.y)}" font-size="${trim(size)}" fill="${ink}"${anchor} xml:space="preserve"`;
+  const around = turn ? ` transform="rotate(${turn} ${trim(at.x)} ${trim(at.y)})"` : "";
+  const place = `x="${trim(x)}" y="${trim(at.y)}" font-size="${trim(size)}" fill="${ink}"${anchor}${around} xml:space="preserve"`;
   const [only] = pieces;
   return pieces.length === 1
     ? `<text ${place} ${only!.font}>${only!.text}</text>`

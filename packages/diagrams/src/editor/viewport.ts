@@ -23,14 +23,18 @@ const clamp = (k: number) => Math.min(MOST, Math.max(LEAST, k));
 
 /** What floats over the sheet at the left and the bottom. */
 const ROOM = { left: 84, top: 36, right: 36, bottom: 76 };
+/** In a narrow window (see diagrams.css) the zoom bar floats at the top. */
+const NARROW = 720;
+const UNDER_BAR = 72;
 
 /** The view with all of a box in it, not larger than life. */
 export function viewOf(box: Box | null, { width, height }: Size): View {
+  const top = width <= NARROW ? UNDER_BAR : ROOM.top;
   const room = {
     x: ROOM.left,
-    y: ROOM.top,
+    y: top,
     width: Math.max(60, width - ROOM.left - ROOM.right),
-    height: Math.max(60, height - ROOM.top - ROOM.bottom),
+    height: Math.max(60, height - top - ROOM.bottom),
   };
   const middle = { x: room.x + room.width / 2, y: room.y + room.height / 2 };
   if (!box) return { ...middle, k: 1 };

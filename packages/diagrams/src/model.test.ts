@@ -6,11 +6,14 @@ import {
   NewerFormat,
   newShape,
   readText,
+  DRAWN_KINDS,
   textOf,
   tidyText,
   toJson,
   VERSION,
   whole,
+  type Item,
+  type Shape,
 } from "./model";
 import { studyDesign } from "./samples";
 
@@ -42,6 +45,79 @@ describe("the file format", () => {
     expect(fromJson(json.replace('"up"', '"over"'))!.items[0]!.text[1]).toEqual({
       text: "2",
     });
+  });
+
+  it("asks for version 4 for its shapes, line ends and turns", () => {
+    const box = { x: 0, y: 0, width: 216, height: 132 };
+    const version = (...items: Item[]) => JSON.parse(toJson({ items })).version;
+    const from = { x: 0, y: 0 };
+    expect(version(newShape("rectangle", box), newArrow(from, { x: 9, y: 9 }))).toBe(1);
+    expect(version(newShape("cloud", box))).toBe(4);
+    expect(version(newShape("rectangle", box, { turn: 90 }))).toBe(4);
+    expect(version(newArrow(from, { x: 9, y: 9 }, { endHead: "triangle" }))).toBe(4);
+    const items = DRAWN_KINDS.map((kind) => newShape(kind, box));
+    expect(fromJson(toJson({ items }))).toEqual({ items });
+  });
+
+  it("writes only what isn't as usual of rows and columns", () => {
+    const table = newShape("table", { x: 0, y: 0, width: 240, height: 60 });
+    const { grid, ...written } = JSON.parse(toJson({ items: [table] })).items[0];
+    expect(grid).toEqual({
+      columns: [120, 120],
+      rows: [30, 30],
+      cells: [
+        ["", ""],
+        ["", ""],
+      ],
+      head: true,
+      aligns: ["left", "center"],
+    });
+    expect(written).toMatchObject({ kind: "table", width: 240 });
+  });
+
+  it("reads rows and columns that fit together only", () => {
+    const box = { x: 0, y: 0, width: 200, height: 60, id: "a" };
+    const read = (kind: string, grid?: unknown) => {
+      const json = JSON.stringify({ version: 3, items: [{ ...box, kind, grid }] });
+      return fromJson(json)!.items[0] as Shape | undefined;
+    };
+    const cells = [["a"], ["b", "c", "d"]];
+    const table = read("table", { columns: [50, 150], rows: [20, 40], cells })!;
+    expect(table.grid!.cells.map((row) => row.map(textOf))).toEqual([
+      ["a", ""],
+      ["b", "c"],
+    ]);
+    // Without rows of its own it gets the usual ones.
+    expect(read("table")!.grid!.columns).toHaveLength(2);
+    expect(
+      read("entity", { columns: [200], rows: [30], cells })!.grid!.columns,
+    ).toHaveLength(3);
+    expect(
+      read("rectangle", { columns: [200], rows: [60], cells })!.grid,
+    ).toBeUndefined();
+  });
+
+  it("keeps an arrow on a row that is there", () => {
+    const entity = newShape("entity", { x: 0, y: 0, width: 216, height: 80 });
+    const to = { x: 400, y: 0 };
+    const [there, gone] = [1, 2].map((row) => newArrow({ shape: entity.id, row }, to));
+    const { items } = fromJson(toJson({ items: [entity, there!, gone!] }))!;
+    expect(items[1]).toMatchObject({ from: { shape: entity.id, row: 1 } });
+    expect(items[2]).toMatchObject({ from: { shape: entity.id } });
+    expect(items[2]).not.toHaveProperty("from.row");
+  });
+
+  it("reads turns and text only for shapes that have them", () => {
+    const box = { x: 0, y: 0, width: 90, height: 40, text: "a" };
+    const items = [
+      { id: "a", kind: "triangle", ...box, turn: 90 },
+      { id: "b", kind: "triangle", ...box, turn: 45 },
+      { id: "c", kind: "lifeline", ...box, turn: 90 },
+      { id: "d", kind: "bar", ...box },
+    ];
+    const read = fromJson(JSON.stringify({ version: 3, items }))!.items as Shape[];
+    expect(read.map(({ turn }) => turn)).toEqual([90, ...Array(3).fill(undefined)]);
+    expect(read[3]!.text).toEqual([]);
   });
 
   it("leaves out what isn't as the format says", () => {

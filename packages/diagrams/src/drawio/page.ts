@@ -2,9 +2,11 @@ import {
   fromJson,
   newArrow,
   newId,
+  isMute,
   newShape,
   onShape,
   toJson,
+  turns,
   type Align,
   type Arrow,
   type Box,
@@ -16,13 +18,15 @@ import {
   type Run,
   type Shape,
   type Side,
+  type Turn,
 } from "../model";
 import { boxAround, grown, isLevel, middle } from "../geometry";
 import { lengthOfAll, pointAt, routed } from "../route";
-import { onSide } from "../shapes";
+import { figureOver, onSide } from "../shapes";
 import { layOut, sizeOf } from "../text";
 import { boundsOf } from "../scene";
 import { number, readCells, type Cell, type Style } from "./cells";
+import { gridFor, type FoundGrid } from "./grids";
 import { readLabel } from "./label";
 import {
   fontOf,
@@ -40,6 +44,7 @@ import {
   losesInk,
   paintFor,
   readColor,
+  turnsOf,
   uprightOf,
 } from "./look";
 import { readClip, type Asked } from "./pictures";
@@ -122,6 +127,10 @@ export function readPage(name: string, model: Element): Page {
   const shapes = new Map<string, Shape>();
   const byOurId = new Map<string, Shape>();
   const boxes = new Map<string, Box>();
+  /** Cells that are one shape of ours with what is in them. */
+  const grids = new Map<Cell, FoundGrid>();
+  /** What is a part of such a shape, with its row there. */
+  const parts = new Map<string, { of: Cell; row: number | null }>();
 
   const boxOf = ({ cell, from, holder }: Placed): Box | null => {
     const { geometry, style } = cell;
@@ -188,6 +197,8 @@ export function readPage(name: string, model: Element): Page {
     const box = boxOf(placed);
     if (!box) return [];
     boxes.set(cell.id, box);
+    const grid = grids.get(cell);
+    if (grid) return gridItems(placed, grid);
     const { runs, plainer, link } = readLabel(cell.value, style, isLane(style));
     const items = itemsFor(box, runs, placed);
     const [first] = items;
@@ -200,6 +211,17 @@ export function readPage(name: string, model: Element): Page {
       byOurId.set(first.id, first);
     }
     return items;
+  }
+
+  function gridItems({ cell }: Placed, grid: FoundGrid): Item[] {
+    const { shape, title, plainer, link, turned } = grid;
+    if (plainer || losesInk(cell.style, shape.color)) differs("text", shape);
+    if (link) differs("link", shape);
+    if (turned) differs("turned", shape);
+    if (hasEffect(cell.style)) differs("effect", shape);
+    shapes.set(cell.id, shape);
+    byOurId.set(shape.id, shape);
+    return title ? together([title, shape]) : [shape];
   }
 
   function itemsFor(box: Box, runs: Run[], placed: Placed): Item[] {
@@ -226,15 +248,28 @@ export function readPage(name: string, model: Element): Page {
     }
 
     const look = lookOf(placed);
-    const { color, lineWidth } = paintFor(style);
-    const shape = newShape(kind ?? "rectangle", box, {
-      ...look,
-      color,
-      lineWidth,
-    });
+    const paint = paintFor(style);
+    // Ours has no text for a start: then it is a circle.
+    const ours = kind && runs.length && isMute({ kind }) ? "ellipse" : kind;
+    const way = turnsOf(style, ours ?? "rectangle");
+    const turned = way ?? { shape: 0, text: 0 };
+    const may = turns({ kind: ours ?? "rectangle" });
+    // A start is all in the color of its line: theirs is in that of its fill.
+    const fill =
+      ours && isMute({ kind: ours }) ? readColor(style.get("fillColor")) : null;
+    const color = fill ? inkColor(fill) : paint.color;
+    const shape = withTurn(
+      newShape(ours ?? "rectangle", box, {
+        ...look,
+        color,
+        lineWidth: paint.lineWidth,
+      }),
+      may ? turned.shape : 0,
+    );
     if (!kind) differs("shape", shape);
-    if (isTurned(shape, style, runs.length > 0)) differs("turned", shape);
-    const items = withText(shape, box, runs, placed);
+    const lies = runs.length > 0 && (turned.text === 180 || (!may && turned.text));
+    if (!way || lies || (!may && turned.shape)) differs("turned", shape);
+    const items = withText(shape, box, runs, placed, turned);
     // A box with a small picture beside its text.
     return style.has("image")
       ? together([...items, placeFor(iconBox(box, style), placed, true)])
@@ -242,17 +277,38 @@ export function readPage(name: string, model: Element): Page {
   }
 
   /** A shape with its text: in it, or as an item of its own where ours can't have it. */
-  function withText(shape: Shape, box: Box, runs: Run[], placed: Placed): Item[] {
+  function withText(
+    shape: Shape,
+    box: Box,
+    runs: Run[],
+    placed: Placed,
+    turned: { shape: number; text: number },
+  ): Item[] {
     const { style } = placed.cell;
     if (!runs.length) return [shape];
 
     const around = textAround(box, runs, placed);
+    if (
+      around &&
+      shape.kind === "actor" &&
+      style.get("verticalLabelPosition") !== "top"
+    )
+      return [{ ...shape, ...figureOver(box), text: runs }];
     if (around) return together([shape, around]);
+    if (shape.kind === "lifeline") return [{ ...shape, text: runs }];
+    const may = turns(shape);
     const at = uprightOf(style);
     const inner = grown(box, -Math.min(8, box.width / 4, box.height / 4));
+    // Text turns with a shape of ours. When theirs doesn't, it is a text of its own.
+    const aside = may && turned.text !== 180 ? turned.text : 0;
+    if (aside && at === "middle" && (isEven(shape.kind) || aside === turned.shape))
+      return [{ ...withTurn(shape, aside), text: runs, align: alignOf(style) }];
     const text = textIn(inner, runs, placed);
-    // Ours have their text in the middle, but for a frame: it gets a text of its own.
-    if (at !== "middle" && inner.height - text.height > shape.size) {
+    if (aside) differs("turned", text);
+    const stays = may && turned.shape % 180 !== 0;
+    // Ours have their text in the middle, but for a few: it gets a text of its own.
+    const beyond = at !== "middle" && inner.height - text.height > shape.size;
+    if (stays || (beyond && shape.kind !== "package")) {
       if (at === "top" && shape.kind === "rectangle" && !losesInk(style, shape.color))
         return [{ ...shape, kind: "frame", text: runs, align: alignOf(style) }];
       if (typeof shape.color === "string" || !shape.color.fill)
@@ -387,22 +443,6 @@ export function readPage(name: string, model: Element): Page {
     return null;
   }
 
-  function isTurned(shape: Shape, style: Style, says: boolean): boolean {
-    const turn = ((Math.round(number(style.get("rotation"))) % 360) + 360) % 360;
-    const { kind } = shape;
-    const even = isEven(kind);
-    if (says && (turn || style.get("horizontal") === "0")) return true;
-    if (turn % 180 ? !(even && turn % 90 === 0) : turn && !even) return true;
-    if (even) return false;
-    // A triangle of theirs points to the right.
-    const usual = kind === "triangle" ? "north" : "east";
-    return (
-      (style.get("direction") ?? "east") !== usual ||
-      style.get("flipH") === "1" ||
-      style.get("flipV") === "1"
-    );
-  }
-
   /* ---------- Arrows ---------- */
 
   function endOf(
@@ -410,9 +450,33 @@ export function readPage(name: string, model: Element): Page {
     x: string | undefined,
     y: string | undefined,
     free: Point | null,
+    level?: number,
   ): End | null {
     const [across, down] = [number(x, 0.5), number(y, 0.5)];
+    const part = id === null ? undefined : parts.get(id);
+    const whole = part && shapes.get(part.of.id);
+    if (whole) {
+      const { row } = part;
+      if (row !== null)
+        return {
+          shape: whole.id,
+          row,
+          ...(x === undefined ? {} : { side: across < 0.5 ? "left" : "right" }),
+        };
+      const own = boxes.get(id!);
+      if (x === undefined || y === undefined || !own) return { shape: whole.id };
+      return sideAt(
+        whole.id,
+        (own.x + across * own.width - whole.x) / whole.width,
+        (own.y + down * own.height - whole.y) / whole.height,
+      );
+    }
     const shape = id === null ? undefined : shapes.get(id);
+    // A message goes from line to line at the height it is led through.
+    if (shape?.kind === "lifeline" && level !== undefined) {
+      const at = (level - shape.y) / shape.height;
+      if (at > 0 && at <= 1) return { shape: shape.id, side: "right", at };
+    }
     if (shape)
       return x === undefined || y === undefined
         ? { shape: shape.id }
@@ -432,23 +496,28 @@ export function readPage(name: string, model: Element): Page {
       y: point.y + from.y,
     });
     const [start, stop] = [geometry?.start, geometry?.stop];
+    const through = (geometry?.points ?? []).map(moved);
+    /** How high a message is, when its end doesn't say so. */
+    const levelOf = (y: string | undefined, by: Point | undefined) =>
+      y === undefined ? by?.y : undefined;
     const a = endOf(
       cell.source,
       style.get("exitX"),
       style.get("exitY"),
       start ? moved(start) : null,
+      levelOf(style.get("exitY"), through[0]),
     );
     const b = endOf(
       cell.target,
       style.get("entryX"),
       style.get("entryY"),
       stop ? moved(stop) : null,
+      levelOf(style.get("entryY"), through.at(-1)),
     );
     if (!a || !b) {
       differs("loose");
       return [];
     }
-    const through = (geometry?.points ?? []).map(moved);
     const route =
       style.get("curved") === "1"
         ? "curved"
@@ -547,6 +616,17 @@ export function readPage(name: string, model: Element): Page {
 
   /* ---------- All of them, in the order they are drawn ---------- */
 
+  /** The table, lanes or class a cell is with what is in it, when ours can be the same. */
+  function gridOf(placed: Placed): FoundGrid | null {
+    const box = boxOf(placed);
+    if (!box || box.width <= 0 || box.height <= 0) return null;
+    const holds = ({ id }: Cell) =>
+      (inside.get(id) ?? []).filter((one) => one.is === "shape" && one.id !== id);
+    const all = [placed.cell, ...holds(placed.cell)];
+    if (all.some((one) => holds(one).some(({ visible }) => !visible))) return null;
+    return gridFor(placed.cell, box, lookOf(placed), holds);
+  }
+
   const placed: Placed[] = [];
   const seen = new Set<Cell>();
   const visit = (
@@ -563,9 +643,18 @@ export function readPage(name: string, model: Element): Page {
     const open = drawn && !cell.collapsed;
     const own = (inside.get(cell.id) ?? []).filter((one) => one !== cell);
     const isShape = cell.is === "shape";
-    if (isShape && open && own.length && groups.length < MOST_GROUPS)
+    const part = parts.has(cell.id);
+    const grid =
+      isShape && open && !part ? gridOf({ cell, from, holder, groups }) : null;
+    if (grid) grids.set(cell, grid);
+    // What is drawn in lanes moves along with them, without a group.
+    else if (isShape && open && own.length && !part && groups.length < MOST_GROUPS)
       groups = [newId(), ...groups];
-    if (cell.is !== "layer") {
+    for (const [one, row] of grid?.parts ?? []) parts.set(one.id, { of: cell, row });
+    if (part) {
+      const box = boxOf({ cell, from, holder, groups });
+      if (box) boxes.set(cell.id, box);
+    } else if (cell.is !== "layer") {
       if (drawn) placed.push({ cell, from, holder, groups });
       else differs("hidden");
     }
@@ -622,6 +711,9 @@ export function readPage(name: string, model: Element): Page {
     }),
   };
 }
+
+const withTurn = (shape: Shape, turn: number): Shape =>
+  turn ? { ...shape, turn: turn as Turn } : shape;
 
 /** The small picture in a box with a text: at the left and half way down, unless it says so. */
 function iconBox(box: Box, style: Style): Box {

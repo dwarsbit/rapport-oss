@@ -2,7 +2,8 @@
 // scholarkit-i18n extract [--check] [--add <lang>] <src>... <locales>
 //
 //   extract   bring the catalogs in <locales> up to date with the messages in each <src>
-//             (the app's folder, and node_modules/<package>/src for a shared package it shows)
+//             (the app's folder, and node_modules/<package>/src for a shared package it shows,
+//             or node_modules/<package>/src/<file>.ts for what that file loads)
 //   --check   change nothing; exit 1 if a catalog is out of date (CI and tests)
 //   --add     start a catalog for a new language
 

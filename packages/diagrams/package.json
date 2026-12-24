@@ -11,6 +11,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./drawio": "./src/drawio/index.ts",
+    "./formula": "./src/formula.ts",
     "./svg": "./src/svg.ts",
     "./diagrams.css": "./src/diagrams.css"
   },
@@ -19,7 +20,8 @@
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "vitest run",
-    "widths": "node scripts/widths.mjs"
+    "widths": "node scripts/widths.mjs",
+    "letters": "node scripts/letters.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/arimo": "^0.4.3",

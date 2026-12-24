@@ -3,6 +3,7 @@ import { FAMILIES } from "../text";
 import { isBold, isItalic } from "../fonts";
 import { pathData } from "../geometry";
 import { wholeBox } from "../crop";
+import { sameCell, type Cell } from "../grid";
 import { isPicture, type Item, type Shape } from "../model";
 import { marksOf, type Mark, type Part } from "../scene";
 
@@ -42,7 +43,7 @@ function MarkView({ mark }: { mark: Mark }): ReactNode {
       />
     );
   }
-  const { line, at, align, size, ink } = mark;
+  const { line, at, align, size, ink, turn } = mark;
   const x =
     at.x + (align === "left" ? 0 : align === "right" ? line.width : line.width / 2);
   return (
@@ -51,6 +52,7 @@ function MarkView({ mark }: { mark: Mark }): ReactNode {
       y={at.y}
       fontSize={size}
       fill={ink}
+      transform={turn ? `rotate(${turn} ${at.x} ${at.y})` : undefined}
       textAnchor={align === "left" ? "start" : align === "right" ? "end" : "middle"}
     >
       {line.pieces.map(({ text, face, style }, i) => (
@@ -77,6 +79,7 @@ export const ItemView = memo(function ItemView({
   to,
   dark,
   typing,
+  cell,
   cropping,
 }: {
   item: Item;
@@ -85,6 +88,8 @@ export const ItemView = memo(function ItemView({
   dark: boolean;
   /** Which of its texts is in the field over the sheet. */
   typing: Part | null;
+  /** Of a shape with rows and columns, only the text of this cell. */
+  cell: Cell | null;
   /** All of the picture shows, faint around the part that is kept. */
   cropping: boolean;
 }) {
@@ -102,8 +107,9 @@ export const ItemView = memo(function ItemView({
       ? marks
       : marks.filter(
           (mark) =>
-            !(mark.is === "text" && mark.of === typing) &&
-            !(mark.is === "path" && mark.written === typing),
+            mark.is === "picture" ||
+            (mark.is === "text" ? mark.of : mark.written) !== typing ||
+            (cell && mark.cell && !sameCell(cell, mark.cell)),
         );
   return (
     <>

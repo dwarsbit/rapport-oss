@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pageAddress } from "./addresses";
-import { madeIn, withoutWork, workPage } from "./work";
+import { madeIn, withoutWork, workInDark, workPage } from "./work";
 
 describe("work of the small apps", () => {
   it("knows the app by the end of the name", () => {
@@ -30,5 +30,23 @@ describe("work of the small apps", () => {
         `<svg data-automata="eJx-_9" width="9" data-figure='{"items":[{"text":"a > b"}]}'>${text}`,
       ),
     ).toBe(`<svg width="9">${text}`);
+    expect(
+      withoutWork(
+        '<svg width="9">\n<metadata>formula-sheet:eJx+/9==</metadata>\n<path/></svg>',
+      ),
+    ).toBe('<svg width="9">\n<path/></svg>');
+    expect(
+      withoutWork(`<svg data-logic="eJx" data-part="tree" width="9">${text}`),
+    ).toBe(`<svg width="9">${text}`);
+  });
+
+  it("shows a picture in light lines on a dark page, and leaves others alone", () => {
+    const marks =
+      '<rect fill="#ffffff"/><path stroke="#111111"/><text fill="#111111">fill="x"</text><path fill="#123456"/>';
+    expect(workInDark(`<svg data-logic="eJx">${marks}</svg>`)).toBe(
+      '<svg data-logic="eJx"><rect fill="none"/><path stroke="#ece9ee"/><text fill="#ece9ee">fill="x"</text><path fill="#123456"/></svg>',
+    );
+    expect(workInDark(`<svg data-figure="eJx">${marks}</svg>`)).toBeNull();
+    expect(workInDark("not a picture")).toBeNull();
   });
 });

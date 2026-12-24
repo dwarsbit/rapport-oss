@@ -1,7 +1,12 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { equationsBefore, insertBelow } from "../editor/equations";
 import { newTargetId, numberingOf } from "../editor/numbering";
+import { cn } from "../lib/cn";
+import { relativeHref } from "../lib/links";
+import { parentOf } from "../lib/paths";
+import { useWorkspace } from "../lib/workspace";
 import { t } from "@scholarkit/i18n";
 
 export interface MathTarget {
@@ -9,7 +14,10 @@ export interface MathTarget {
   kind: "blockMath" | "inlineMath";
 }
 
-/** A small field under an equation to write its TeX. */
+/** Menus open outside the field, and a click in one is no click elsewhere. */
+const MENUS = ".sk-menu-layer";
+
+/** A small field under an equation to write its TeX, and what the app can do with it. */
 export function MathPopover({
   editor,
   target,
@@ -24,6 +32,18 @@ export function MathPopover({
   const node = editor.state.doc.nodeAt(target.pos);
   const [latex, setLatex] = useState((node?.attrs.latex as string | undefined) ?? "");
 
+  const { formula, active } = useWorkspace();
+
+  // How tall the popover is: an answer or a plot in it can need another place.
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const popover = ref.current;
+    if (!popover || !formula) return;
+    const watch = new ResizeObserver(() => setHeight(popover.offsetHeight));
+    watch.observe(popover);
+    return () => watch.disconnect();
+  }, [formula]);
+
   useLayoutEffect(() => {
     const popover = ref.current;
     const anchor = editor.view.nodeDOM(target.pos);
@@ -31,13 +51,18 @@ export function MathPopover({
     void computePosition(anchor, popover, {
       placement: "bottom",
       strategy: "fixed",
-      middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
+      middleware: [
+        offset(6),
+        flip({ padding: 8 }),
+        // Rather over the equation than out of the window.
+        shift({ padding: 8, crossAxis: Boolean(formula) }),
+      ],
     }).then(({ x, y }) => {
       popover.style.left = `${x}px`;
       popover.style.top = `${y}px`;
       popover.style.opacity = "1";
     });
-  }, [editor, target.pos, latex]);
+  }, [editor, target.pos, latex, height, formula]);
 
   // The editor takes the focus back a frame after a block is inserted,
   // so the field asks for it after that.
@@ -113,33 +138,67 @@ export function MathPopover({
   const onOutside = useEffectEvent(() => finish("outside"));
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) onOutside();
+      const at = event.target as Element;
+      if (!ref.current?.contains(at) && !at.closest(MENUS)) onOutside();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, []);
 
+  /** Under a dialog the equation stays selected, so a plot finds its place when it is kept. */
+  const inDialog = useRef(false);
+  const insertAnswer = (answer: string) => {
+    onClose();
+    insertBelow(editor, target.pos, { type: "blockMath", attrs: { latex: answer } });
+    editor.view.focus();
+  };
+  const insertPlot = (path: string) => {
+    if (!inDialog.current) onClose();
+    if (editor.isDestroyed) return;
+    const alt = t("Plot");
+    insertBelow(editor, inDialog.current ? editor.state.selection.from : target.pos, {
+      type: "image",
+      attrs: {
+        src: relativeHref(active ? parentOf(active) : "", path),
+        alt,
+        title: "",
+        id: newTargetId("fig", alt, numberingOf(editor.state).keys()),
+      },
+    });
+    editor.view.focus();
+  };
+
   return (
     <div
       ref={ref}
-      className="popover fixed z-30 w-[min(22rem,calc(100vw-1rem))] p-2"
+      className={cn(
+        "popover fixed z-30 p-2",
+        formula
+          ? "max-h-[calc(100vh-1rem)] w-[min(35rem,calc(100vw-1rem))] overflow-y-auto"
+          : "w-[min(22rem,calc(100vw-1rem))]",
+      )}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        finish("escape");
+      }}
       // Transparent until it is placed; a hidden field could not take the focus.
       style={{ opacity: 0 }}
     >
       <textarea
         ref={field}
         autoFocus
-        rows={target.kind === "blockMath" ? 3 : 1}
+        rows={
+          // With an answer under it, the field is only as tall as what is in it.
+          formula ? latex.split("\n").length : target.kind === "blockMath" ? 3 : 1
+        }
         value={latex}
         spellCheck={false}
         aria-label={t("Equation in TeX")}
         placeholder={t("E = mc^2")}
         onChange={(event) => update(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            finish("escape");
-          } else if (event.key === "Enter" && !event.shiftKey) {
+          if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             finish("enter");
           }
@@ -162,6 +221,20 @@ export function MathPopover({
           />
           {t("Numbered equation")}
         </label>
+      )}
+      {formula && latex.trim() && (
+        <div className="mt-2 border-t px-1 pt-2.5 text-xs text-muted-foreground">
+          <formula.Card
+            tex={latex}
+            above={equationsBefore(editor.state.doc, target.pos)}
+            onAdd={insertAnswer}
+            onPlot={insertPlot}
+            onSheet={() => {
+              inDialog.current = true;
+              finish("escape");
+            }}
+          />
+        </div>
       )}
     </div>
   );

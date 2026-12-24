@@ -26,6 +26,28 @@ const KINDS = new Map<string, ShapeKind>(
     document: "document",
     curlyBracket: "brace",
     text: "text",
+    trapezoid: "trapezoid",
+    cube: "cube",
+    cloud: "cloud",
+    callout: "callout",
+    step: "chevron",
+    singleArrow: "blockArrow",
+    process: "subprocess",
+    process2: "subprocess",
+    manualInput: "manualInput",
+    note: "note",
+    note2: "note",
+    folder: "package",
+    component: "component",
+    module: "component",
+    umlActor: "actor",
+    actor: "actor",
+    umlLifeline: "lifeline",
+    startState: "start",
+    endState: "end",
+    "mxgraph.flowchart.predefined_process": "subprocess",
+    "mxgraph.flowchart.manual_input": "manualInput",
+    "mxgraph.flowchart.manual_operation": "trapezoid",
     "mxgraph.flowchart.decision": "diamond",
     "mxgraph.flowchart.terminator": "pill",
     "mxgraph.flowchart.start_1": "ellipse",
@@ -73,6 +95,46 @@ export const uprightOf = (style: Style): "top" | "middle" | "bottom" => {
 export const isEven = (kind: ShapeKind): boolean =>
   ["rectangle", "rounded", "pill", "ellipse", "diamond", "frame"].includes(kind);
 
+const DIRECTIONS = ["east", "south", "west", "north"];
+/** Shapes that are the same when their top and bottom change places, and the other way around. */
+const LEVEL: readonly ShapeKind[] = ["chevron", "blockArrow", "brace", "triangle"];
+const UPRIGHT: readonly ShapeKind[] = [
+  "trapezoid",
+  "cylinder",
+  "actor",
+  "start",
+  "end",
+];
+
+/**
+ * How far a shape and its text are turned, in degrees clockwise: a direction turns the shape
+ * alone. Null for a shape that is mirrored in a way ours can't be, or stands askew.
+ */
+export function turnsOf(
+  style: Style,
+  kind: ShapeKind,
+): { shape: number; text: number } | null {
+  const around = (turn: number) => ((turn % 360) + 360) % 360;
+  const rotation = around(Math.round(number(style.get("rotation"))));
+  if (rotation % 90) return null;
+  const direction = style.get("direction");
+  const [across, down] = ["flipH", "flipV"].map((name) => style.get(name) === "1");
+  let turn = Math.max(0, DIRECTIONS.indexOf(direction ?? "east")) * 90;
+  if ((across || down) && !isEven(kind)) {
+    if (turn) return null;
+    if (LEVEL.includes(kind)) turn = across ? 180 : 0;
+    else if (UPRIGHT.includes(kind)) turn = down ? 180 : 0;
+    else return null;
+  }
+  // A triangle of theirs points to the right, and this one is wide at its top.
+  if (kind === "triangle") turn += 90;
+  if (kindName(style) === "mxgraph.flowchart.manual_operation") turn += 180;
+  return {
+    shape: isEven(kind) ? 0 : around(turn + rotation),
+    text: around(rotation + (style.get("horizontal") === "0" ? 270 : 0)),
+  };
+}
+
 const HEADS = new Map<string, Head>(
   Object.entries({
     none: "none",
@@ -83,6 +145,21 @@ const HEADS = new Map<string, Head>(
     open: "open",
     openThin: "open",
     oval: "dot",
+    diamond: "diamond",
+    diamondThin: "diamond",
+    ERmandOne: "one",
+    ERzeroToOne: "zeroOne",
+    ERoneToMany: "oneMany",
+    ERzeroToMany: "zeroMany",
+  } as const),
+);
+/** The same ones when they aren't filled. */
+const HOLLOW = new Map<string, Head>(
+  Object.entries({
+    block: "triangle",
+    blockThin: "triangle",
+    diamond: "diamondOpen",
+    diamondThin: "diamondOpen",
   } as const),
 );
 
@@ -93,11 +170,15 @@ export function headOf(
 ): { head: Head; same: boolean } {
   const name = style.get(`${end}Arrow`) ?? (end === "end" ? "classic" : "none");
   const known = HEADS.get(name);
-  const hollow = style.get(`${end}Fill`) === "0";
-  if (known)
-    return { head: known, same: known === "open" || known === "none" || !hollow };
+  const empty = style.get(`${end}Fill`) === "0";
+  const hollow = empty ? HOLLOW.get(name) : undefined;
+  if (hollow) return { head: hollow, same: true };
+  if (known) {
+    const fills = known === "filled" || known === "dot";
+    return { head: known, same: !(empty && fills) };
+  }
   return {
-    head: /many/i.test(name) ? "open" : /^ER/.test(name) ? "none" : "filled",
+    head: name === "ERmany" ? "oneMany" : /^ER/.test(name) ? "one" : "filled",
     same: false,
   };
 }

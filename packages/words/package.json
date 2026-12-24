@@ -32,6 +32,22 @@
     "./latex/word-count": {
       "types": "./dist/latex/word-count.d.ts",
       "default": "./dist/latex/word-count.js"
+    },
+    "./latex/math-region": {
+      "types": "./dist/latex/math-region.d.ts",
+      "default": "./dist/latex/math-region.js"
+    },
+    "./latex/doc-structure": {
+      "types": "./dist/latex/doc-structure.d.ts",
+      "default": "./dist/latex/doc-structure.js"
+    },
+    "./latex/search": {
+      "types": "./dist/latex/search.d.ts",
+      "default": "./dist/latex/search.js"
+    },
+    "./latex/suggest": {
+      "types": "./dist/latex/suggest.d.ts",
+      "default": "./dist/latex/suggest.js"
     }
   },
   "scripts": {

@@ -76,13 +76,18 @@ export async function toCanvas(drawing: Drawing): Promise<HTMLCanvasElement> {
         context.stroke(path);
       }
     } else {
-      context.fillStyle = mark.ink;
-      let { x } = mark.at;
+      const { at, ink, size, turn = 0 } = mark;
+      context.save();
+      context.translate(at.x, at.y);
+      context.rotate((turn * Math.PI) / 180);
+      context.fillStyle = ink;
+      let x = 0;
       for (const { text, face, style, width } of mark.line.pieces) {
-        context.font = cssFont(face, style, mark.size);
-        context.fillText(text, x, mark.at.y);
+        context.font = cssFont(face, style, size);
+        context.fillText(text, x, 0);
         x += width;
       }
+      context.restore();
     }
   }
   return canvas;

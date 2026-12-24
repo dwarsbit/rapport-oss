@@ -49,7 +49,7 @@ pnpm i18n                                         # bring the catalogs up to dat
 scholarkit-i18n extract --add nl src src/locales  # start a catalog for Dutch
 ```
 
-A shared package with interface text, such as `@scholarkit/updates`, uses `t()` too. The app's catalogs hold its messages: list the package's `src` after the app's own, as `node_modules/@scholarkit/updates/src`, which works in the workspace and in the mirrors.
+A shared package with interface text, such as `@scholarkit/updates`, uses `t()` too. The app's catalogs hold its messages: list the package's `src` after the app's own, as `node_modules/@scholarkit/updates/src`, which works in the workspace and in the mirrors. An app that uses only a part of a package, through an entry such as `@scholarkit/automata-editor/parts`, lists that file instead (`node_modules/@scholarkit/automata-editor/src/parts.ts`): its catalogs then hold the messages of what the file loads.
 
 A new language starts as a draft. Release builds and emails offer only the languages marked `reviewed` in `LANGUAGES` (`src/translator.ts`); development builds offer the drafts too, so they can be checked in place. Set `reviewed: true` once people have read the whole translation, in every app.
 
