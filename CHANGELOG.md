@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- **Loading screen**: the four shapes of the Scholarkit icon go round while Rapport opens. A ring turned there. They stand still when your device asks for less motion.
+
 ## 0.2.0 (2026-12-23)
 
 - **Recordings**: in the browser, a recording you send, check or remove on your phone or in another window shows right away, and so does a transcript that is ready. You had to reload the page.

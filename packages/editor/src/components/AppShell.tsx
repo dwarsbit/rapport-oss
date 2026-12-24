@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { KitLoader } from "@scholarkit/illustrations";
 import { cn } from "../lib/cn";
 
 /** A grey placeholder for something the loading screen doesn't have yet. */
@@ -20,10 +21,10 @@ const SIDEBAR_ROWS = [72, 56, 84, 64, 76, 52];
 /**
  * The loading screen Cursive and Binder share, and Polemic has in its own
  * layout: the app's layout comes first, with the app's icon, placeholders
- * where the sidebar, the header and the avatar go, and a spinner where the
- * project opens, so nothing jumps when it is there. It uses the apps' own
- * `.app` and `.sidebar` layout, so it is the same width and folds away on a
- * phone the same way.
+ * where the sidebar, the header and the avatar go, and the Scholarkit loader
+ * where the project opens, so nothing jumps when it is there. It uses the
+ * apps' own `.app` and `.sidebar` layout, so it is the same width and folds
+ * away on a phone the same way.
  */
 export function AppLoading({
   mark,
@@ -77,12 +78,7 @@ export function AppLoading({
         </div>
         <div className="grid min-h-0 flex-1 place-items-center p-6 text-center">
           <div className="flex flex-col items-center gap-3">
-            {!failed && (
-              <span
-                aria-hidden
-                className="size-5 animate-spin rounded-full border-2 border-muted border-t-primary-fill motion-reduce:animate-none"
-              />
-            )}
+            {!failed && <KitLoader />}
             <p
               className={cn(
                 "text-sm",

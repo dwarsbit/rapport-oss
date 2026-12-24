@@ -5,6 +5,8 @@
 @import "@fontsource-variable/dm-sans/opsz.css";
 @import "@fontsource-variable/jetbrains-mono";
 @import "katex/dist/katex.min.css";
+/* The loader on the loading screen. */
+@import "@scholarkit/illustrations/kit-loader.css";
 
 @custom-variant dark (&:is(.dark *));
 

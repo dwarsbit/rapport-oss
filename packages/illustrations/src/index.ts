@@ -1,4 +1,5 @@
 export { Illustration, type IllustrationProps } from "./Illustration";
+export { KitLoader, type KitLoaderProps } from "./KitLoader";
 export {
   DRAWINGS,
   HEIGHT,

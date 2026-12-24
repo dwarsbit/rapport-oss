@@ -1,0 +1,165 @@
+/* The Scholarkit loader, "Turn": the four shapes of the Kit icon go round its grid.
+   Every place runs the same loop (square, quarter circle, arch, circle), a quarter
+   of a loop after the place before it, so each shape seems to move on to the next
+   place. The color goes round the color wheel with the shape, so it stays clear
+   on the way from one to the next. Markup: see KitLoader.tsx. */
+
+/* Numbers that can be animated: the lightness, chroma and hue of one shape. */
+@property --sk-kit-l {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.5;
+}
+@property --sk-kit-c {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.1;
+}
+@property --sk-kit-h {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.sk-kit-loader {
+  --sk-kit-size: 28px;
+  /* The icon's colors: plum #623E64, petrol #0F5B62, rust #9A4A1C, ochre #B5841C. */
+  --sk-kit-plum-l: 0.42;
+  --sk-kit-plum-c: 0.076;
+  --sk-kit-plum-h: 325;
+  --sk-kit-petrol-l: 0.432;
+  --sk-kit-petrol-c: 0.069;
+  --sk-kit-petrol-h: 204.6;
+  --sk-kit-rust-l: 0.503;
+  --sk-kit-rust-c: 0.121;
+  --sk-kit-rust-h: 47;
+  --sk-kit-ochre-l: 0.645;
+  --sk-kit-ochre-c: 0.125;
+  --sk-kit-ochre-h: 80.4;
+  /* The shapes as corner radii of a square, with the icon's 7-in-62 corners. */
+  --sk-kit-square: 11.3%;
+  --sk-kit-circle: 50%;
+  --sk-kit-quarter: 11.3% 11.3% 11.3% 100%;
+  --sk-kit-arch: 50% 50% 11.3% 11.3%;
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  /* The icon's gap: 14 on a grid of 138. */
+  gap: calc(var(--sk-kit-size) * 14 / 138);
+  inline-size: var(--sk-kit-size);
+  block-size: var(--sk-kit-size);
+}
+
+/* On dark, the lighter color each app has there: Polemic, Binder, Cursive, Waypoint. */
+.dark .sk-kit-loader {
+  --sk-kit-plum-l: 0.68;
+  --sk-kit-plum-c: 0.08;
+  --sk-kit-petrol-l: 0.77;
+  --sk-kit-petrol-c: 0.075;
+  --sk-kit-petrol-h: 200;
+  --sk-kit-rust-l: 0.76;
+  --sk-kit-rust-c: 0.1;
+  --sk-kit-rust-h: 52;
+  --sk-kit-ochre-l: 0.803;
+  --sk-kit-ochre-c: 0.119;
+  --sk-kit-ochre-h: 84;
+}
+
+.sk-kit-loader > span {
+  /* Where the place is, clockwise from the square: it starts that much later. */
+  --sk-kit-place: 0;
+  display: block;
+  background-color: oklch(var(--sk-kit-l) var(--sk-kit-c) var(--sk-kit-h));
+  animation: sk-kit-turn 3.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation-delay: calc(var(--sk-kit-place) * 0.97s - 3.6s);
+}
+
+/* Standing still, the four places are the icon: square, circle, quarter circle, arch. */
+.sk-kit-loader > span:nth-child(1) {
+  --sk-kit-l: var(--sk-kit-plum-l);
+  --sk-kit-c: var(--sk-kit-plum-c);
+  --sk-kit-h: var(--sk-kit-plum-h);
+  border-radius: var(--sk-kit-square);
+}
+.sk-kit-loader > span:nth-child(2) {
+  --sk-kit-place: 1;
+  --sk-kit-l: var(--sk-kit-petrol-l);
+  --sk-kit-c: var(--sk-kit-petrol-c);
+  --sk-kit-h: var(--sk-kit-petrol-h);
+  border-radius: var(--sk-kit-circle);
+}
+.sk-kit-loader > span:nth-child(3) {
+  --sk-kit-place: 3;
+  --sk-kit-l: var(--sk-kit-rust-l);
+  --sk-kit-c: var(--sk-kit-rust-c);
+  --sk-kit-h: var(--sk-kit-rust-h);
+  border-radius: var(--sk-kit-quarter);
+}
+.sk-kit-loader > span:nth-child(4) {
+  --sk-kit-place: 2;
+  --sk-kit-l: var(--sk-kit-ochre-l);
+  --sk-kit-c: var(--sk-kit-ochre-c);
+  --sk-kit-h: var(--sk-kit-ochre-h);
+  border-radius: var(--sk-kit-arch);
+}
+
+@keyframes sk-kit-turn {
+  0%,
+  11% {
+    border-radius: var(--sk-kit-square);
+    --sk-kit-l: var(--sk-kit-plum-l);
+    --sk-kit-c: var(--sk-kit-plum-c);
+    --sk-kit-h: var(--sk-kit-plum-h);
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.84);
+  }
+  25%,
+  36% {
+    border-radius: var(--sk-kit-quarter);
+    --sk-kit-l: var(--sk-kit-rust-l);
+    --sk-kit-c: var(--sk-kit-rust-c);
+    --sk-kit-h: calc(var(--sk-kit-rust-h) + 360);
+    transform: scale(1);
+  }
+  43% {
+    transform: scale(0.84);
+  }
+  50%,
+  61% {
+    border-radius: var(--sk-kit-arch);
+    --sk-kit-l: var(--sk-kit-ochre-l);
+    --sk-kit-c: var(--sk-kit-ochre-c);
+    --sk-kit-h: calc(var(--sk-kit-ochre-h) + 360);
+    transform: scale(1);
+  }
+  68% {
+    transform: scale(0.84);
+  }
+  75%,
+  86% {
+    border-radius: var(--sk-kit-circle);
+    --sk-kit-l: var(--sk-kit-petrol-l);
+    --sk-kit-c: var(--sk-kit-petrol-c);
+    --sk-kit-h: calc(var(--sk-kit-petrol-h) + 360);
+    transform: scale(1);
+  }
+  93% {
+    transform: scale(0.84);
+  }
+  100% {
+    border-radius: var(--sk-kit-square);
+    --sk-kit-l: var(--sk-kit-plum-l);
+    --sk-kit-c: var(--sk-kit-plum-c);
+    --sk-kit-h: calc(var(--sk-kit-plum-h) + 360);
+    transform: scale(1);
+  }
+}
+
+/* With less motion asked for, the loader is the icon, standing still. */
+@media (prefers-reduced-motion: reduce) {
+  .sk-kit-loader > span {
+    animation: none;
+  }
+}

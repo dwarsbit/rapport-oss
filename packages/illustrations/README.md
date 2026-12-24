@@ -6,6 +6,8 @@ The Scholarkit drawings, in the style we call **Line and tint**: one everyday ob
 - `src/Illustration.tsx`: `<Illustration name="folder" />`, for React. It draws in the page's own tokens: the line in `--foreground`, the paper in `--background` and the shape in `--primary`, so each app shows it in its own color and in dark mode. Pass `tint`, `line` or `paper` to choose other colors. Drawings are decorative and hidden from screen readers.
 - `src/svg.ts` (`@scholarkit/illustrations/svg`): a drawing as an SVG file with fixed colors, for pictures that can't follow a theme. `scripts/email-illustrations.mjs` at the root uses it to write the emails' PNG files.
 
+- `src/KitLoader.tsx`: `<KitLoader />`, the loader on the apps' loading screens: the four shapes of the Kit icon going round its grid, each place changing into the next shape. It is for a whole app or project on its way, at 24 px or more; small waits next to text keep the one-color ring. Its styles are `src/kit-loader.css` (`@scholarkit/illustrations/kit-loader.css`), which the editor's `tokens.css` and Polemic's `index.css` import. On dark it uses the apps' lighter colors, and it stands still when less motion is asked for.
+
 The editor's `EmptyState` takes a drawing with `illustration="…"`. The website wraps it in `components/site/drawing.tsx`.
 
 | Drawing      | Where it goes                                   |

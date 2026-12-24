@@ -8,7 +8,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./svg": "./src/svg.ts"
+    "./svg": "./src/svg.ts",
+    "./kit-loader.css": "./src/kit-loader.css"
   },
   "scripts": {
     "lint": "eslint .",
