@@ -69,15 +69,18 @@ export function led(
   const next = new Map<string, Joining>();
   /** The lines of the arrows that are done, and of those that stay: others keep off them. */
   const used: Used[] = [];
+  const lines = new Map<string, Used[]>();
   const ends: End[] = [];
   const lay = (arrow: Arrow) => {
     const points = pointsOn(routed(arrow, shapes).pieces);
     ends.push({ at: points[0]!, head: arrow.startHead });
     ends.push({ at: points.at(-1)!, head: arrow.endHead });
-    points.slice(1).forEach((b, i) => {
+    const own = points.slice(1).flatMap((b, i): Used[] => {
       const a = points[i]!;
-      if (Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5) used.push([a, b]);
+      return Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5 ? [[a, b]] : [];
     });
+    used.push(...own);
+    lines.set(arrow.id, own);
   };
   const settle = (arrow: Joining) => {
     lay(arrow);
@@ -119,7 +122,12 @@ export function led(
   return {
     items: drawing.items.map((item) =>
       led.has(item.id)
-        ? labelled(next.get(item.id)!, shapes, (id) => leaving.get(id) ?? 0)
+        ? labelled(
+            next.get(item.id)!,
+            shapes,
+            (id) => leaving.get(id) ?? 0,
+            [...lines].flatMap(([id, own]) => (id === item.id ? [] : own)),
+          )
         : item,
     ),
   };
@@ -404,21 +412,23 @@ function passes(a: Point, b: Point, box: Box): boolean {
   return high > low;
 }
 
-/** A label goes on a part of the line that is its own, and not on a shape. */
+/** A label goes on a part of the line that is its own, and not on a shape or another line. */
 function labelled(
   arrow: Joining,
   shapes: Shapes,
   leaving: (id: string) => number,
+  others: readonly Used[],
 ): Arrow {
   if (!arrow.text.length) return arrow;
   if (arrow.route !== "corners") return { ...arrow, labelAt: 0.5 };
   const { pieces } = routed(arrow, shapes);
   const whole = lengthOfAll(pieces);
   const boxes = boxesFor(arrow, shapes);
-  /** How much of the label lies on something, at a place on the line. */
-  const onSomething = (labelAt: number) => {
+  const lines = others.map((ends) => boxOf(ends)!);
+  /** Whether the label is clear of these, at a place on the line. */
+  const clearOf = (all: readonly Box[]) => (labelAt: number) => {
     const label = grown(drawnArrow({ ...arrow, labelAt }, shapes).label, -3);
-    return boxes.some((box) => touches(label, box));
+    return !all.some((box) => touches(label, box));
   };
   const { label } = drawnArrow(arrow, shapes);
   let at = 0;
@@ -440,5 +450,6 @@ function labelled(
   const roomy = parts.filter(({ room }) => room > 8);
   const longest = parts.reduce((one, two) => (two.room > one.room ? two : one));
   const all = [...roomy, longest, ...parts].flatMap(({ places }) => places);
-  return { ...arrow, labelAt: all.find((one) => !onSomething(one)) ?? all[0]! };
+  const labelAt = all.find(clearOf([...boxes, ...lines])) ?? all.find(clearOf(boxes));
+  return { ...arrow, labelAt: labelAt ?? all[0]! };
 }

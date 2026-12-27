@@ -28,6 +28,7 @@ import {
 } from "../references/reference";
 import { useBinderSource } from "../references/binders";
 import { cn } from "../lib/cn";
+import { paperIds, usePaperMarks } from "../references/paper-marks";
 import { addReference } from "./CiteMenu";
 import { Select } from "./Select";
 import { citePassage } from "@scholarkit/passages";
@@ -294,6 +295,7 @@ export function BibliographyView({
 }: ReactNodeViewProps) {
   const { states, cited, checking, problem, check, style, numbers, setStyle } =
     usePageReferences();
+  const marks = usePaperMarks();
   const editable = editor.isEditable;
   const source = node.attrs.source as string;
   const refs = readBibliography(source) ?? [];
@@ -372,6 +374,7 @@ export function BibliographyView({
                   )}
                   <Runs runs={style.entry(ref)} />
                 </p>
+                {marks.line(paperIds(ref))}
                 {state && (
                   <div className="bib-note" role="status">
                     <TriangleAlert aria-hidden />

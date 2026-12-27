@@ -555,6 +555,89 @@
   margin: 0 0 4px;
   font-size: 14px;
 }
+.rapport-turn-speaker {
+  display: inline-flex;
+  max-width: 60%;
+  height: 32px;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -2px -6px -8px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+.rapport-turn-speaker > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rapport-turn-speaker svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.rapport-turn-speaker:active {
+  background: var(--muted);
+}
+/* The words of the turn a sheet is about, cut off when there are many. */
+.rapport-turn-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 2px 14px;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.rapport-turn-quote span {
+  margin-right: 4px;
+  color: var(--tint-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.rapport-new-speaker {
+  min-width: 0;
+  flex: 1;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.rapport-new-speaker-add {
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint-foreground);
+  font: inherit;
+  font-weight: 600;
+}
+.rapport-new-speaker-add:disabled {
+  opacity: 0.45;
+}
+/* Actions in words on the bar above the keyboard. */
+.rapport-check .phone-keybar-button:has(.rapport-key) {
+  width: auto;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px;
+}
+.rapport-key[data-off] {
+  opacity: 0.45;
+}
+/* A message goes above Mark as checked, not over it. */
+:root:not([data-keyboard]) body:has(.rapport-check-foot) .phone-toasts {
+  bottom: calc(env(safe-area-inset-bottom) + 112px);
+}
 .rapport-turn-time {
   padding: 0;
   border: 0;

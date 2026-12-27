@@ -281,6 +281,21 @@ export function pageReferences(markdown: string): Reference[] {
   return refs;
 }
 
+/** Changes the reference with this key wherever the Markdown keeps it, and leaves the rest. */
+export function changeReference(
+  markdown: string,
+  key: string,
+  change: (ref: Reference) => Reference,
+): string {
+  return markdown.replace(FENCE_ANYWHERE, (fence, _ticks, body: string | undefined) => {
+    const refs = readBibliography(body ?? "");
+    const ref = refs?.find((other) => other.key === key);
+    return refs && ref
+      ? toBibliographyFence(writeBibliography(putReference(refs, change(ref))))
+      : fence;
+  });
+}
+
 /**
  * Adds a reference to the first bibliography fence of some Markdown.
  * Null when the Markdown has none.

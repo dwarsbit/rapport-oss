@@ -59,7 +59,7 @@ describe("filterBlocks", () => {
   });
 
   it("matches keywords", () => {
-    expect(titles("math")).toEqual(["Equation"]);
+    expect(titles("math")).toEqual(["Equation", "Symbol"]);
     expect(titles("todo")).toEqual(["To-do list"]);
   });
 

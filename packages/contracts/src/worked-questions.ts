@@ -1,7 +1,7 @@
 // Questions a student answers with work an engine can check: an automaton, an expression, a truth
-// table, a proof, a counterexample or a sentence in symbols. A teacher's quiz, Practice's quiz
-// master and the drills all ask them. The answer to one is checked by the engines of Automata and
-// Logic (apps/api/src/checking), never by the model, and what comes back is evidence: a word the
+// table, a proof, a counterexample, a sentence in symbols, or a chart that they read or make. A teacher's quiz, Practice's quiz
+// master and the drills all ask them. The answer to one is checked by the engines of Automata,
+// Logic and Chart (apps/api/src/checking), never by the model, and what comes back is evidence: a word the
 // automaton gets wrong, a line that doesn't follow, a case where two sentences differ.
 
 import { z } from "zod";
@@ -14,6 +14,8 @@ export const workedKinds = [
   "proof",
   "counterexample",
   "symbols",
+  "reading",
+  "chart",
 ] as const;
 export const workedKind = z.enum(workedKinds);
 export type WorkedKind = z.infer<typeof workedKind>;
@@ -40,6 +42,10 @@ export const WORKED_MOST = {
   things: 5,
   versions: 40,
   version: 60,
+  /** The table behind a chart. */
+  tableColumns: 8,
+  tableRows: 300,
+  cell: 60,
 } as const;
 
 // ---------- Automata and languages ----------
@@ -161,6 +167,58 @@ const letters = z
   .max(12)
   .default([]);
 
+// ---------- Charts ----------
+
+/** A table of data, by column. */
+export const chartTable = z
+  .array(
+    z.object({
+      name: words(WORKED_MOST.cell),
+      type: z.enum(["number", "text", "date"]),
+      cells: z.array(words(WORKED_MOST.cell)).max(WORKED_MOST.tableRows),
+    }),
+  )
+  .max(WORKED_MOST.tableColumns);
+export type ChartTable = z.infer<typeof chartTable>;
+
+const columnAt = z
+  .number()
+  .int()
+  .min(0)
+  .max(WORKED_MOST.tableColumns - 1)
+  .nullable()
+  .default(null);
+
+export const chartKind = z.enum(["bars", "box", "histogram", "scatter", "line"]);
+export type ChartKind = z.infer<typeof chartKind>;
+
+/** What a chart shows of its table. Columns are named by their place. */
+export const chartLook = z.object({
+  kind: chartKind.default("bars"),
+  x: columnAt,
+  y: columnAt,
+  color: columnAt,
+  bars: z.enum(["beside", "stacked", "shares"]).default("beside"),
+  middle: z.enum(["mean", "median", "total"]).default("mean"),
+  error: z.enum(["none", "sd", "se", "ci"]).default("none"),
+  trend: z.enum(["none", "one", "each"]).default("none"),
+  points: z.boolean().default(false),
+  sideways: z.boolean().default(false),
+});
+export type ChartLook = z.infer<typeof chartLook>;
+
+/** What a student reads from a chart: one number, or the name of the group with the most. */
+export const readingAsk = z.enum(["value", "most", "least"]);
+export type ReadingAsk = z.infer<typeof readingAsk>;
+/** The height of a bar or a point, or a part of a box. The spread is that of the middle half. */
+export const readingWhat = z.enum(["value", "median", "q1", "q3", "spread"]);
+export type ReadingWhat = z.infer<typeof readingWhat>;
+
+const chartFields = {
+  columns: chartTable.default([]),
+  look: chartLook.default(chartLook.parse({})),
+};
+
 // ---------- What is asked ----------
 
 /** Words in the question and its answer that change from one student to the next. */
@@ -214,7 +272,35 @@ export const workedFields = {
     letters,
     formula: formula.default(""),
   },
+  reading: {
+    kind: z.literal("reading"),
+    ...chartFields,
+    ask: readingAsk.default("value"),
+    what: readingWhat.default("value"),
+    /** For a value: the group, as the chart calls it, such as "Adelie" or "Adelie, Male". */
+    of: words(140).default(""),
+  },
+  chart: {
+    kind: z.literal("chart"),
+    ...chartFields,
+    /** Whether the student is told in words what to show: a drill has no text of its own. */
+    told: z.boolean().default(false),
+  },
 } as const;
+
+/** A drawn chart, for a wide place and for a phone. The table behind it stays on the server. */
+const chartPicture = z.object({
+  /** SVG, in the page's own colors: `--sk-chart-1` and on for the groups. */
+  wide: z.string(),
+  narrow: z.string(),
+  /** What it is, for the words with it and for people who can't see it. */
+  shows: chartKind,
+  what: z.string(),
+  by: z.array(z.string()),
+  /** What a bar or a point stands for, when that is more than one row. */
+  middle: z.enum(["mean", "median", "total", "count"]).nullable(),
+  error: chartLook.shape.error,
+});
 
 const givenWords = z
   .discriminatedUnion("as", [
@@ -268,6 +354,30 @@ export const askedWorkedFields = {
     kind: z.literal("symbols"),
     letters: z.array(z.object({ letter: z.string(), means: z.string() })),
   },
+  reading: {
+    kind: z.literal("reading"),
+    drawn: chartPicture,
+    ask: readingAsk,
+    what: readingWhat,
+    of: z.string(),
+    /** The groups to choose from, for the one with the most or the least. */
+    names: z.array(z.string()),
+  },
+  chart: {
+    kind: z.literal("chart"),
+    columns: chartTable,
+    /** What to show, in the columns' names, for a question without words of its own. */
+    task: z
+      .object({
+        show: z.enum(["middle", "count", "spread", "values", "relation", "change"]),
+        what: z.string(),
+        by: z.array(z.string()),
+        middle: chartLook.shape.middle,
+        error: chartLook.shape.error,
+        trend: z.boolean(),
+      })
+      .nullable(),
+  },
 } as const;
 
 type Shape = typeof askedWorkedFields;
@@ -293,6 +403,12 @@ export const workedAnswers = [
   }),
   z.object({ kind: z.literal("counterexample"), world: smallWorld }),
   z.object({ kind: z.literal("symbols"), text: formula.trim() }),
+  z.object({
+    kind: z.literal("reading"),
+    value: z.number().finite().nullable().default(null),
+    name: words(140).nullable().default(null),
+  }),
+  z.object({ kind: z.literal("chart"), look: chartLook }),
 ] as const;
 export const workedAnswer = z.discriminatedUnion("kind", workedAnswers);
 export type WorkedAnswer = z.infer<typeof workedAnswer>;
@@ -317,6 +433,14 @@ export const workedKeys = [
   }),
   z.object({ kind: z.literal("counterexample"), world: smallWorld.nullable() }),
   z.object({ kind: z.literal("symbols"), text: z.string() }),
+  z.object({
+    kind: z.literal("reading"),
+    value: z.number().nullable(),
+    name: z.string().nullable(),
+    /** How far off still counts: nobody reads a chart to the last digit. */
+    tolerance: z.number(),
+  }),
+  z.object({ kind: z.literal("chart"), look: chartLook }),
 ] as const;
 export const workedKey = z.discriminatedUnion("kind", workedKeys);
 export type WorkedKey = z.infer<typeof workedKey>;
@@ -366,6 +490,25 @@ export const evidence = z.discriminatedUnion("is", [
   z.object({ is: z.literal("case"), world: smallWorld, holds: z.boolean() }),
   /** Right as far as cases with up to this many things say. */
   z.object({ is: z.literal("up-to-size"), size: z.number().int() }),
+  /** The number is close enough to the one in the chart. */
+  z.object({ is: z.literal("read"), value: z.number(), tolerance: z.number() }),
+  /** The number is another one in the chart: of another group, or another part of the box. */
+  z.object({
+    is: z.literal("misread"),
+    name: z.string().nullable(),
+    what: readingWhat.nullable(),
+  }),
+  /** Each thing the chart has to have, and what the student's has. */
+  z.object({
+    is: z.literal("chart"),
+    points: z.array(
+      z.object({
+        what: z.enum(["kind", "columns", "middle", "error", "trend"]),
+        right: z.boolean(),
+        given: z.string(),
+      }),
+    ),
+  }),
   /** It took too long to tell. Never counted as wrong. */
   z.object({ is: z.literal("undecided") }),
 ]);
@@ -398,6 +541,12 @@ export const workedProblem = z.enum([
   "is_valid",
   /** A letter in the formula that isn't explained, or one explained that isn't in it. */
   "letters_differ",
+  /** Nothing can be drawn of the table. */
+  "no_chart",
+  /** The group to read isn't in the chart. */
+  "not_in_chart",
+  /** Two groups are too close to tell which has the most. */
+  "too_close",
   /** The part it follows isn't an earlier one about words. */
   "no_earlier_part",
   /** The words that change aren't in the question and its answer. */

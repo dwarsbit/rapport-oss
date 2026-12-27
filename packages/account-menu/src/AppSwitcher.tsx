@@ -46,8 +46,8 @@ const COLORS: Record<ListedApp, string> = {
   logic: "#2C7899",
 };
 
-/** What stands on the icon of each app with a page on it, as in its assets/app-icon.svg. */
-const ON_PAGE: Record<WebApp, ReactNode> = {
+/** What stands on the page of each app's icon, as in its assets/app-icon.svg. */
+const ON_PAGE: Record<ListedApp, ReactNode> = {
   binder: [386, 512, 638].map((cy) => (
     <circle key={cy} cx="372" cy={cy} r="34" fill="currentColor" stroke="none" />
   )),
@@ -87,30 +87,21 @@ const ON_PAGE: Record<WebApp, ReactNode> = {
       strokeWidth="40"
     />
   ),
-};
-
-/** The small apps' icons have no page: an off-white sign on the tile, on a grid of 32. */
-const ON_TILE: Record<Exclude<ListedApp, WebApp>, ReactNode> = {
   automata: (
-    <g transform="translate(6 6) scale(.2)" fill="#FAFAFA" stroke="none">
-      <path
-        fillRule="evenodd"
-        d="M0 50a50 50 0 1 1 100 0a50 50 0 1 1-100 0zM15 50a35 35 0 1 0 70 0a35 35 0 1 0-70 0z"
-      />
-      <circle cx="50" cy="50" r="22" />
-    </g>
+    <>
+      <circle cx="512" cy="512" r="132" strokeWidth="46" />
+      <circle cx="512" cy="512" r="62" fill="currentColor" stroke="none" />
+    </>
   ),
   figure: (
-    <g stroke="#FAFAFA" strokeWidth="2.3" strokeLinejoin="round">
-      <rect x="6.5" y="7" width="10" height="8" rx="1.8" />
-      <circle cx="21.5" cy="21.5" r="4.2" />
-      <path d="M11.5 15v3.5a3 3 0 0 0 3 3h2.5" />
+    <g strokeWidth="39" strokeLinejoin="round">
+      <rect x="365" y="366" width="164" height="134" rx="27" />
+      <circle cx="596" cy="594" r="68" />
+      <path d="M447 500 L447 550 A44 44 0 0 0 491 594 L528 594" />
     </g>
   ),
-  logic: <path d="M10 7v18M10 16h13" stroke="#FAFAFA" strokeWidth="3" />,
+  logic: <path d="M410 372 L410 652 M410 512 L614 512" strokeWidth="57.68" />,
 };
-
-const hasPage = (app: ListedApp): app is WebApp => app in ON_PAGE;
 
 /** An app's icon in its own color, in light and in dark mode. */
 export function AppIcon({ app }: { app: ListedApp }) {
@@ -133,22 +124,16 @@ export function AppIcon({ app }: { app: ListedApp }) {
         fill="currentColor"
         stroke="none"
       />
-      {hasPage(app) ? (
-        <>
-          <rect
-            x="256.56"
-            y="256.56"
-            width="510.88"
-            height="510.88"
-            rx="85.828"
-            fill="#FAFAFA"
-            stroke="none"
-          />
-          {ON_PAGE[app]}
-        </>
-      ) : (
-        <g transform="translate(100 100) scale(25.75)">{ON_TILE[app]}</g>
-      )}
+      <rect
+        x="256.56"
+        y="256.56"
+        width="510.88"
+        height="510.88"
+        rx="85.828"
+        fill="#FAFAFA"
+        stroke="none"
+      />
+      {ON_PAGE[app]}
     </svg>
   );
 }

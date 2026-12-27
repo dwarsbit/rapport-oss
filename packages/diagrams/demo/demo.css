@@ -1,4 +1,5 @@
 @import "../src/diagrams.css";
+@import "@scholarkit/assistant/assistant.css";
 @import "@scholarkit/menu/menu.css";
 
 /* The tokens an app gives the editor, as Figure has them. */
@@ -17,6 +18,9 @@
   --tint: oklch(55% 0.15 5);
   --tint-foreground: oklch(49% 0.14 5);
   --tint-soft: oklch(55% 0.15 5 / 8%);
+  --primary-foreground: #fff;
+  --success: oklch(52% 0.13 155);
+  --warning: oklch(70% 0.15 70);
   --pop-shadow: 0 8px 24px oklch(14.5% 0.008 326 / 12%), 0 0 0 1px var(--border);
 }
 .dark {
@@ -35,6 +39,9 @@
   --tint: oklch(77% 0.105 5);
   --tint-foreground: oklch(84% 0.075 5);
   --tint-soft: oklch(77% 0.105 5 / 15%);
+  --primary-foreground: oklch(14.5% 0.008 326);
+  --success: oklch(76% 0.14 155);
+  --warning: oklch(80% 0.14 75);
   --pop-shadow: 0 8px 24px oklch(0 0 0 / 40%), 0 0 0 1px var(--border);
 }
 * {

@@ -27,14 +27,17 @@ const ROOM = { left: 84, top: 36, right: 36, bottom: 76 };
 const NARROW = 720;
 const UNDER_BAR = 72;
 
-/** The view with all of a box in it, not larger than life. */
-export function viewOf(box: Box | null, { width, height }: Size): View {
+/**
+ * The view with all of a box in it, not larger than life, and above what covers `covered` pixels
+ * at the bottom.
+ */
+export function viewOf(box: Box | null, { width, height }: Size, covered = 0): View {
   const top = width <= NARROW ? UNDER_BAR : ROOM.top;
   const room = {
     x: ROOM.left,
     y: top,
     width: Math.max(60, width - ROOM.left - ROOM.right),
-    height: Math.max(60, height - top - ROOM.bottom),
+    height: Math.max(60, height - top - Math.max(ROOM.bottom, covered)),
   };
   const middle = { x: room.x + room.width / 2, y: room.y + room.height / 2 };
   if (!box) return { ...middle, k: 1 };
@@ -69,6 +72,8 @@ export interface Viewport {
   shown: () => Box;
   move: (view: View) => void;
   fit: () => void;
+  /** The same, above what covers the bottom of the sheet. It gives the view it made. */
+  fitAbove: (covered: number) => View;
   zoom: (to: number, at?: Point) => void;
   /**
    * Moves the sheet as little as needed to have this box in view, left of what covers `aside`
@@ -100,9 +105,14 @@ export function useViewport(
     latest.current = next;
     setView(next);
   }, []);
-  const fit = useCallback(() => {
-    if (known.current) move(viewOf(own.current(), known.current));
-  }, [move]);
+  const fitAbove = useCallback(
+    (covered: number) => {
+      if (known.current) move(viewOf(own.current(), known.current, covered));
+      return latest.current;
+    },
+    [move],
+  );
+  const fit = useCallback(() => void fitAbove(0), [fitAbove]);
   const zoom = useCallback(
     (to: number, at?: Point) => {
       const { width, height } = known.current ?? { width: 0, height: 0 };
@@ -193,7 +203,19 @@ export function useViewport(
   );
 
   return useMemo(
-    () => ({ view, size, latest, at, shown, move, fit, zoom, reveal, present }),
-    [view, size, at, shown, move, fit, zoom, reveal, present],
+    () => ({
+      view,
+      size,
+      latest,
+      at,
+      shown,
+      move,
+      fit,
+      fitAbove,
+      zoom,
+      reveal,
+      present,
+    }),
+    [view, size, at, shown, move, fit, fitAbove, zoom, reveal, present],
   );
 }

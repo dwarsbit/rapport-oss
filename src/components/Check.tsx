@@ -22,26 +22,24 @@ import {
   asSrt,
   asText,
   asVtt,
-  clock,
   readTranscript,
   speakersIn,
-  withText,
   type Turn,
 } from "@/lib/transcript";
+import type { Typed } from "@/lib/turn-text";
+import { canJoin, canStartAt, changeLabel, turnKeys } from "@/lib/turns";
+import { useTurnChanges } from "@/lib/use-turn-changes";
 import { asDocx } from "@/lib/docx";
 import { Header } from "./Header";
-import { TurnMarks } from "./TurnMarks";
+import { TurnRow, type Choosing, type TurnActions } from "./TurnRow";
 
 /** The transcript next to an interview's item (apps/binder/docs/format.md). */
 export const transcriptPathOf = (item: string) =>
   item.replace(/\.md$/i, "") + ".transcript.md";
 
-/** How long typing rests before the change goes into the binder. */
-const WRITE_AFTER_MS = 400;
-
 /**
- * Checking a transcript: the speakers to rename and every turn to correct, each change in the
- * binder at once, then Mark as checked.
+ * Checking a transcript: the speakers to rename and every turn to correct, give to another
+ * speaker, split or join, each change in the binder at once, then Mark as checked.
  */
 export function Check({
   recording,
@@ -83,6 +81,74 @@ export function Check({
   const [busy, setBusy] = useState(false);
   const transcript = page.source === null ? null : readTranscript(page.source);
   const turns = transcript?.turns ?? [];
+  const names = speakersIn(turns);
+  const keys = turnKeys(turns);
+  const list = useRef<HTMLOListElement>(null);
+  /** The turns that show the speakers to choose from, by their keys. */
+  const [choosing, setChoosing] = useState<{
+    keys: string[];
+    from: Choosing;
+  } | null>(null);
+  const [note, setNote] = useState<{
+    id: number;
+    text: string;
+    undo: () => void;
+  } | null>(null);
+  const changes = useTurnChanges({
+    binder: page.binder,
+    itemPath,
+    path,
+    seconds: recording.seconds,
+    list,
+    onChanged: (made, undo) => {
+      setChoosing(null);
+      setNote((last) => ({ id: (last?.id ?? 0) + 1, text: changeLabel(made), undo }));
+    },
+  });
+
+  /** What can be done with a turn, as it shows at `index`. */
+  const actionsOf = (turn: Turn, index: number): TurnActions => ({
+    onSpeaker: (speaker) => {
+      setChoosing(null);
+      changes.make({ kind: "speaker", index, speaker }, turn);
+    },
+    onPart: (from, to, speaker) => {
+      changes.make({ kind: "part", index, from, to, speaker }, turn);
+    },
+    onSplit: (at) => {
+      const made = changes.make({ kind: "split", index, at }, turn, () => ({
+        index: index + 1,
+        at: 0,
+      }));
+      // Mostly one of the two is someone else's: both ask whose they are.
+      if (made) setChoosing({ keys: made.slice(index, index + 2), from: "names" });
+    },
+    onJoin: (which) => {
+      const at = which === "above" ? index : index + 1;
+      const joined = turns[at];
+      if (!joined) return;
+      changes.make({ kind: "join", index: at }, joined, (before) => ({
+        index: at - 1,
+        at: before[at - 1]!.text.length,
+      }));
+    },
+    onStart: (time) => {
+      changes.make({ kind: "time", index, time }, turn);
+    },
+  });
+
+  // A click elsewhere leaves the speaker as it is.
+  useEffect(() => {
+    if (!choosing) return;
+    const outside = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.("[data-speaker-choice]")) return;
+      // A name being typed is taken as its field is left.
+      if (document.activeElement?.closest("input")) return;
+      setChoosing(null);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [choosing]);
 
   useEffect(() => {
     document.title = `${recording.name} · Rapport`;
@@ -163,16 +229,17 @@ export function Check({
                 </div>
               )}
               <Speakers
-                names={speakersIn(turns)}
+                names={names}
                 disabled={busy}
                 saved={page.saved}
                 onRename={(from, to) => change({ speakers: [{ from, to }] })}
               />
-              <ol className="mt-3">
+              <ol ref={list} className="mt-3">
                 {turns.map((turn, index) => (
                   <TurnRow
-                    key={index}
+                    key={keys[index]}
                     turn={turn}
+                    names={names}
                     marks={turn.time === null ? [] : (marks.get(turn.time) ?? [])}
                     playing={
                       playing !== null &&
@@ -181,15 +248,29 @@ export function Check({
                       (turns[index + 1]?.time == null ||
                         playing < turns[index + 1]!.time!)
                     }
+                    choosing={
+                      choosing?.keys.includes(keys[index]!) ? choosing.from : null
+                    }
+                    above={canJoin(turns, index)}
+                    below={canJoin(turns, index + 1)}
+                    startAt={
+                      audioUrl && playing !== null
+                        ? { time: playing, possible: canStartAt(turns, index, playing) }
+                        : null
+                    }
+                    typed={changes.typed}
+                    actions={actionsOf(turn, index)}
+                    onChoose={(from) =>
+                      setChoosing(from && { keys: [keys[index]!], from })
+                    }
                     onPlay={
                       audioUrl && turn.time !== null
                         ? (from = turn.time!) => player.current?.playFrom(from)
                         : undefined
                     }
                     onText={(text) => {
-                      const current = page.binder.read(path);
-                      if (current !== null)
-                        page.binder.write(path, withText(current, index, text));
+                      setChoosing(null);
+                      changes.write(index, turn, text);
                     }}
                   />
                 ))}
@@ -225,6 +306,20 @@ export function Check({
             </p>
           )}
         </div>
+      </div>
+      <div role="status">
+        {note && (
+          <ChangeNote
+            key={note.id}
+            text={note.text}
+            typed={changes.typed}
+            onUndo={() => {
+              note.undo();
+              setNote(null);
+            }}
+            onClose={() => setNote(null)}
+          />
+        )}
       </div>
     </>
   );
@@ -297,99 +392,53 @@ function Speakers({
   );
 }
 
-/** One turn: its time, its speaker, and its words to correct. */
-function TurnRow({
-  turn,
-  marks,
-  playing,
-  onPlay,
-  onText,
+/** How long the message about a change stays, with its Undo. */
+const NOTE_MS = 8_000;
+
+/** Says what changed at the foot of the screen, and takes it back: with its button or Ctrl+Z. */
+function ChangeNote({
+  text,
+  typed,
+  onUndo,
+  onClose,
 }: {
-  turn: Turn;
-  /** The moments marked while recording that fall in this turn. */
-  marks: MarkedMoment[];
-  /** The recording is at this turn now. */
-  playing: boolean;
-  /** Plays the recording from this turn's time, or from the seconds given. */
-  onPlay?: (from?: number) => void;
-  onText: (text: string) => void;
+  text: string;
+  typed: Typed;
+  onUndo: () => void;
+  onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const shown = draft ?? turn.text;
-
-  // Browsers without field-sizing: grow the field with its words.
+  const latest = useRef({ onUndo, onClose });
   useEffect(() => {
-    const element = field.current;
-    if (!element || CSS.supports("field-sizing", "content")) return;
-    element.style.height = "auto";
-    element.style.height = `${element.scrollHeight}px`;
-  }, [shown]);
-
-  const flush = (text: string) => {
-    clearTimeout(timer.current);
-    onText(text);
-  };
-
+    latest.current = { onUndo, onClose };
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => latest.current.onClose(), NOTE_MS);
+    const key = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "z" || event.shiftKey || event.altKey) return;
+      if (!(event.ctrlKey || event.metaKey)) return;
+      // While something is typed, it takes back the typing.
+      if (typed.current || event.target instanceof HTMLInputElement) return;
+      event.preventDefault();
+      latest.current.onUndo();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [typed]);
   return (
-    <li
-      className={cn(
-        "group grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 rounded-lg px-3 py-2.5 focus-within:bg-muted/70 hover:bg-muted/40",
-        playing && "bg-tint-soft/60",
-      )}
-    >
-      {onPlay && turn.time !== null ? (
-        <button
-          type="button"
-          className="-mx-1 self-start rounded px-1 pt-0.5 text-left text-xs text-tint-foreground tabular-nums hover:bg-tint-soft"
-          title={t("Listen from {time}", { time: clock(turn.time) })}
-          onClick={() => onPlay()}
-        >
-          {clock(turn.time)}
-        </button>
-      ) : (
-        <span className="pt-0.5 text-xs text-tint-foreground tabular-nums">
-          {turn.time === null ? "" : clock(turn.time)}
-        </span>
-      )}
-      <div className="min-w-0">
-        {turn.speaker && (
-          <p className="text-xs font-semibold text-muted-foreground group-focus-within:text-foreground">
-            {turn.speaker}
-          </p>
-        )}
-        {marks.length > 0 && (
-          <div className="mt-1 mb-0.5 flex flex-wrap gap-1.5">
-            <TurnMarks marks={marks} className="turn-mark" onPlay={onPlay} />
-          </div>
-        )}
-        <textarea
-          ref={field}
-          rows={1}
-          className="turn-text mt-0.5 text-[15px]"
-          aria-label={
-            turn.time === null
-              ? t("Text")
-              : t("What {speaker} says at {time}", {
-                  speaker: turn.speaker || t("someone"),
-                  time: clock(turn.time),
-                })
-          }
-          value={shown}
-          onChange={(event) => {
-            const text = event.target.value;
-            setDraft(text);
-            clearTimeout(timer.current);
-            timer.current = setTimeout(() => onText(text), WRITE_AFTER_MS);
-          }}
-          onBlur={() => {
-            if (draft !== null) flush(draft);
-            setDraft(null);
-          }}
-        />
-      </div>
-    </li>
+    <div className="absolute bottom-6 left-1/2 z-20 flex h-9 -translate-x-1/2 items-center gap-3 rounded-lg bg-popover pr-1.5 pl-3 text-[13px] whitespace-nowrap shadow-(--pop-shadow)">
+      <span className="max-w-72 truncate">{text}</span>
+      <button
+        type="button"
+        className="h-6 rounded-md px-2 font-medium text-tint-foreground outline-none hover:bg-tint-soft focus-visible:ring-2 focus-visible:ring-ring"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onUndo}
+      >
+        {t("Undo")}
+      </button>
+    </div>
   );
 }
 

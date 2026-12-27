@@ -324,6 +324,49 @@ export function retargetLinks(
   return writes;
 }
 
+/** The open page as links last knew it: its path, and its title at that time. */
+export interface KnownPage {
+  path: string;
+  title: string;
+}
+
+/**
+ * The files to write after the open page, last known as `known`, got
+ * the title and path it has now. Until it has a title, links name a
+ * page by its file, such as `[[Untitled]]`: those follow it too.
+ */
+export function retitledLinks(
+  pages: Record<string, string>,
+  known: KnownPage,
+  path: string,
+): Array<[path: string, source: string]> {
+  const source = pages[path];
+  if (source === undefined) return [];
+  const page = readPage(source);
+  if (known.path === path && known.title === page.title.trim()) return [];
+  // The page last known is still there, so this is another page, not that one renamed.
+  if (known.path !== path && known.path in pages) return [];
+  // The pages as they were before: the page under its old path and title.
+  const before = { ...pages };
+  delete before[path];
+  before[known.path] = writePage({ ...page, title: known.title });
+  return retargetLinks(before, pages, known.path, path);
+}
+
+/** The names in `[[links]]` that no page has. */
+export function missingTargets(pages: Record<string, string>): string[] {
+  const index = linkIndex(pages);
+  const missing = new Set<string>();
+  for (const source of Object.values(pages)) {
+    if (!source.includes("[[")) continue;
+    for (const link of findLinks(readPage(source).markdown)) {
+      if (link.kind === "wiki" && index.resolve(link.target) === null)
+        missing.add(link.target.replace(/#.*$/, "").trim());
+    }
+  }
+  return [...missing];
+}
+
 const DATABASE_BLOCK = /^(```+)database[ \t]*\n([\s\S]*?)^\1[ \t]*$/gm;
 
 /** A body whose database blocks name another database where `rename` gives a new name. */

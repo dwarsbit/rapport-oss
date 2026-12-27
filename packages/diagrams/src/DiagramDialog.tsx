@@ -1,5 +1,6 @@
 import { t } from "@scholarkit/i18n";
 import { useEffect, useId, useRef, useState } from "react";
+import type { DiagramAssistant } from "./ask/chat";
 import { DiagramEditor } from "./DiagramEditor";
 import type { EditorSession } from "./editor/DrawingEditor";
 import type { ProjectPictures } from "./editor/PictureMenu";
@@ -13,6 +14,10 @@ export interface DiagramDialogProps {
   editing?: string | null;
   /** The project's pictures, to put in the diagram. */
   pictures?: ProjectPictures | undefined;
+  /** Draws from text and makes changes. Without one there is no Ask. */
+  assistant?: DiagramAssistant | undefined;
+  /** A text to draw when the dialog opens. */
+  text?: string | undefined;
   /** Keeps the diagram's file. The dialog closes when it is kept, and shows why when it isn't. */
   onSave: (svg: string, name: string) => Promise<void>;
   onClose: () => void;
@@ -24,6 +29,8 @@ export function DiagramDialog({
   source,
   editing,
   pictures,
+  assistant,
+  text,
   onSave,
   onClose,
 }: DiagramDialogProps) {
@@ -166,6 +173,8 @@ export function DiagramDialog({
         <DiagramEditor
           source={source}
           pictures={pictures}
+          assistant={assistant}
+          text={text}
           onReady={setSession}
           onChange={(nothing) => {
             setChanged(true);

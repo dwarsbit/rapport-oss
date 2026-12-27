@@ -25,6 +25,8 @@ import { createPortal } from "react-dom";
 import { BlockDrag, SLOT_HEIGHT, startBlockDrag } from "../editor/block-drag";
 import { documentExtensions, lowlight } from "../editor/extensions";
 import { Equation } from "../editor/numbering";
+import { chartUnder } from "../editor/make-chart";
+import { pageTables } from "../editor/page-tables";
 import { followViewWidth, WideTables } from "../editor/wide";
 import { Footnote, inlineNumberedNotes } from "../editor/footnote";
 import { Cite, createCiteController } from "../editor/cite";
@@ -38,6 +40,7 @@ import {
 } from "../editor/collab";
 import { CitationMarks } from "../editor/citation-marks";
 import { Find, findTargetFor } from "../editor/find";
+import { NEW_DIAGRAM, newDiagram } from "../editor/diagrams";
 import {
   createFileDropController,
   FileDrop,
@@ -250,6 +253,8 @@ export function Editor({
   const hasArguments = Boolean(workspace.arguments);
   const hasDiagrams = Boolean(workspace.diagrams);
   const hasWorks = Boolean(workspace.works);
+  const hasCharts = Boolean(workspace.charts);
+  const hasSymbols = Boolean(workspace.symbols);
   useEffect(
     () =>
       controller.setOffers(
@@ -258,9 +263,20 @@ export function Editor({
           (!item.needsArguments || hasArguments) &&
           (!item.needsDiagrams || hasDiagrams) &&
           (!item.needsWorks || hasWorks) &&
+          (!item.needsCharts || hasCharts) &&
+          (!item.needsSymbols || hasSymbols) &&
           (!offers || offers(item)),
       ),
-    [controller, hasDatabases, hasArguments, hasDiagrams, hasWorks, offers],
+    [
+      controller,
+      hasDatabases,
+      hasArguments,
+      hasDiagrams,
+      hasWorks,
+      hasCharts,
+      hasSymbols,
+      offers,
+    ],
   );
   const fileInput = useRef<HTMLInputElement>(null);
   const fileKind = useRef<"image" | "file">("image");
@@ -464,9 +480,13 @@ export function Editor({
     return () => window.removeEventListener("cursive:add-files", pick);
   }, [editor]);
 
-  // The Diagram block of the slash menu opens the app's diagram editor, and Automata and Logic
-  // their dialog. What these save goes where the caret was, as pictures.
+  // The Diagram block of the slash menu opens the app's diagram editor, and Chart, Automata and
+  // Logic their dialogs. What these save goes where the caret was, as pictures.
   useEffect(() => {
+    const draw = () => {
+      if (!editor.view.hasFocus()) return;
+      queueMicrotask(() => void newDiagram(editor, workspaceRef.current));
+    };
     const make = (dialog: () => Promise<MadePicture[]>) => {
       if (!editor.view.hasFocus()) return;
       queueMicrotask(() => {
@@ -480,20 +500,35 @@ export function Editor({
         });
       });
     };
-    const draw = () => {
-      const { diagrams } = workspaceRef.current;
-      if (diagrams) make(async () => [await diagrams.create()].filter((one) => !!one));
+    const chart = () => {
+      const { charts, databases } = workspaceRef.current;
+      if (!charts) return;
+      const tables = pageTables(editor.state.doc, databases);
+      make(async () => [await charts.create({ tables })].filter((one) => !!one));
     };
     const work = (event: Event) => {
       const { works } = workspaceRef.current;
       const { detail } = event as CustomEvent<WorkRequest>;
       if (works) make(() => works.create(detail));
     };
-    window.addEventListener("cursive:new-diagram", draw);
+    // The Symbol block: a formula in the line, with the finder open under it.
+    const symbol = () => {
+      if (!workspaceRef.current.symbols || !editor.view.hasFocus()) return;
+      queueMicrotask(() => {
+        const pos = editor.state.selection.from;
+        editor.commands.insertContent({ type: "inlineMath", attrs: { latex: "" } });
+        setMath({ pos, kind: "inlineMath", finding: true });
+      });
+    };
+    window.addEventListener(NEW_DIAGRAM, draw);
+    window.addEventListener("cursive:new-chart", chart);
     window.addEventListener("cursive:new-work", work);
+    window.addEventListener("cursive:new-symbol", symbol);
     return () => {
-      window.removeEventListener("cursive:new-diagram", draw);
+      window.removeEventListener(NEW_DIAGRAM, draw);
+      window.removeEventListener("cursive:new-chart", chart);
       window.removeEventListener("cursive:new-work", work);
+      window.removeEventListener("cursive:new-symbol", symbol);
     };
   }, [editor]);
 
@@ -620,6 +655,14 @@ export function Editor({
         },
         "separator",
       );
+    }
+    if (hasCharts && node.type.name === "table") {
+      entries.push({
+        label: t("Make a chart"),
+        onSelect: () => {
+          if (still()) void chartUnder(editor, workspaceRef.current, pos);
+        },
+      });
     }
     entries.push(
       {

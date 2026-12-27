@@ -3328,6 +3328,84 @@ export type OpenAccessQuery = z.infer<typeof openAccessQuery>;
 export const openAccessResponse = z.object({ pdfs: z.array(z.string()) });
 export type OpenAccessResponse = z.infer<typeof openAccessResponse>;
 
+/**
+ * POST /api/lookup/notices: retractions and expressions of concern, from the server's copy of
+ * Retraction Watch's database. The app sends only the first characters of the SHA-256 of each
+ * paper's key (`doi:` or `pmid:` and the ID in lower case). Many papers share them, so the server
+ * can't tell which ones someone has; the app picks its own from the answer.
+ */
+export const NOTICE_PREFIX = 4;
+export const NOTICE_PREFIXES = 2000;
+export const noticesRequest = z.object({
+  prefixes: z
+    .array(z.string().regex(new RegExp(`^[0-9a-f]{${NOTICE_PREFIX}}$`)))
+    .min(1)
+    .max(NOTICE_PREFIXES),
+});
+export type NoticesRequest = z.infer<typeof noticesRequest>;
+
+export const paperNotice = z.object({
+  /** `doi:10.1073/pnas.1209746109` or `pmid:22927408`. */
+  key: z.string(),
+  kind: z.enum(["retracted", "concern"]),
+  /** The day of the notice, `YYYY-MM-DD`; empty when unknown. */
+  date: z.string(),
+  /** In Retraction Watch's words, in English. */
+  reasons: z.array(z.string()),
+  /** Where the notice can be read; empty when it has no address. */
+  notice: z.string(),
+});
+export type PaperNotice = z.infer<typeof paperNotice>;
+
+/** `current`: when the copy was last the same as the source, in ISO 8601. */
+export const noticesResponse = z.object({
+  notices: z.array(paperNotice),
+  current: z.string(),
+});
+export type NoticesResponse = z.infer<typeof noticesResponse>;
+
+/**
+ * POST /api/lookup/references: for references without a DOI, the work that has the same title,
+ * first author and year; for preprints, the version published since. A few at a time, as the
+ * sources take seconds each. Nothing is kept with the account.
+ */
+export const REFERENCES_AT_ONCE = 4;
+export const referencesRequest = z.object({
+  works: z
+    .array(
+      z.object({
+        /** The app's own name for the reference, given back in the answer. */
+        id: z.string().min(1).max(300),
+        ask: z.enum(["doi", "published"]),
+        /** What it is, so that a review of a book isn't taken for the book. */
+        type: z.enum(["article", "book", "chapter"]).optional(),
+        title: z.string().trim().min(1).max(500),
+        /** The first author's family name, or an organization's name; empty when there is none. */
+        author: z.string().trim().max(200),
+        year: z.string().trim().max(20),
+        container: z.string().trim().max(500).optional(),
+        /** The preprint's DOI; for arXiv, `10.48550/arXiv.` and its ID. */
+        doi: z.string().trim().max(220).optional(),
+      }),
+    )
+    .min(1)
+    .max(REFERENCES_AT_ONCE),
+});
+export type ReferencesRequest = z.infer<typeof referencesRequest>;
+
+export const referencesResponse = z.object({
+  works: z.array(
+    z.object({
+      id: z.string(),
+      /** The one work that matches; null when there is none, or more than one. */
+      work: lookedUpWork.nullable(),
+      /** The source didn't answer for this one. */
+      failed: z.boolean(),
+    }),
+  ),
+});
+export type ReferencesResponse = z.infer<typeof referencesResponse>;
+
 /** Places by name, for Binder's map: GET /api/lookup/place?q=…&lang=…. */
 export const PLACE_LANGUAGES = ["en", "nl", "de", "fr", "es"] as const;
 export type PlaceLanguage = (typeof PLACE_LANGUAGES)[number];
@@ -4069,8 +4147,10 @@ export const assistantToolSpec = z.object({
 });
 export type AssistantToolSpec = z.infer<typeof assistantToolSpec>;
 
-/** Which app the model's tokens are counted for: an app with projects, or Primer's Practice. */
-export const assistantApp = z.enum([...scholarkitApp.options, "primer"]);
+/** The apps that ask the assistant themselves. Figure has no projects of its own. */
+export const askingApp = z.enum([...scholarkitApp.options, "figure"]);
+/** Which app the model's tokens are counted for: one that asks, or Primer's Practice. */
+export const assistantApp = z.enum([...askingApp.options, "primer"]);
 export type AssistantApp = z.infer<typeof assistantApp>;
 
 /**
@@ -4081,7 +4161,7 @@ export type AssistantApp = z.infer<typeof assistantApp>;
  * 503 assistant_off (no model on this server), 502 model_unavailable.
  */
 export const assistantTurnRequest = z.object({
-  app: scholarkitApp,
+  app: askingApp,
   /** The conversation, the system message first. */
   messages: z.array(assistantMessage).min(1).max(400),
   tools: z.array(assistantToolSpec).max(48).default([]),
@@ -4962,6 +5042,8 @@ export const quizMasterQuestion = z.discriminatedUnion("kind", [
   z.object({ ...quizQuestionBase, ...askedWorkedFields.proof }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.counterexample }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.symbols }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.reading }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.chart }),
 ]);
 export type QuizMasterQuestion = z.infer<typeof quizMasterQuestion>;
 
@@ -5185,6 +5267,8 @@ export const drillKinds = [
   "expressions",
   "deterministic",
   "words",
+  "reading",
+  "charting",
 ] as const;
 export const drillKind = z.enum(drillKinds);
 export type DrillKind = z.infer<typeof drillKind>;
@@ -5198,6 +5282,8 @@ export const drillRequest = z.object({
   drill: drillKind,
   level: z.number().int().min(1).max(3).default(1),
   count: z.number().int().min(1).max(5).default(3),
+  /** The language of the names in a chart; English without it. */
+  language: z.string().max(20).optional(),
 });
 export type DrillRequest = z.input<typeof drillRequest>;
 
@@ -5285,6 +5371,8 @@ export const waypointFeedRequest = z.object({
   project: z.string().min(1).max(64),
   /** The lectures too, not only the deadlines. */
   lectures: z.boolean().default(false),
+  /** What Plan my week planned too, one event a day. Left out, it stays as it was. */
+  planned: z.boolean().optional(),
   /** Make a new link: the old one stops working. */
   reset: z.boolean().default(false),
 });
@@ -5298,6 +5386,7 @@ export const waypointFeedResponse = z.object({
       /** The same, as webcal://, which opens the calendar app. */
       webcal: z.string(),
       lectures: z.boolean(),
+      planned: z.boolean(),
     })
     .nullable(),
   /** Whether the plan has the feed (Plus and Pro). */

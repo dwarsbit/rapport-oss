@@ -9,6 +9,7 @@ import {
   Network,
   Plus,
   Redo2,
+  Sparkles,
   Undo2,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -191,6 +192,8 @@ export function Tools({
   onTemplates,
   picking,
   onPicture,
+  asks,
+  onAsk,
 }: {
   store: DrawingStore;
   state: EditorState;
@@ -201,6 +204,10 @@ export function Tools({
   /** Where to get a picture from shows. */
   picking: boolean;
   onPicture: () => void;
+  /** The bar to ask the assistant from shows. */
+  asks: boolean;
+  /** Shows or hides that bar; missing without an assistant. */
+  onAsk?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState<"shapes" | "arrows" | null>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -406,6 +413,19 @@ export function Tools({
       >
         <LayoutTemplate />
       </IconButton>
+      {onAsk && (
+        <IconButton
+          label={t("Ask the assistant")}
+          shortcut={`${MOD}J`}
+          on={asks}
+          onClick={() => {
+            setOpen(null);
+            onAsk();
+          }}
+        >
+          <Sparkles />
+        </IconButton>
+      )}
     </div>
   );
 }

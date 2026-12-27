@@ -5,6 +5,7 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import {
+  ChartColumn,
   ChartSpline,
   ExternalLink,
   File,
@@ -21,6 +22,7 @@ import { useEditorState } from "@tiptap/react";
 import { newTargetId, numberingOf } from "../editor/numbering";
 import { useFile, useWorkspace } from "../lib/workspace";
 import { cn } from "../lib/cn";
+import { TableChanged } from "./TableChanged";
 import { PageLinkView } from "./PageLinks";
 import { isDiagramPath, useDiagramPicture } from "@scholarkit/diagrams";
 import { t } from "@scholarkit/i18n";
@@ -44,6 +46,9 @@ export function fileName(href: string): string {
 
 /** Whether a picture is a plot, which holds the formulas it was made from. */
 const isPlotPath = (path: string) => /\.formula\.svg$/i.test(path);
+
+/** Whether a picture is a chart, which holds the table it was made from. */
+const isChartPath = (path: string) => /\.chart\.svg$/i.test(path);
 
 /**
  * An image on a line of its own. Selected in a page you edit, it shows
@@ -70,7 +75,7 @@ export function ImageView({
   const app = madeIn(src);
   const drawn = app && app.host !== "figure" ? workInDark : undefined;
   const url = useDiagramPicture(src, file.url, figure, drawn);
-  const { diagrams, formula, works, openWork, active } = useWorkspace();
+  const { diagrams, formula, charts, works, openWork, active } = useWorkspace();
   const diagram =
     diagrams && editor.isEditable && file.path && file.url && isDiagramPath(file.path)
       ? file.path
@@ -99,14 +104,20 @@ export function ImageView({
     formula && editor.isEditable && file.path && file.url && isPlotPath(file.path)
       ? file.path
       : null;
+  const chart =
+    charts && editor.isEditable && file.path && file.url && isChartPath(file.path)
+      ? file.path
+      : null;
   /** What this app opens again itself, and who has it open now. */
   const own = diagram
     ? { edit: () => diagrams!.edit(diagram), by: diagrams!.editing(diagram) }
     : plot
       ? { edit: () => formula!.edit(plot), by: formula!.editing(plot) }
-      : made
-        ? { edit: () => void change(), by: works!.editing(made) }
-        : null;
+      : chart
+        ? { edit: () => charts!.edit(chart), by: charts!.editing(chart) }
+        : made
+          ? { edit: () => void change(), by: works!.editing(made) }
+          : null;
   // What this app changes itself doesn't need another app.
   const work = openWork && !own && editor.isEditable && file.path && app;
   const [broken, setBroken] = useState<string | null>(null);
@@ -155,10 +166,18 @@ export function ImageView({
                 <Workflow aria-hidden />
               ) : plot ? (
                 <ChartSpline aria-hidden />
+              ) : chart ? (
+                <ChartColumn aria-hidden />
               ) : (
                 <PencilLine aria-hidden />
               )}
-              {diagram ? t("Edit diagram") : plot ? t("Edit plot") : t("Edit")}
+              {diagram
+                ? t("Edit diagram")
+                : plot
+                  ? t("Edit plot")
+                  : chart
+                    ? t("Edit chart")
+                    : t("Edit")}
             </button>
           )}
           {own?.by && (
@@ -167,7 +186,9 @@ export function ImageView({
                 ? t("{name} is editing this diagram", { name: own.by })
                 : plot
                   ? t("{name} is editing this plot", { name: own.by })
-                  : t("{name} is editing this", { name: own.by })}
+                  : chart
+                    ? t("{name} is editing this chart", { name: own.by })
+                    : t("{name} is editing this", { name: own.by })}
             </span>
           )}
           {work && (
@@ -182,6 +203,7 @@ export function ImageView({
           )}
         </div>
       )}
+      {chart && <TableChanged editor={editor} path={chart} />}
       {label && !(editor.isEditable && selected) && (
         <figcaption className="figure-caption">
           <span className="figure-number">{label}.</span> {alt}

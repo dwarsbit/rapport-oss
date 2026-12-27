@@ -15,7 +15,10 @@ export interface DiagramEditorProps extends Passed {
   /** After each step. `empty` when nothing is drawn; `json` is the drawing, which opens too. */
   onChange: (empty: boolean, json: string) => void;
 }
-type Passed = Pick<DrawingEditorProps, "pictures" | "takesFiles">;
+type Passed = Pick<
+  DrawingEditorProps,
+  "pictures" | "takesFiles" | "assistant" | "text"
+>;
 
 /** The drawing in a file, or why it can't be opened. */
 function opened(source: string | null): Drawing | string {

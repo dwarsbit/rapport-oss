@@ -4,10 +4,12 @@ import {
   findLinks,
   linkIndex,
   matchPageLink,
+  missingTargets,
   rebaseLinks,
   relativeHref,
   resolveRelative,
   retargetLinks,
+  retitledLinks,
   writePageLink,
 } from "./links";
 
@@ -112,6 +114,57 @@ describe("page links", () => {
     const before = { "Pilot.md": page("Pilot"), "Plan.md": page("Plan", "[[Pilot]]") };
     const after = { "Thesis/Pilot.md": page("Pilot"), "Plan.md": before["Plan.md"] };
     expect(retargetLinks(before, after, "Pilot.md", "Thesis/Pilot.md")).toEqual([]);
+  });
+});
+
+describe("links to the open page after it got another title", () => {
+  const plan = (link: string) => page("Plan", `- [[${link}]]`);
+
+  it("follow a new title", () => {
+    const pages = { "Pilot study.md": page("Pilot study"), "Plan.md": plan("Pilot") };
+    const known = { path: "Pilot.md", title: "Pilot" };
+    expect(retitledLinks(pages, known, "Pilot study.md")).toEqual([
+      ["Plan.md", plan("Pilot study")],
+    ]);
+  });
+
+  it("follow the first title of a page they named by its file", () => {
+    const pages = { "Pilot.md": page("Pilot"), "Plan.md": plan("Untitled") };
+    const known = { path: "Untitled.md", title: "" };
+    expect(retitledLinks(pages, known, "Pilot.md")).toEqual([
+      ["Plan.md", plan("Pilot")],
+    ]);
+  });
+
+  it("stay when the page last known is another page", () => {
+    const pages = {
+      "Pilot.md": page("Pilot"),
+      "Untitled.md": "",
+      "Plan.md": plan("Pilot"),
+    };
+    const known = { path: "Pilot.md", title: "Pilot" };
+    expect(retitledLinks(pages, known, "Untitled.md")).toEqual([]);
+  });
+
+  it("stay when nothing changed", () => {
+    const pages = { "Pilot.md": page("Pilot"), "Plan.md": plan("Pilot") };
+    expect(
+      retitledLinks(pages, { path: "Pilot.md", title: "Pilot" }, "Pilot.md"),
+    ).toEqual([]);
+  });
+});
+
+describe("links to no page", () => {
+  it("lists the names they have, without their headings", () => {
+    expect(
+      missingTargets({
+        "Pilot.md": page("Pilot"),
+        "Plan.md": page(
+          "Plan",
+          "[[Pilot]], [[Later#Method]], [[Later]] and `[[code]]`",
+        ),
+      }),
+    ).toEqual(["Later"]);
   });
 });
 

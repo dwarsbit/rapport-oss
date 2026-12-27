@@ -953,6 +953,104 @@
   height: 14px;
 }
 
+/* The bar to ask the assistant from, with its answer above it: as wide as the sheet */
+.sk-figure-ask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  container-type: size;
+  pointer-events: none;
+}
+.sk-figure-ask > * {
+  pointer-events: auto;
+}
+.sk-figure-ask .assistant-floating {
+  bottom: 14px;
+}
+.sk-figure-ask .assistant-sheet {
+  max-height: min(46cqh, 420px);
+}
+/* Undo and the zoom float at the left: beside them when there is no room under the middle. */
+@container (max-width: 1250px) {
+  .sk-figure-ask .assistant-floating {
+    right: 14px;
+    left: auto;
+    width: min(620px, calc(100% - 330px));
+    transform: none;
+  }
+}
+@container (max-width: 720px) {
+  .sk-figure-ask .assistant-floating {
+    width: calc(100% - 28px);
+  }
+}
+.sk-figure:has(.assistant-bar) .sk-figure-notices {
+  bottom: 72px;
+}
+.sk-figure:has(.assistant-bar) .sk-figure-start {
+  padding-bottom: 88px;
+}
+/* What it did is on the card. */
+.sk-figure-ask .assistant-turn:has(.sk-figure-drawn) > .assistant-steps:has(button) {
+  display: none;
+}
+.sk-figure-drawn .assistant-card-head {
+  min-height: 28px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 0;
+}
+.sk-figure-drawn .assistant-card-head > svg {
+  color: var(--success);
+}
+.sk-figure-found {
+  margin: -4px 10px 8px 32px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+.sk-figure-flags {
+  padding: 6px 6px 6px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.sk-figure-flags p {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 2px;
+  font-weight: 500;
+}
+.sk-figure-flags p svg {
+  flex: none;
+  color: color-mix(in oklch, var(--warning) 80%, var(--foreground));
+}
+.sk-figure-flags ul {
+  margin: 0;
+  padding: 0 0 0 22px;
+  list-style: none;
+}
+.sk-figure-flags li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 3px 0;
+}
+.sk-figure-flags li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-figure-flags li small {
+  grid-row: 2;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.sk-figure-flags li button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
 /* The templates */
 .sk-figure-start {
   position: absolute;

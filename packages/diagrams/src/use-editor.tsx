@@ -1,5 +1,6 @@
 import { t } from "@scholarkit/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type { DiagramAssistant } from "./ask/chat";
 import { DiagramDialog } from "./DiagramDialog";
 import type { ProjectPictures } from "./editor/PictureMenu";
 import { diagramName } from "./svg";
@@ -12,6 +13,8 @@ export interface DiagramFiles {
   save: (path: string | null, svg: string, name: string) => Promise<string>;
   /** The project's pictures, to put in a diagram. */
   pictures?: ProjectPictures;
+  /** The app's assistant, to draw from text and make changes. */
+  assistant?: DiagramAssistant | undefined;
   /** The first name of someone else who has the diagram open in the editor now. */
   editing?: (path: string) => string | null;
   /** Tells the others which diagram is open here; null once it closes. */
@@ -29,12 +32,15 @@ interface Open {
   /** Null for a new diagram. */
   path: string | null;
   source: string | null;
+  /** What the assistant draws first. */
+  text?: string | undefined;
   done: (made: MadeDiagram | null) => void;
 }
 
 /** The diagram editor over an app's project: how to open it, and its dialog while it is open. */
 export function useDiagramEditor(files: DiagramFiles): {
-  create: () => Promise<MadeDiagram | null>;
+  /** A new diagram; with a `text`, the assistant starts by drawing that. */
+  create: (text?: string) => Promise<MadeDiagram | null>;
   edit: (path: string) => void;
   dialog: ReactNode;
 } {
@@ -47,10 +53,10 @@ export function useDiagramEditor(files: DiagramFiles): {
   const told = useRef(false);
 
   const create = useCallback(
-    () =>
+    (text?: string) =>
       new Promise<MadeDiagram | null>((done) => {
         told.current = false;
-        setOpen({ path: null, source: null, done });
+        setOpen({ path: null, source: null, text, done });
       }),
     [],
   );
@@ -101,6 +107,8 @@ export function useDiagramEditor(files: DiagramFiles): {
         source={open.source}
         editing={open.path ? (files.editing?.(open.path) ?? null) : null}
         pictures={files.pictures}
+        assistant={files.assistant}
+        text={open.text}
         onSave={save}
         onClose={close}
       />

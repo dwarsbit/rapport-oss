@@ -57,6 +57,8 @@ function source(change: Partial<BinderSource> = {}): BinderSource {
     search: vi.fn(async () => [work]),
     check: vi.fn(async () => []),
     checkCitations: vi.fn(async () => ({ citations: [], meaning: "not_asked" })),
+    paperNotices: vi.fn(async () => ({ notices: [], current: "" })),
+    findReferences: vi.fn(),
     open: vi.fn(),
     ...change,
   };

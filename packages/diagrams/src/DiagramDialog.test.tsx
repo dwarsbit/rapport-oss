@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AssistantReply } from "@scholarkit/assistant";
+import { TRIALS } from "./draft/trials";
 import { DiagramDialog, type DiagramDialogProps } from "./DiagramDialog";
 import { toJson } from "./model";
 import { drawingIn, toSvg } from "./picture";
@@ -118,5 +120,83 @@ describe("the diagram dialog", () => {
     const newer = toJson(studyDesign()).replace('"version":1', '"version":99');
     await show({ source: newer });
     expect(document.body.textContent).toContain("newer version");
+  });
+
+  it("draws a text with the assistant, and gives the keyboard back", async () => {
+    const { text, draft } = TRIALS.trial!;
+    const answers: AssistantReply[] = [
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "1",
+            type: "function",
+            function: { name: "draw_diagram", arguments: JSON.stringify(draft) },
+          },
+        ],
+      },
+      { role: "assistant", content: "Here it is." },
+    ];
+    const onSave = vi.fn(async () => {});
+    await show({
+      source: null,
+      text,
+      assistant: {
+        send: () => (_messages, _tools, onText) => {
+          const answer = answers.shift()!;
+          onText(answer.content);
+          return Promise.resolve(answer);
+        },
+      },
+      onSave,
+    });
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(document.body.textContent).toContain("Here it is.");
+    });
+    expect(document.body.textContent).toContain("Drew 9 shapes");
+    expect(document.body.textContent).toContain("Every number is in your text.");
+    // Escape closes the answer, then the bar, and not the dialog.
+    const escape = () =>
+      act(async () => {
+        document.querySelector(".assistant-bar textarea")!.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Escape",
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    await escape();
+    expect(document.querySelector(".assistant-sheet")).toBeNull();
+    await escape();
+    expect(document.querySelector(".assistant-bar")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector("[role=application]"));
+    await press("Ask the assistant");
+    expect(document.querySelector(".assistant-sheet")).not.toBeNull();
+    await press("Save diagram");
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it("has no Ask without an assistant, and says why it can’t be used", async () => {
+    await show({ source: null });
+    expect(button("Ask the assistant")).toBeUndefined();
+    await act(async () => root.unmount());
+    root = createRoot(document.getElementById("root")!);
+    const onClick = vi.fn();
+    const blocked = {
+      words: "Comes with Plus",
+      action: { label: "See plans", onClick },
+    };
+    await show({ source: null, assistant: { send: () => null, blocked } });
+    // It doesn't show by itself to say no.
+    expect(document.querySelector(".assistant-bar")).toBeNull();
+    await press("Ask the assistant");
+    expect(
+      document.querySelector<HTMLTextAreaElement>(".assistant-bar textarea")!,
+    ).toMatchObject({ disabled: true, placeholder: "Comes with Plus" });
+    await press("See plans");
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });

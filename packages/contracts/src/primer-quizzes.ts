@@ -146,6 +146,8 @@ export const teacherQuestion = z.discriminatedUnion("kind", [
   z.object({ ...workedBase, ...workedFields.proof }),
   z.object({ ...workedBase, ...workedFields.counterexample }),
   z.object({ ...workedBase, ...workedFields.symbols }),
+  z.object({ ...workedBase, ...workedFields.reading }),
+  z.object({ ...workedBase, ...workedFields.chart }),
 ]);
 export type TeacherQuestion = z.infer<typeof teacherQuestion>;
 
@@ -288,6 +290,12 @@ export function answerProblem(question: TeacherQuestion): QuizProblem | null {
       return question.follows || hasWords(question.language) ? null : "no_answer";
     case "symbols":
       return question.formula.trim() ? null : "no_answer";
+    case "reading":
+      return question.columns.length && (question.ask !== "value" || question.of.trim())
+        ? null
+        : "no_answer";
+    case "chart":
+      return question.columns.length ? null : "no_answer";
     default:
       return question.conclusion.trim() &&
         (question.kind !== "table" ||
@@ -690,6 +698,8 @@ export const askedQuestion = z.discriminatedUnion("kind", [
   z.object({ ...askedBase, ...askedWorkedFields.proof }),
   z.object({ ...askedBase, ...askedWorkedFields.counterexample }),
   z.object({ ...askedBase, ...askedWorkedFields.symbols }),
+  z.object({ ...askedBase, ...askedWorkedFields.reading }),
+  z.object({ ...askedBase, ...askedWorkedFields.chart }),
 ]);
 export type AskedQuestion = z.infer<typeof askedQuestion>;
 

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { PaperNotices } from "../lib/account";
 import type { LookedUpWork } from "./lookup";
 import {
   emptyReference,
@@ -68,6 +69,13 @@ export interface BinderSource {
    * the answer of POST /api/binders/citations/check, which `@scholarkit/assistant` types.
    */
   checkCitations(request: unknown): Promise<unknown>;
+  /** Retractions and expressions of concern, for the reference check. */
+  paperNotices(prefixes: string[]): Promise<PaperNotices>;
+  /**
+   * Missing DOIs and published versions: the question and the answer of POST
+   * /api/lookup/references, which `@scholarkit/assistant` types.
+   */
+  findReferences<Answer>(question: object): Promise<Answer>;
   /**
    * Opens the item in Binder: at a passage number such as 514a when one is given, or at a page
    * and a passage's words.
@@ -225,6 +233,8 @@ export interface BinderServer {
     works: { binder: string; item: string; path?: string; doi?: string }[],
   ): Promise<BinderCheck[]>;
   checkCitations(request: unknown): Promise<unknown>;
+  paperNotices(prefixes: string[]): Promise<PaperNotices>;
+  findReferences<Answer>(question: object): Promise<Answer>;
 }
 
 /** The start of a passage, whole words: enough to find it by, short enough for an address. */
@@ -287,6 +297,8 @@ export function accountBinderSource(
     search: (q, binders) => server.searchBinderWorks(q, binders),
     check: (works) => server.checkBinderWorks(works),
     checkCitations: (request) => server.checkCitations(request),
+    paperNotices: (prefixes) => server.paperNotices(prefixes),
+    findReferences: (question) => server.findReferences(question),
     open: (link, at) => openPage(binderItemAddress(link, at)),
   };
 }

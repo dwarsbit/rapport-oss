@@ -40,7 +40,7 @@ export function clock(seconds: number): string {
   return h ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
 }
 
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 export function readTranscript(source: string): Transcript {
   const front = FRONT.exec(source)?.[0] ?? "";
@@ -82,13 +82,36 @@ export function writeTranscript(transcript: Transcript): string {
   return `${front}${front && body ? "\n" : ""}${body}${body ? "\n" : ""}`;
 }
 
-/** The transcript with one turn's words changed. */
-export function withText(source: string, index: number, text: string): string {
+/**
+ * The transcript with one turn's words changed. `was` is the turn as it showed: when others came or
+ * went before it since, it is found by its time and speaker.
+ */
+export function withText(
+  source: string,
+  index: number,
+  text: string,
+  was?: Pick<Turn, "time" | "speaker">,
+): string {
   const transcript = readTranscript(source);
-  const turn = transcript.turns[index];
+  const at = was ? findTurn(transcript.turns, index, was) : index;
+  const turn = transcript.turns[at];
   if (!turn || turn.text === text) return source;
-  transcript.turns[index] = { ...turn, text };
+  transcript.turns[at] = { ...turn, text };
   return writeTranscript(transcript);
+}
+
+/** Where a turn is now: at `index`, or else the nearest one with its time and speaker; -1 when it went. */
+export function findTurn(
+  turns: Turn[],
+  index: number,
+  was: Pick<Turn, "time" | "speaker">,
+): number {
+  let found = -1;
+  turns.forEach((turn, at) => {
+    if (turn.time !== was.time || turn.speaker !== was.speaker) return;
+    if (found < 0 || Math.abs(at - index) < Math.abs(found - index)) found = at;
+  });
+  return found;
 }
 
 /** Who speaks, in the order they first do. */
@@ -186,6 +209,38 @@ function lines(text: string): string {
   return at < 0 ? text : `${text.slice(0, at)}\n${text.slice(at + 1)}`;
 }
 
+/** When a turn's words end, about: at the next turn, or sooner when that is long after them. */
+function endOf(start: number, text: string, next: number | null): number {
+  return Math.min(
+    next !== null && next > start ? next : Infinity,
+    start + Math.max(2, text.length / SLOWEST),
+  );
+}
+
+/**
+ * When the words of a turn from `at` on are said, in whole seconds. A transcript keeps only when
+ * each turn starts, so its time is shared out by the length of its words, as for subtitles; it is
+ * after the turn's start and before the next turn where there is a second for it.
+ */
+export function timeWithin(
+  turns: Turn[],
+  index: number,
+  at: number,
+  seconds?: number,
+): number {
+  const turn = turns[index]!;
+  const start = turn.time ?? 0;
+  const text = oneLine(turn.text);
+  const next =
+    turns.slice(index + 1).find((later) => later.time !== null)?.time ??
+    (seconds && seconds > start ? seconds : null);
+  const about = Math.round(
+    start + ((endOf(start, text, next) - start) * at) / Math.max(1, text.length),
+  );
+  const latest = next === null ? Infinity : Math.max(start, next - 1);
+  return Math.min(Math.max(about, start + 1), latest);
+}
+
 /**
  * The turns as subtitle cues: a sentence each, or part of a long one, at most two lines and a
  * few seconds. A transcript keeps only when each turn starts, so the cues share out a turn's time
@@ -199,10 +254,7 @@ function cues(turns: Turn[], seconds?: number): Cue[] {
     const text = oneLine(turn.text);
     const next =
       timed[index + 1]?.time ?? (seconds && seconds > start ? seconds : null);
-    const end = Math.min(
-      next !== null && next > start ? next : Infinity,
-      start + Math.max(2, text.length / SLOWEST),
-    );
+    const end = endOf(start, text, next);
     // Short sentences share a cue while they fit on one line.
     const parts: string[] = [];
     for (const piece of sentences(text).flatMap(pieces)) {

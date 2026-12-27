@@ -82,8 +82,11 @@ export interface MadePicture {
  * Apps without it, and the phone apps, show a diagram as any other picture.
  */
 export interface DiagramHost {
-  /** Opens the editor for a new diagram. Gives its path and name once it is saved, null when not. */
-  create(): Promise<MadePicture | null>;
+  /**
+   * Opens the editor for a new diagram; with a `text`, the assistant starts by drawing that. Gives
+   * its path and name once it is saved, null when not.
+   */
+  create(text?: string): Promise<MadePicture | null>;
   /** Opens the diagram at `path` in the editor. */
   edit(path: string): void;
   /** The first name of someone else who has the diagram open in the editor now. */
@@ -111,6 +114,52 @@ export interface FormulaHost {
   edit(path: string): void;
   /** The first name of someone else who has the plot open in the dialog now. */
   editing(path: string): string | null;
+}
+
+/** A table or a database in a page, as rows of text. */
+export interface PageTable {
+  kind: "table" | "database";
+  /** A table's caption, or a database's title with the view; empty for a table without one. */
+  name: string;
+  rows: string[][];
+  /** Whether the first row holds the names of the columns. */
+  header: boolean;
+}
+
+/**
+ * How an app makes charts: pictures in the project that hold their table and open again in the
+ * dialog of Chart. Apps without it, and the phone apps, show a chart as any other picture.
+ */
+export interface ChartHost {
+  /** Opens the dialog, with this table or to choose one from the page. Null without a chart. */
+  create(start: {
+    table?: PageTable;
+    tables?: PageTable[];
+  }): Promise<MadePicture | null>;
+  /** Opens the chart at `path` in the dialog. */
+  edit(path: string): void;
+  /** The first name of someone else who has the chart open in the dialog now. */
+  editing(path: string): string | null;
+  /** What to do about a chart whose table in the page changed since; null when it didn't. */
+  changed(path: string, tables: PageTable[]): Promise<TableChange | null>;
+}
+
+export interface TableChange {
+  /** Draws the chart again from the table as it is now. */
+  update(): Promise<void>;
+  /** Leaves the chart as it is, and doesn't ask again for this change. */
+  keep(): Promise<void>;
+}
+
+/**
+ * How an app finds a symbol for an equation, by its name or a drawing of it. The finder isn't in
+ * this package, as its recognizer comes along with it: only the apps that show it carry that.
+ */
+export interface SymbolHost {
+  Finder: ComponentType<{
+    /** Writes a symbol in the equation. The caret goes `caret` characters into it. */
+    onPick: (tex: string, caret: number) => void;
+  }>;
 }
 
 /**
@@ -157,6 +206,9 @@ export interface Workspace {
   arguments?: ArgumentHost;
   diagrams?: DiagramHost;
   formula?: FormulaHost;
+  charts?: ChartHost;
+  /** Keep it the same object: a new one starts the search over. */
+  symbols?: SymbolHost;
   works?: WorkHost;
   /**
    * Opens a picture in the small app it was made in, such as Automata. Missing where the project

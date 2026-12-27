@@ -10,6 +10,8 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from "react";
+import { AskLayer, isOpen } from "../ask/AskLayer";
+import { DiagramChat, useDiagramChat, type DiagramAssistant } from "../ask/chat";
 import { showFonts } from "../fonts";
 import { nearestCell, wordsIn } from "../grid";
 import {
@@ -77,6 +79,10 @@ export interface DrawingEditorProps {
    * dropped decides itself, and gives the pictures to the session.
    */
   takesFiles?: boolean;
+  /** Draws from text and makes changes, in a bar over the sheet. Without one there is no Ask. */
+  assistant?: DiagramAssistant | undefined;
+  /** A text to draw as soon as the editor opens. */
+  text?: string | undefined;
 }
 
 /** Draws diagrams. It fills the box it is in. */
@@ -87,6 +93,8 @@ export function DrawingEditor({
   autoFocus = false,
   pictures,
   takesFiles = true,
+  assistant,
+  text,
 }: DrawingEditorProps) {
   const stage = useRef<HTMLDivElement>(null);
   const [store] = useState(() => new DrawingStore(first));
@@ -103,6 +111,18 @@ export function DrawingEditor({
     () => gesturesOf(store, viewport, commands, setHint),
     [store, viewport, commands],
   );
+  const [chat] = useState(
+    () =>
+      new DiagramChat({
+        drawing: () => {
+          commands.doneTyping();
+          return store.get().drawing;
+        },
+        selected: () => store.get().selected,
+        apply: commands.draft,
+      }),
+  );
+  const { state: asking } = useDiagramChat(chat);
   const [panning, setPanning] = useState(false);
   const [dragging, setDragging] = useState(false);
   /** The templates show over the drawing. */
@@ -160,6 +180,11 @@ export function DrawingEditor({
         commands.addPictures(files, at ? viewport.at(at) : undefined),
     });
     if (autoFocus) stage.current?.focus({ preventScroll: true });
+    if (assistant && text) {
+      chat.use(assistant);
+      if (assistant.blocked) chat.show();
+      else chat.draw(text);
+    }
   });
   useEffect(() => ready(), []);
 
@@ -220,8 +245,20 @@ export function DrawingEditor({
     if (!element) return;
     const kinds = ["copy", "cut", "paste", "beforecopy", "beforecut"];
     const listen = (event: Event) => clip(event);
-    kinds.forEach((kind) => element.addEventListener(kind, listen));
-    return () => kinds.forEach((kind) => element.removeEventListener(kind, listen));
+    // With no text selected, Firefox hands these to the page's body instead of the drawing.
+    const fromBody = (event: Event) => {
+      if (event.target === document.body && element.contains(document.activeElement))
+        clip(event);
+    };
+    kinds.forEach((kind) => {
+      element.addEventListener(kind, listen);
+      document.addEventListener(kind, fromBody);
+    });
+    return () =>
+      kinds.forEach((kind) => {
+        element.removeEventListener(kind, listen);
+        document.removeEventListener(kind, fromBody);
+      });
   }, []);
   const copyFromMenu = (cut: boolean) => {
     stage.current?.focus({ preventScroll: true });
@@ -394,6 +431,8 @@ export function DrawingEditor({
     };
   }, [browsing]);
 
+  const asks =
+    assistant !== undefined && isOpen(asking.open, start, Boolean(assistant.blocked));
   const { selection } = store;
   const cropped = selection.find(
     (item): item is PictureShape => item.id === state.crop && isPicture(item),
@@ -509,6 +548,7 @@ export function DrawingEditor({
       {(start || browsing) && (
         <Templates
           start={start}
+          asks={asks && !assistant.blocked}
           size={viewport.size}
           dark={dark}
           onPick={(template) => {
@@ -531,6 +571,15 @@ export function DrawingEditor({
         }}
         picking={picking?.replaces === null}
         onPicture={addPicture}
+        asks={asks}
+        onAsk={
+          assistant &&
+          (() => {
+            commands.doneTyping();
+            if (asks) chat.hide();
+            else chat.show();
+          })
+        }
       />
       {picking && pictures && (
         <PictureMenu
@@ -552,6 +601,24 @@ export function DrawingEditor({
         commands={commands}
         onDone={() => stage.current?.focus({ preventScroll: true })}
       />
+      {assistant && (
+        <AskLayer
+          chat={chat}
+          assistant={assistant}
+          drawing={drawing}
+          viewport={viewport}
+          root={root}
+          start={start}
+          hushed={mayStillTidy(state)}
+          onUndo={commands.undo}
+          onShow={(id) => {
+            store.select([id]);
+            const box = boxOfItems(store.get().drawing, new Set([id]));
+            if (box) viewport.present(box);
+          }}
+          onLeave={() => stage.current?.focus({ preventScroll: true })}
+        />
+      )}
       {selection.length > 0 && (
         <Panel
           state={state}

@@ -244,6 +244,22 @@ export function commandsOf(store: DrawingStore, viewport: Viewport) {
       });
       show(added(drawing, ...copies), copies);
     },
+    /**
+     * Puts a drawing that the assistant changed on the sheet, as one step to undo. When it did
+     * `earlier` for the same question, and nothing was done since, both are one step.
+     */
+    draft(next: Drawing, earlier: Drawing | null) {
+      commands.doneTyping();
+      if (earlier && state().drawing === earlier) store.undo();
+      const kept = new Set(next.items.map(({ id }) => id));
+      const selected = [...state().selected].filter((id) => kept.has(id));
+      store.change(next, {
+        tool: "select",
+        selected: new Set(selected),
+        inside: null,
+        crop: null,
+      });
+    },
     /** A copy starts the count again: the first paste lands beside it. */
     copied() {
       pastes = 0;

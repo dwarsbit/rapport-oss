@@ -85,6 +85,8 @@ describe("web addresses", () => {
     );
     expect(pageAddress("/binder", from)).toBe("https://binder.scholarkit.app/");
     expect(pageAddress("/logic/", from)).toBe("https://logic.scholarkit.app/");
+    expect(pageAddress("/formula/", from)).toBe("https://formula.scholarkit.app/");
+    expect(pageAddress("/chart/", from)).toBe("https://chart.scholarkit.app/");
     expect(pageAddress("/", "https://logic.scholarkit.app/")).toBe(
       "https://app.scholarkit.app/",
     );

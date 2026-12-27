@@ -14,6 +14,16 @@ export interface ProjectStart {
   year?: { name: string; starts: string; ends: string; split: string };
 }
 
+/**
+ * The days Waypoint suggests for a study plan's first year: September 1 to July 4. That is the
+ * year that runs now, or the coming one from the day after it ends.
+ */
+export function firstYearDays(now = new Date()): { starts: string; ends: string } {
+  const over = now.getMonth() > 6 || (now.getMonth() === 6 && now.getDate() > 4);
+  const first = now.getFullYear() - (over ? 0 : 1);
+  return { starts: `${first}-09-01`, ends: `${first + 1}-07-04` };
+}
+
 const MARK = "start";
 
 /** The end of the address a new project opens at, from the # on. */

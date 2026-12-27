@@ -14,8 +14,9 @@ import {
 import { useRef, type ReactNode } from "react";
 import { t } from "@scholarkit/i18n";
 import { DATABASE_TEMPLATES, type DatabaseTemplate } from "../lib/database-templates";
+import { databaseRows } from "../editor/page-tables";
 import { entriesFromWorks } from "../lib/database-binder";
-import { useWorkspace, type DatabaseStart } from "../lib/workspace";
+import { useWorkspace, type DatabaseStart, type PageTable } from "../lib/workspace";
 import { DatabaseView } from "./DatabaseView";
 import { Select } from "./Select";
 
@@ -30,12 +31,15 @@ export function ConnectedDatabaseView({
   onViewChange,
   embedded,
   header,
+  onChart,
 }: {
   path: string;
   view?: string;
   onViewChange?: (name: string) => void;
   embedded?: boolean;
   header?: ReactNode;
+  /** Makes a chart of what the view shows. */
+  onChart?: (table: PageTable) => void;
 }) {
   const host = useWorkspace().databases;
   const data = host?.read(path);
@@ -57,6 +61,13 @@ export function ConnectedDatabaseView({
       onImport={host.importCsv && ((csv) => host.importCsv?.(path, csv))}
       onExport={host.exportCsv && ((csv, name) => host.exportCsv?.(path, csv, name))}
       onFill={host.fill}
+      onChart={
+        onChart &&
+        ((shown) =>
+          onChart(
+            databaseRows(data.title, data.entries, shown, data.settings.properties),
+          ))
+      }
       onAddWorks={
         host.addEntries &&
         ((works) =>
@@ -158,10 +169,12 @@ export function DatabaseBlock({
   source,
   view,
   onChange,
+  onChart,
 }: {
   source: string;
   view?: string;
   onChange: (block: { source: string; view?: string }) => void;
+  onChart?: (table: PageTable) => void;
 }) {
   const host = useWorkspace().databases;
   if (!host) return null;
@@ -207,6 +220,7 @@ export function DatabaseBlock({
       view={view}
       onViewChange={(name) => onChange({ source, view: name })}
       embedded
+      onChart={onChart}
       header={
         <div className="db-block-head">
           <button

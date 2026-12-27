@@ -87,6 +87,8 @@ export interface DatabaseViewProps {
   /** Adds one entry per work from a binder, where the database has a citation property. */
   onAddWorks?: (works: BinderWork[]) => void;
   /** Asks the assistant for an entry's value, for Fill column. */
+  /** Makes a chart of what a view shows. */
+  onChart?: (view: View) => void;
   onFill?: FillValue;
   /** The view shown, by name, when a page's block chooses it. */
   view?: string;
@@ -119,6 +121,7 @@ export function DatabaseView({
   onExport,
   onAddWorks,
   onFill,
+  onChart,
   view: chosen,
   onViewChange,
   embedded,
@@ -426,7 +429,7 @@ export function DatabaseView({
           <ArrowUpDown className="size-3.5" aria-hidden />
           {t("Sort")}
         </button>
-        {(onImport || onExport || canAddWorks) && (
+        {(onImport || onExport || onChart || canAddWorks) && (
           <button
             type="button"
             aria-label={t("More")}
@@ -445,6 +448,9 @@ export function DatabaseView({
                           onSelect: () => setAddingWorks(true),
                         },
                       ]
+                    : []),
+                  ...(onChart
+                    ? [{ label: t("Make a chart"), onSelect: () => onChart(view) }]
                     : []),
                   ...(onImport
                     ? [

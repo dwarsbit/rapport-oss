@@ -17,6 +17,8 @@ export interface CitationMark {
   nth: number;
   tone: "bad" | "warn" | "gray";
   selected: boolean;
+  /** Mark the citation alone, not the sentence it backs. */
+  alone?: boolean;
 }
 
 interface MarksState {
@@ -81,7 +83,7 @@ function decorate(doc: ProseNode, marks: CitationMark[]): DecorationSet {
     if (!mark) continue;
     const name = `citation-flag citation-flag-${mark.tone}${mark.selected ? " citation-flag-selected" : ""}`;
     const from = sentenceStart(doc, citation.pos);
-    if (from < citation.pos)
+    if (from < citation.pos && !mark.alone)
       decorations.push(Decoration.inline(from, citation.pos, { class: name }));
     decorations.push(
       Decoration.node(citation.pos, citation.pos + citation.size, {

@@ -43,7 +43,11 @@ export function inLanes(
   const labels = new Map<string, number>();
   const edges = links.map(({ arrow, a, b }): Edge => {
     const label = labelOf(arrow);
-    if (label && laneOf(a) === laneOf(b)) labels.set(b.key, label[long] + LABEL_ROOM);
+    if (label && laneOf(a) === laneOf(b)) {
+      // Of more arrows from one shape, only the half after they part is their own.
+      const parts = links.filter((one) => one.a === a).length > 1 ? 2 : 1;
+      labels.set(b.key, parts * (label[long] + LABEL_ROOM));
+    }
     return { id: arrow.id, from: a.key, to: b.key };
   });
   const { places } = layered(nodes, edges);

@@ -1,3 +1,4 @@
+export type { DiagramAssistant } from "./ask/chat";
 export { DiagramDialog, type DiagramDialogProps } from "./DiagramDialog";
 export { DiagramEditor, type DiagramEditorProps } from "./DiagramEditor";
 export type { EditorSession } from "./editor/DrawingEditor";

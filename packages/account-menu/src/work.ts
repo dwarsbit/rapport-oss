@@ -35,8 +35,8 @@ const ROOT = /<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/;
 /** Where Automata, Figure and Logic keep the work a picture was made from. */
 const WORK = /\sdata-(?:automata|figure|logic|part)=(?:"[^"]*"|'[^']*')/g;
 
-/** The formulas inside a plot made with Formula. */
-const SHEET = /<metadata>formula-sheet:[^<]*<\/metadata>\n?/g;
+/** The formulas inside a plot made with Formula, and the table inside a chart. */
+const SHEET = /<metadata>(?:formula-sheet|scholarkit-chart):[^<]*<\/metadata>\n?/g;
 
 /**
  * The picture alone, for readers of what is exported: without the work it was made from, which

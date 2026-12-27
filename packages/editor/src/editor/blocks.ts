@@ -1,12 +1,14 @@
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
 import { newSource, type TutorialKind } from "../tutorial/blocks";
+import { NEW_DIAGRAM } from "./diagrams";
 import { addTableCaption } from "./numbering";
 import {
   BookA,
   BookMarked,
   AtSign,
   Captions,
+  ChartColumn,
   ChevronRight,
   CircleHelp,
   ClipboardList,
@@ -50,7 +52,13 @@ function requestFiles(kind: "image" | "file"): boolean {
 
 /** Asks the open editor for a new diagram, where the caret is. */
 function requestDiagram(): boolean {
-  window.dispatchEvent(new CustomEvent("cursive:new-diagram"));
+  window.dispatchEvent(new CustomEvent(NEW_DIAGRAM));
+  return true;
+}
+
+/** Asks the open editor for a new chart, where the caret is. */
+function requestChart(): boolean {
+  window.dispatchEvent(new CustomEvent("cursive:new-chart"));
   return true;
 }
 
@@ -64,6 +72,12 @@ export interface WorkRequest {
 /** Asks the open editor for something new from Automata or Logic, where the caret is. */
 function requestWork(detail: WorkRequest): boolean {
   window.dispatchEvent(new CustomEvent("cursive:new-work", { detail }));
+  return true;
+}
+
+/** Asks the open editor for a formula with a symbol to find, where the caret is. */
+function requestSymbol(): boolean {
+  window.dispatchEvent(new CustomEvent("cursive:new-symbol"));
   return true;
 }
 
@@ -87,8 +101,12 @@ export interface BlockItem {
   needsArguments?: boolean;
   /** The block only works in an app with the diagram editor. */
   needsDiagrams?: boolean;
+  /** The block only works in an app with the dialog of Chart. */
+  needsCharts?: boolean;
   /** The block only works in an app with the dialogs of Automata and Logic. */
   needsWorks?: boolean;
+  /** The block only works in an app that finds symbols. */
+  needsSymbols?: boolean;
   /** The slash menu shows it only once someone types for it. */
   onlyTyped?: boolean;
   isActive?: (editor: Editor) => boolean;
@@ -359,6 +377,18 @@ export const BLOCKS: BlockItem[] = [
     run: (chain) => chain.command(requestDiagram),
   },
   {
+    id: "chart",
+    title: t("Chart"),
+    description: t("Bars, lines or dots from a table"),
+    keywords: ["chart", "graph", "plot", "histogram", "scatter", "data", "statistics"],
+    group: msg("Media"),
+    glyph: ChartColumn,
+    opensField: true,
+    turnInto: false,
+    needsCharts: true,
+    run: (chain) => chain.command(requestChart),
+  },
+  {
     id: "automata",
     title: t("Automata"),
     description: t("Automata, grammars and L-systems"),
@@ -518,6 +548,18 @@ export const BLOCKS: BlockItem[] = [
     opensField: true,
     turnInto: false,
     run: (chain) => chain.insertContent({ type: "blockMath", attrs: { latex: "" } }),
+  },
+  {
+    id: "symbol",
+    title: t("Symbol"),
+    description: t("A math symbol, found by its name or a drawing"),
+    keywords: ["symbol", "sign", "math", "latex", "greek", "draw", "character"],
+    group: msg("More blocks"),
+    glyph: "Ω",
+    opensField: true,
+    turnInto: false,
+    needsSymbols: true,
+    run: (chain) => chain.command(requestSymbol),
   },
   {
     id: "divider",

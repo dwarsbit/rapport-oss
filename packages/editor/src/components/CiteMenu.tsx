@@ -51,6 +51,7 @@ import {
   type ZoteroItem,
   type ZoteroLibrary,
 } from "../references/zotero";
+import { paperIds, usePaperMarks, type PaperIds } from "../references/paper-marks";
 import { cn } from "../lib/cn";
 import { messageOf } from "./Dialog";
 import {
@@ -76,6 +77,22 @@ type Option =
   | { kind: "lookup"; ref: Reference }
   | { kind: "binder"; work: BinderWork }
   | { kind: "paper"; paper: FoundPaper };
+
+/** What a work the menu offers is known by, to tell when it was retracted. */
+function idsOf(option: Option): PaperIds | null {
+  switch (option.kind) {
+    case "target":
+      return null;
+    case "zotero":
+      return paperIds({ doi: option.item.DOI ?? "", url: option.item.url ?? "" });
+    case "binder":
+      return option.work;
+    case "paper":
+      return option.paper;
+    default:
+      return paperIds(option.ref);
+  }
+}
 
 /** Papers are searched for once there are this many characters, and typing pauses. */
 const PAPER_MIN_CHARS = 3;
@@ -528,6 +545,22 @@ export function CiteMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsPapers, paperWords]);
 
+  // The works on offer are asked about once typing rests: a retracted one says so here.
+  const marks = usePaperMarks();
+  const offered = JSON.stringify(
+    options.flatMap((option) => {
+      const ids = idsOf(option);
+      return ids?.doi || ids?.arxiv || ids?.pmid
+        ? [{ doi: ids.doi, arxiv: ids.arxiv, pmid: ids.pmid }]
+        : [];
+    }),
+  );
+  const { look } = marks;
+  useEffect(() => {
+    const timer = setTimeout(() => look(JSON.parse(offered) as PaperIds[]), 300);
+    return () => clearTimeout(timer);
+  }, [offered, look]);
+
   const pick = (option: Option) => {
     if (option.kind === "paper") {
       // On Plus the search gave the title, authors and DOI: the rest is looked up first.
@@ -696,6 +729,7 @@ export function CiteMenu({
       detail = refDetail(option.ref);
       key = `l:${option.ref.key}`;
     }
+    const ids = idsOf(option);
     return (
       <button
         key={key}
@@ -718,6 +752,7 @@ export function CiteMenu({
           <span className="block min-w-0 flex-1 truncate font-medium">
             {title || "Untitled"}
           </span>
+          {ids && marks.pill(ids)}
           {tag && (
             <span
               className="inline-flex max-w-[40%] flex-none items-center gap-1 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground"

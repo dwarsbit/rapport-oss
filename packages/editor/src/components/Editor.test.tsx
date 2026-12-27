@@ -5,11 +5,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startMention, toggleBlock } from "../lib/editor-focus";
 import { BLOCKS } from "../editor/blocks";
+import { chartUnder } from "../editor/make-chart";
 import {
   useWorkspace,
   WorkspaceProvider,
+  type ChartHost,
   type DiagramHost,
   type FormulaHost,
+  type SymbolHost,
   type WorkHost,
   type Workspace,
 } from "../lib/workspace";
@@ -55,6 +58,7 @@ function mount(
 }
 
 const PICTURE = "attachments/Study design.figure.svg";
+const CHART = "attachments/Yield.chart.svg";
 const TABLE = "attachments/Late train.logic.svg";
 
 /**
@@ -62,23 +66,29 @@ const TABLE = "attachments/Late train.logic.svg";
  * is given and makes the other when `works` is.
  */
 function Project({
+  charts,
   diagrams,
   formula,
+  symbols,
   works,
   children,
 }: {
+  charts?: ChartHost;
   diagrams?: DiagramHost;
   formula?: FormulaHost;
+  symbols?: SymbolHost;
   works?: WorkHost;
   children: ReactNode;
 }) {
   const workspace = {
     ...useWorkspace(),
     active: "Plan.md",
-    files: new Set([PICTURE, TABLE, "attachments/Plot.formula.svg"]),
+    files: new Set([PICTURE, TABLE, CHART, "attachments/Plot.formula.svg"]),
     fileUrl: () => Promise.resolve("data:image/svg+xml,%3Csvg/%3E"),
+    charts,
     diagrams,
     formula,
+    symbols,
     works,
   };
   return <WorkspaceProvider value={workspace}>{children}</WorkspaceProvider>;
@@ -287,6 +297,118 @@ describe("Editor", () => {
     await act(() => new Promise((done) => setTimeout(done, 20)));
     press("Edit plot");
     expect(edit).toHaveBeenCalledWith("attachments/Plot.formula.svg");
+  });
+
+  it("makes a chart of a table under it, and says when that table changed since", async () => {
+    const update = vi.fn(() => Promise.resolve());
+    const charts = {
+      create: vi.fn(() => Promise.resolve({ path: CHART, name: "Yield" })),
+      edit: vi.fn(),
+      editing: () => null,
+      changed: vi.fn(() => Promise.resolve({ update, keep: update })),
+    } satisfies ChartHost;
+    const { editor, onChange, container } = mount(
+      "| Day | Yield |\n| --- | --- |\n| 1 | 2.1 |\n| 2 | 3.4 |\n\nThe end",
+      undefined,
+      false,
+      (page) => <Project charts={charts}>{page}</Project>,
+    );
+    const table = {
+      kind: "table",
+      name: "",
+      header: true,
+      rows: [
+        ["Day", "Yield"],
+        ["1", "2.1"],
+        ["2", "3.4"],
+      ],
+    };
+    await act(() => chartUnder(editor, { charts, active: "Plan.md" }, 0));
+    expect(charts.create).toHaveBeenCalledWith({ table });
+    expect(onChange.mock.lastCall![0].markdown).toMatch(
+      /3\.4 +\|\n\n!\[Yield\]\(attachments\/Yield\.chart\.svg\)\n\nThe end$/,
+    );
+    await act(() => new Promise((done) => setTimeout(done, 1000)));
+    expect(charts.changed).toHaveBeenCalledWith(CHART, [table]);
+    const note = container.querySelector(".chart-changed")!;
+    await act(async () =>
+      note.querySelector<HTMLButtonElement>(".is-primary")!.click(),
+    );
+    expect(update).toHaveBeenCalledOnce();
+    expect(container.querySelector(".chart-changed")).toBeNull();
+  });
+
+  describe("with a finder for symbols", () => {
+    const symbols: SymbolHost = {
+      Finder: ({ onPick }) => (
+        <>
+          <button onClick={() => onPick("\\sqsubseteq", 11)}>pick</button>
+          <button onClick={() => onPick("\\hat{}", 5)}>pick hat</button>
+        </>
+      ),
+    };
+    const press = (name: string) =>
+      act(() =>
+        [...document.querySelectorAll("button")]
+          .find((one) => one.textContent === name)!
+          .click(),
+      );
+    const field = () => document.querySelector("textarea");
+
+    it("writes a symbol where the caret is in the equation", () => {
+      const page = "$$\nx y\n$$";
+      const { onChange, container } = mount(page, undefined, false, (editor) => (
+        <Project symbols={symbols}>{editor}</Project>
+      ));
+      act(() => {
+        container
+          .querySelector<HTMLElement>('[data-type="block-math"]')!
+          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      field()!.setSelectionRange(2, 2);
+      press("Find a symbol");
+      press("pick");
+      expect(field()!.value).toBe("x \\sqsubseteq y");
+      expect(field()!.selectionStart).toBe(14);
+      expect(onChange).toHaveBeenLastCalledWith({
+        markdown: "$$\nx \\sqsubseteq y\n$$",
+      });
+    });
+
+    it("starts a formula from the slash menu, done once the symbol is picked", async () => {
+      const { onChange, editor } = mount("Let ", undefined, false, (inner) => (
+        <Project symbols={symbols}>{inner}</Project>
+      ));
+      const symbol = BLOCKS.find((block) => block.id === "symbol")!;
+      const start = async () => {
+        await act(async () => {
+          editor.commands.focus("end");
+          editor.view.focus();
+          symbol.run(editor.chain()).run();
+          await Promise.resolve();
+        });
+      };
+      await start();
+      press("pick");
+      expect(field()).toBeNull();
+      expect(onChange).toHaveBeenLastCalledWith({ markdown: "Let $\\sqsubseteq$" });
+      // One with a place to write in stays open, with the caret there.
+      await start();
+      press("pick hat");
+      expect(field()!.value).toBe("\\hat{}");
+      expect(field()!.selectionStart).toBe(5);
+    });
+
+    it("isn't there in an app without one", () => {
+      const { container } = mount("$$\nx\n$$");
+      act(() => {
+        container
+          .querySelector<HTMLElement>('[data-type="block-math"]')!
+          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(field()).not.toBeNull();
+      expect(document.querySelector('[aria-label="Find a symbol"]')).toBeNull();
+    });
   });
 
   it("puts what the dialog of Automata or Logic made where the caret is, in order", async () => {

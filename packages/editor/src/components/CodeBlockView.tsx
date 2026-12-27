@@ -6,6 +6,7 @@ import {
 import { Fragment } from "@tiptap/pm/model";
 import { useState } from "react";
 import { lowlight } from "../editor/extensions";
+import { chartUnder } from "../editor/make-chart";
 import { TEXT_WIDTH } from "../editor/wide";
 import { cn } from "../lib/cn";
 import { readDatabaseBlock, writeDatabaseBlock } from "../lib/database";
@@ -77,7 +78,8 @@ export function CodeBlockView({
   getPos,
 }: ReactNodeViewProps) {
   const [copied, setCopied] = useState(false);
-  const { databases, arguments: argumentHost } = useWorkspace();
+  const workspace = useWorkspace();
+  const { databases, arguments: argumentHost, charts } = workspace;
   const raw = (node.attrs.language as string | null) ?? "";
 
   /** Puts new text in the block, as one change the editor can undo. */
@@ -121,6 +123,15 @@ export function CodeBlockView({
             source={block?.source ?? ""}
             view={block?.view}
             onChange={write}
+            onChart={
+              charts && editor.isEditable
+                ? (table) => {
+                    const pos = getPos();
+                    if (typeof pos === "number")
+                      void chartUnder(editor, workspace, pos, table);
+                  }
+                : undefined
+            }
           />
         </div>
         <pre hidden>

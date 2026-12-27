@@ -49,11 +49,14 @@ function Card({
 /** The templates: on the empty sheet, or floating over a drawing they can be added to. */
 export function Templates({
   start,
+  asks,
   size,
   dark,
   onPick,
 }: {
   start: boolean;
+  /** The bar to describe a diagram in shows below them. */
+  asks: boolean;
   size: Viewport["size"];
   dark: boolean;
   onPick: (drawing: Drawing) => void;
@@ -69,7 +72,13 @@ export function Templates({
       {start && (
         <div className="sk-figure-lead">
           <h2>{t("Start with a template")}</h2>
-          <p>{t("Or pick a tool at the left and draw.")}</p>
+          <p>
+            {asks
+              ? t(
+                  "Or describe your diagram below, or pick a tool at the left and draw.",
+                )
+              : t("Or pick a tool at the left and draw.")}
+          </p>
         </div>
       )}
       <div className="sk-figure-cards">

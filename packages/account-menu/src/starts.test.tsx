@@ -2,9 +2,35 @@
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readStart, startHash, useProjectStart, type ProjectStart } from "./starts";
+import {
+  firstYearDays,
+  readStart,
+  startHash,
+  useProjectStart,
+  type ProjectStart,
+} from "./starts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe("firstYearDays", () => {
+  const on = (year: number, month: number, day: number) =>
+    firstYearDays(new Date(year, month - 1, day)).starts;
+
+  it("suggests the year that runs now", () => {
+    expect(on(2026, 9, 1)).toBe("2026-09-01");
+    expect(on(2027, 1, 1)).toBe("2026-09-01");
+    expect(on(2027, 7, 4)).toBe("2026-09-01");
+    expect(firstYearDays(new Date(2027, 1, 9))).toEqual({
+      starts: "2026-09-01",
+      ends: "2027-07-04",
+    });
+  });
+
+  it("suggests the coming year once this one is over", () => {
+    expect(on(2027, 7, 5)).toBe("2027-09-01");
+    expect(on(2027, 8, 31)).toBe("2027-09-01");
+  });
+});
 
 describe("startHash", () => {
   it("carries what a new project starts with", () => {

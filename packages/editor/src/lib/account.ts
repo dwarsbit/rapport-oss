@@ -157,6 +157,18 @@ export interface People {
   people?: { count: number; limit: number | null };
 }
 
+/** `noticesResponse` in @scholarkit/contracts. */
+export interface PaperNotices {
+  notices: {
+    key: string;
+    kind: "retracted" | "concern";
+    date: string;
+    reasons: string[];
+    notice: string;
+  }[];
+  current: string;
+}
+
 /** What someone reports from inside an app (`appReportRequest` in @scholarkit/contracts). */
 export type AppReport =
   | {
@@ -316,6 +328,22 @@ export class AccountServer {
     const address = this.send === browserTransport ? twoStepAddress(failure) : null;
     if (address && typeof window !== "undefined") window.location.assign(address);
     throw failure;
+  }
+
+  /**
+   * Retractions and expressions of concern (POST /api/lookup/notices) of the papers whose
+   * hash starts like one of these, as the reference check asks for them.
+   */
+  paperNotices(prefixes: string[]): Promise<PaperNotices> {
+    return this.call("POST", "/api/lookup/notices", { json: { prefixes } });
+  }
+
+  /**
+   * Missing DOIs and published versions (POST /api/lookup/references), for a few works at a
+   * time: the shapes are `referencesRequest` and `referencesResponse` in @scholarkit/contracts.
+   */
+  findReferences<Answer>(question: object): Promise<Answer> {
+    return this.call("POST", "/api/lookup/references", { json: question });
   }
 
   /**

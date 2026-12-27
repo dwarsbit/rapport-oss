@@ -12,7 +12,7 @@ import {
   type Connection,
 } from "@scholarkit/editor/lib/sync";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 
 /**
  * A binder's document, open through the same live sync Binder and Cursive use: what Rapport
@@ -91,6 +91,24 @@ export class OpenBinder {
 
   write(path: string, source: string) {
     writeDocPage(this.doc, path, source);
+  }
+
+  /** Every page of the binder: path → its text. */
+  pages(): Record<string, string> {
+    return readPages(this.doc);
+  }
+
+  /**
+   * Writes several pages as one change. What it gives back takes just that change back, and keeps
+   * what was typed since, here or on another device.
+   */
+  writeAll(pages: Record<string, string>): () => void {
+    const change = {};
+    const manager = new Y.UndoManager(this.doc, { trackedOrigins: new Set([change]) });
+    this.doc.transact(() => {
+      for (const [path, source] of Object.entries(pages)) this.write(path, source);
+    }, change);
+    return () => manager.undo();
   }
 
   /** Whether every change has reached the server. */

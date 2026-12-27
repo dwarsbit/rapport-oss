@@ -36,6 +36,11 @@ describe("work of the small apps", () => {
       ),
     ).toBe('<svg width="9">\n<path/></svg>');
     expect(
+      withoutWork(
+        '<svg width="9"><metadata>scholarkit-chart:eJx+/9==</metadata>\n<path/></svg>',
+      ),
+    ).toBe('<svg width="9"><path/></svg>');
+    expect(
       withoutWork(`<svg data-logic="eJx" data-part="tree" width="9">${text}`),
     ).toBe(`<svg width="9">${text}`);
   });

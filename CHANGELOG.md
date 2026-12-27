@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- **Speakers**: give one turn to another speaker while you check a transcript. Select the name above the turn, then the speaker who says it, or a new one. On your phone, tap the name.
+- **Split and join turns**: press **Enter** where the other person starts to split a turn, and **Backspace** at the start of a turn to join it with the one above. On your phone, **Split here** and **Join with above** are above the keyboard.
+- **Give words to a speaker**: in the browser, select words in a turn and choose who says them. They become a turn of their own.
+- **Turn menu**: **⋯** at the end of a turn, or a right-click, has the same actions. When you kept the recording, **Start at** sets where a turn starts to where the player is.
+- **Undo**: a message after each of these changes takes it back.
+- **Binder**: your highlights and the moments you marked on your phone move along with their words.
+- **App list**: Automata, Figure and Logic have new icons, with a white page like the other apps, in the list behind Rapport's icon.
+
 ## 0.5.0 (2026-12-24)
 
 - **Phone app**: every button, row and tab shows that you pressed it, and your phone gives a tap when you start or stop a recording, add a mark or switch tabs.
