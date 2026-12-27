@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-27)
 
 - **Speakers**: give one turn to another speaker while you check a transcript. Select the name above the turn, then the speaker who says it, or a new one. On your phone, tap the name.
 - **Split and join turns**: press **Enter** where the other person starts to split a turn, and **Backspace** at the start of a turn to join it with the one above. On your phone, **Split here** and **Join with above** are above the keyboard.
