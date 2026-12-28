@@ -5547,10 +5547,13 @@ export const waypointWeekResponse = z.object({
 export type WaypointWeekResponse = z.infer<typeof waypointWeekResponse>;
 
 // Degrees on the web home (Waypoint): GET /api/waypoint/degrees?today=YYYY-MM-DD. Every degree the
-// caller can open, with its years, where today falls and the deadlines of today's week, read
+// caller can open, with its years, where today falls and the deadlines of the next two weeks, read
 // from the degree's files the way the feed is (apps/api/src/waypoint-degrees.ts).
+/** How many days the dashboard looks ahead for deadlines, today included. */
+export const COMING_UP_DAYS = 14;
+
 export const waypointDegreesQuery = z.object({
-  /** The reader's own day: their week and the year it falls in. */
+  /** The reader's own day: the year it falls in, and the deadlines from there on. */
   today: day,
 });
 export type WaypointDegreesQuery = z.input<typeof waypointDegreesQuery>;
@@ -5581,7 +5584,9 @@ export const waypointDegree = z.object({
       week: z.number().int().positive().nullable(),
     })
     .nullable(),
-  /** Deadlines from the Monday to the Sunday of today's week that aren't handed in, soonest first. */
+  /**
+   * Deadlines from today on, for COMING_UP_DAYS days, that aren't handed in, soonest first.
+   */
   deadlines: z.array(
     z.object({
       title: z.string(),
@@ -5820,6 +5825,115 @@ export const primerStatsResponse = z.object({
   cards: z.number().int().nonnegative(),
 });
 export type PrimerStatsResponse = z.infer<typeof primerStatsResponse>;
+
+// ---------- The dashboard's widgets ----------
+//
+// What the dashboard (app.<domain>/) shows on top of the study plans and projects, one card per
+// widget (apps/api/src/dashboard.ts). The deadlines come with the study plans, from
+// GET /api/waypoint/degrees; the rest from GET /api/dashboard.
+
+/** The widgets, in the order they show until someone changes it. */
+export const DASHBOARD_WIDGETS = [
+  /** Waypoint: what is due in the next two weeks. */
+  "deadlines",
+  /** Primer: the last seven days, and the cards to review. */
+  "practice",
+  /** Primer: what a teacher's classes handed in that waits for a grade. */
+  "grading",
+  /** Polemic: reviewers' open comments. */
+  "comments",
+  /** Rapport: transcripts to check. */
+  "transcripts",
+] as const;
+export const dashboardWidget = z.enum(DASHBOARD_WIDGETS);
+export type DashboardWidget = z.infer<typeof dashboardWidget>;
+
+/** PUT /api/dashboard/widgets: body and answer. */
+export const dashboardLayout = z.object({
+  /** Every widget, hidden ones too, first shown first. */
+  order: z.array(dashboardWidget).max(50),
+  hidden: z.array(dashboardWidget).max(50),
+});
+export type DashboardLayout = z.infer<typeof dashboardLayout>;
+
+/**
+ * A stored layout as this version knows it: widgets it doesn't know are left out, and ones added
+ * since come last.
+ */
+export function dashboardLayoutOf(stored: unknown): DashboardLayout {
+  const { order, hidden } = (stored ?? {}) as { order?: unknown; hidden?: unknown };
+  const known = (list: unknown) =>
+    DASHBOARD_WIDGETS.filter((widget) => Array.isArray(list) && list.includes(widget));
+  const placed = Array.isArray(order) ? order : [];
+  const listed = known(placed).sort((a, b) => placed.indexOf(a) - placed.indexOf(b));
+  return {
+    order: [
+      ...listed,
+      ...DASHBOARD_WIDGETS.filter((widget) => !listed.includes(widget)),
+    ],
+    hidden: known(hidden),
+  };
+}
+
+/** GET /api/dashboard?timeZone=Europe/Amsterdam: the time zone Primer's days are counted in. */
+export const dashboardQuery = z.object({
+  timeZone: z.string().min(1).max(64).default("UTC"),
+});
+
+export const dashboardResponse = z.object({
+  layout: dashboardLayout,
+  // Each of these is null when it couldn't be read, so one that fails leaves the others.
+  practice: primerStatsResponse.nullable(),
+  /** The assignments with work that waits for a grade: `total` pieces of work, the longest waiting first. */
+  grading: z
+    .object({
+      total: z.number().int().nonnegative(),
+      work: z.array(
+        z.object({
+          /** The class's share of the assignment: /to-grade/<share> in Primer. */
+          share: z.string(),
+          title: z.string(),
+          class: z.string().nullable(),
+          toGrade: z.number().int().positive(),
+        }),
+      ),
+    })
+    .nullable(),
+  /**
+   * Comments others left on a review page that aren't resolved, in the Polemic projects the
+   * caller can change: `total` in `projects` projects, and the newest of them.
+   */
+  comments: z
+    .object({
+      total: z.number().int().nonnegative(),
+      projects: z.number().int().nonnegative(),
+      latest: z.array(
+        z.object({
+          id: z.string(),
+          project: z.object({ id: z.string(), name: z.string() }),
+          author: z.string(),
+          /** The start of a long one. */
+          text: z.string(),
+          createdAt: z.iso.datetime(),
+        }),
+      ),
+    })
+    .nullable(),
+  /** Rapport's transcripts that wait to be checked, and the newest of them. */
+  transcripts: z
+    .object({
+      total: z.number().int().nonnegative(),
+      latest: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          seconds: z.number().int().nonnegative(),
+        }),
+      ),
+    })
+    .nullable(),
+});
+export type DashboardResponse = z.infer<typeof dashboardResponse>;
 
 // ---------- Study plan templates (Waypoint) ----------
 //
