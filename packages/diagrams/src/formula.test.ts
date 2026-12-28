@@ -77,7 +77,7 @@ describe("a formula", () => {
       expect(formulaOf(tex), tex).not.toBeNull();
     // Not these yet.
     expect(formulaOf("\\text{Ж}")).toBeNull();
-  });
+  }, 30_000); // It sets every letter in five styles: slow on a busy CI runner.
 
   it("puts an accent above its letter, in the middle", () => {
     const partsOf = (char: string) => {

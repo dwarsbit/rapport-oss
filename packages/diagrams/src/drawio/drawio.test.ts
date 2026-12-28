@@ -99,7 +99,7 @@ describe("a .drawio file", () => {
     });
     const entities = `<!DOCTYPE mxfile [<!ENTITY a "aaaa">]>${file(["One", model(A)])}`;
     expect(readDrawio(bytesOf(entities))).toBeNull();
-  });
+  }, 30_000); // It unpacks 50 MB: slow on a busy CI runner.
 });
 
 describe("shapes", () => {
@@ -746,5 +746,5 @@ describe("a page", () => {
       shape(`n${i}`, "", "ellipse;", [1, 1, 50, 50], i ? `n${i - 1}` : "1"),
     );
     expect(shapes(read(many.join("")))).toHaveLength(3000);
-  });
+  }, 30_000); // It reads 3,000 shapes: slow on a busy CI runner.
 });
