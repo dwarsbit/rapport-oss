@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.3 (unreleased)
+## 0.6.3 (2026-12-28)
 
 - **App list**: the list behind Rapport's icon at the top left shows the main apps and the smaller ones side by side, so it fits on your screen. **Dashboard** opens all your projects, and **Scholarkit home** and **Documentation** open our website.
 - **Split and join turns**: right after you split a turn, a click on a time or a button below it works the first time.
