@@ -19,6 +19,7 @@ import {
   workedProblem,
   type WordsOf,
 } from "./worked-questions.js";
+import { SOLUTION_MOST, solutionEvidence, solutionFields } from "./worked-solutions.js";
 
 /** The most quizzes one person keeps. */
 export const PRIMER_QUIZ_MOST = 500;
@@ -148,6 +149,8 @@ export const teacherQuestion = z.discriminatedUnion("kind", [
   z.object({ ...workedBase, ...workedFields.symbols }),
   z.object({ ...workedBase, ...workedFields.reading }),
   z.object({ ...workedBase, ...workedFields.chart }),
+  z.object({ ...workedBase, ...workedFields.solution }),
+  z.object({ ...workedBase, ...workedFields.diagram }),
 ]);
 export type TeacherQuestion = z.infer<typeof teacherQuestion>;
 
@@ -296,6 +299,10 @@ export function answerProblem(question: TeacherQuestion): QuizProblem | null {
         : "no_answer";
     case "chart":
       return question.columns.length ? null : "no_answer";
+    case "solution":
+      return question.from.trim() ? null : "no_answer";
+    case "diagram":
+      return question.boxes.length && question.arrows.length ? null : "no_answer";
     default:
       return question.conclusion.trim() &&
         (question.kind !== "table" ||
@@ -700,6 +707,8 @@ export const askedQuestion = z.discriminatedUnion("kind", [
   z.object({ ...askedBase, ...askedWorkedFields.symbols }),
   z.object({ ...askedBase, ...askedWorkedFields.reading }),
   z.object({ ...askedBase, ...askedWorkedFields.chart }),
+  z.object({ ...askedBase, ...askedWorkedFields.solution }),
+  z.object({ ...askedBase, ...askedWorkedFields.diagram }),
 ]);
 export type AskedQuestion = z.infer<typeof askedQuestion>;
 
@@ -841,8 +850,22 @@ export const questionCheckResponse = z.object({
   key: askedKey.nullable(),
   /** Up to three versions as students get them. */
   versions: z.array(z.object({ prompt: z.string(), key: askedKey })),
+  /** What is with each line of the teacher's own way to solve it. */
+  way: solutionEvidence.nullable(),
 });
 export type QuestionCheckResponse = z.infer<typeof questionCheckResponse>;
+
+/** POST /api/primer/questions/numbers: a worked solution's formula with other numbers. */
+export const ownNumbersRequest = z.object({
+  from: solutionFields.from,
+  goal: solutionFields.goal,
+  name: solutionFields.name,
+  /** The formula of an earlier part that it uses. */
+  known: z.array(words(SOLUTION_MOST.latex)).max(4).default([]),
+});
+export type OwnNumbersRequest = z.input<typeof ownNumbersRequest>;
+export const ownNumbersResponse = z.object({ to: z.array(z.string()) });
+export type OwnNumbersResponse = z.infer<typeof ownNumbersResponse>;
 
 /** GET /api/primer/quizzes/:id/preview: the draft as students would see it. */
 export const quizPreviewResponse = z.object({ items: z.array(askedItem) });

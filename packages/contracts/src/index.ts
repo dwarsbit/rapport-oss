@@ -3240,7 +3240,9 @@ export type AdminMailRequest = z.infer<typeof adminMailRequest>;
 export * from "./paths.js";
 export * from "./project-files.js";
 export * from "./primer-quizzes.js";
+export * from "./worked-diagrams.js";
 export * from "./worked-questions.js";
+export * from "./worked-solutions.js";
 export * from "./agreements.js";
 export * from "./primer-assignments.js";
 export * from "./primer-classes.js";
@@ -5044,6 +5046,8 @@ export const quizMasterQuestion = z.discriminatedUnion("kind", [
   z.object({ ...quizQuestionBase, ...askedWorkedFields.symbols }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.reading }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.chart }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.solution }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.diagram }),
 ]);
 export type QuizMasterQuestion = z.infer<typeof quizMasterQuestion>;
 
@@ -5269,6 +5273,11 @@ export const drillKinds = [
   "words",
   "reading",
   "charting",
+  "equations",
+  "systems",
+  "derivatives",
+  "integrals",
+  "matrices",
 ] as const;
 export const drillKind = z.enum(drillKinds);
 export type DrillKind = z.infer<typeof drillKind>;

@@ -1,11 +1,27 @@
 // Questions a student answers with work an engine can check: an automaton, an expression, a truth
-// table, a proof, a counterexample, a sentence in symbols, or a chart that they read or make. A teacher's quiz, Practice's quiz
-// master and the drills all ask them. The answer to one is checked by the engines of Automata,
-// Logic and Chart (apps/api/src/checking), never by the model, and what comes back is evidence: a word the
-// automaton gets wrong, a line that doesn't follow, a case where two sentences differ.
+// table, a proof, a counterexample, a sentence in symbols, a chart that they read or make, a worked
+// solution or a diagram to draw. A teacher's quiz, Practice's quiz master and the drills all ask
+// them. The answer to one is checked by code (apps/api/src/checking), with the engines of Automata,
+// Logic, Chart and Formula, never by the model. What comes back is evidence: a word the automaton
+// gets wrong, a line that doesn't follow, an arrow that points the wrong way.
 
 import { z } from "zod";
 import { itemId, words } from "./primer-text.js";
+import {
+  askedDiagramFields,
+  diagramAnswer,
+  diagramEvidence,
+  diagramFields,
+  diagramKey,
+} from "./worked-diagrams.js";
+import {
+  SOLUTION_MOST,
+  askedSolutionFields,
+  solutionAnswer,
+  solutionEvidence,
+  solutionFields,
+  solutionKey,
+} from "./worked-solutions.js";
 
 export const workedKinds = [
   "automaton",
@@ -16,6 +32,8 @@ export const workedKinds = [
   "symbols",
   "reading",
   "chart",
+  "solution",
+  "diagram",
 ] as const;
 export const workedKind = z.enum(workedKinds);
 export type WorkedKind = z.infer<typeof workedKind>;
@@ -223,8 +241,9 @@ const chartFields = {
 
 /** Words in the question and its answer that change from one student to the next. */
 export const questionVersions = z.object({
-  from: words(WORKED_MOST.version).default(""),
-  to: z.array(words(WORKED_MOST.version)).max(WORKED_MOST.versions).default([]),
+  // A worked solution changes its whole formula.
+  from: words(SOLUTION_MOST.latex).default(""),
+  to: z.array(words(SOLUTION_MOST.latex)).max(WORKED_MOST.versions).default([]),
 });
 export type QuestionVersions = z.infer<typeof questionVersions>;
 
@@ -286,6 +305,8 @@ export const workedFields = {
     /** Whether the student is told in words what to show: a drill has no text of its own. */
     told: z.boolean().default(false),
   },
+  solution: solutionFields,
+  diagram: diagramFields,
 } as const;
 
 /** A drawn chart, for a wide place and for a phone. The table behind it stays on the server. */
@@ -378,6 +399,8 @@ export const askedWorkedFields = {
       })
       .nullable(),
   },
+  solution: askedSolutionFields,
+  diagram: askedDiagramFields,
 } as const;
 
 type Shape = typeof askedWorkedFields;
@@ -409,6 +432,8 @@ export const workedAnswers = [
     name: words(140).nullable().default(null),
   }),
   z.object({ kind: z.literal("chart"), look: chartLook }),
+  solutionAnswer,
+  diagramAnswer,
 ] as const;
 export const workedAnswer = z.discriminatedUnion("kind", workedAnswers);
 export type WorkedAnswer = z.infer<typeof workedAnswer>;
@@ -441,6 +466,8 @@ export const workedKeys = [
     tolerance: z.number(),
   }),
   z.object({ kind: z.literal("chart"), look: chartLook }),
+  solutionKey,
+  diagramKey,
 ] as const;
 export const workedKey = z.discriminatedUnion("kind", workedKeys);
 export type WorkedKey = z.infer<typeof workedKey>;
@@ -509,6 +536,8 @@ export const evidence = z.discriminatedUnion("is", [
       }),
     ),
   }),
+  solutionEvidence,
+  diagramEvidence,
   /** It took too long to tell. Never counted as wrong. */
   z.object({ is: z.literal("undecided") }),
 ]);
@@ -547,7 +576,20 @@ export const workedProblem = z.enum([
   "not_in_chart",
   /** Two groups are too close to tell which has the most. */
   "too_close",
-  /** The part it follows isn't an earlier one about words. */
+  /** The question doesn't fit the formula: an equation has no derivative. */
+  "misfit",
+  /** Nothing solves it, or everything does. */
+  "no_solution",
+  /** The engine can't work the answer out: the teacher has to write it. */
+  "unsolved",
+  /** The teacher's answer isn't what the formula gives, or a line of their own way is wrong. */
+  "answer_differs",
+  "way_wrong",
+  /** Two boxes have the same text, or one has none. */
+  "same_boxes",
+  /** An arrow has no word where the others do. */
+  "no_word",
+  /** The part it follows isn't an earlier one that it can use. */
   "no_earlier_part",
   /** The words that change aren't in the question and its answer. */
   "versions_same",

@@ -6,10 +6,20 @@ export type { ProjectPictures } from "./editor/PictureMenu";
 export {
   EMPTY,
   fromJson,
+  hasGrid,
+  isArrow,
+  isPicture,
+  newArrow,
   NewerFormat,
+  newShape,
+  onShape,
   openDrawing,
+  textOf,
   toJson,
+  type Arrow,
   type Drawing,
+  type Run,
+  type Shape,
 } from "./model";
 export { toPdf } from "./pdf";
 export { drawingWith, isPictureFile, PictureProblem } from "./pixels";
