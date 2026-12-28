@@ -13,6 +13,7 @@
     "./plans": "./src/plans.ts",
     "./addresses": "./src/addresses.ts",
     "./starts": "./src/starts.ts",
+    "./degrees": "./src/degrees.ts",
     "./work": "./src/work.ts",
     "./downloads": "./src/downloads.ts",
     "./qr": "./src/qr.tsx",
