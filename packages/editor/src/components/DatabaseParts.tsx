@@ -180,8 +180,8 @@ export function Popover({
     const outside = (event: Event) => {
       const target = event.target as Node;
       if (ref.current?.contains(target) || anchor.contains(target)) return;
-      // A list a Select opened from inside the box lives elsewhere in the page.
-      if ((target as HTMLElement).closest?.("[role=listbox]")) return;
+      // A list or month that a Select or DateField in the box opened lives elsewhere in the page.
+      if ((target as HTMLElement).closest?.("[role=listbox], [data-month]")) return;
       onClose();
     };
     const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
@@ -924,10 +924,18 @@ export function FilterMenu({
                 className="flex-1"
                 onChange={(value) => set(index, { ...filter, value })}
               />
+            ) : kind === "date" ? (
+              <DateField
+                value={filter.value ?? ""}
+                aria-label={t("Value")}
+                placeholder={t("Choose")}
+                className="db-field flex-1"
+                onChange={(value) => set(index, { ...filter, value })}
+              />
             ) : (
               <DraftInput
                 value={filter.value ?? ""}
-                type={kind === "date" ? "date" : "text"}
+                type="text"
                 aria-label={t("Value")}
                 className="db-field flex-1"
                 onCommit={(value) => set(index, { ...filter, value })}

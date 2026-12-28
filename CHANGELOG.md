@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.3 (unreleased)
+
+- **App list**: the list behind Rapport's icon at the top left shows the main apps and the smaller ones side by side, so it fits on your screen. **Dashboard** opens all your projects, and **Scholarkit home** and **Documentation** open our website.
+- **Split and join turns**: right after you split a turn, a click on a time or a button below it works the first time.
+- **Speakers**: select a speaker's name to rename it, and what you type replaces it. You no longer have to clear “Speaker 1” first, in the browser and on your phone.
+- **Subtitles**: a sentence of one word, such as “Welcome.”, shows together with the next one, so it isn't gone before you can read it.
+- **Start page**: on Free, the start page shows what Plus gives you in Rapport and what it costs.
+
 ## 0.6.2 (2026-12-28)
 
 - **App list**: in dark mode, the Scholarkit icon in the list behind Rapport's icon has a dark tile and lighter colors, so its shapes are easier to see.

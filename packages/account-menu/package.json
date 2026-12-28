@@ -11,6 +11,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./plans": "./src/plans.ts",
+    "./upgrade-card": "./src/UpgradeCard.tsx",
     "./addresses": "./src/addresses.ts",
     "./starts": "./src/starts.ts",
     "./degrees": "./src/degrees.ts",

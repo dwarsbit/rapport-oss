@@ -175,8 +175,8 @@ export function ProposalButtons({
 
 /** Offers to look for what is missing, and says how far it is. */
 export function LookUp({ versions }: { versions: Versions }) {
-  const { open, running, problem } = versions;
-  if (!versions.look || (!open.length && !running && !problem)) return null;
+  const { open, running, problem, nothing } = versions;
+  if (!versions.look || (!open.length && !running && !problem && !nothing)) return null;
   return (
     <div className="reference-look" role="status">
       <div className="reference-look-line">
@@ -202,11 +202,13 @@ export function LookUp({ versions }: { versions: Versions }) {
                     "The sources didn't answer for {count} work. Try it again later.",
                     "The sources didn't answer for {count} works. Try them again later.",
                   )
-                : tn(
-                    open.length,
-                    "{count} work has no DOI or is a preprint. We can look for its DOI or published version.",
-                    "{count} works have no DOI or are preprints. We can look for their DOI or published version.",
-                  )}
+                : !open.length
+                  ? t("Nothing found: no DOI and no published version.")
+                  : tn(
+                      open.length,
+                      "{count} work has no DOI or is a preprint. We can look for its DOI or published version.",
+                      "{count} works have no DOI or are preprints. We can look for their DOI or published version.",
+                    )}
         </span>
         {running ? (
           <button

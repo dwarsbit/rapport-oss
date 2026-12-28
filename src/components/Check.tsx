@@ -137,17 +137,28 @@ export function Check({
     },
   });
 
-  // A click elsewhere leaves the speaker as it is.
+  // A click elsewhere leaves the speaker as it is. The choices close once the click has landed:
+  // closing moves the rows below, away from under the pointer.
   useEffect(() => {
     if (!choosing) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const release = () => {
+      timer = setTimeout(() => setChoosing(null));
+    };
     const outside = (event: Event) => {
       if ((event.target as Element | null)?.closest?.("[data-speaker-choice]")) return;
       // A name being typed is taken as its field is left.
       if (document.activeElement?.closest("input")) return;
-      setChoosing(null);
+      document.addEventListener("pointerup", release, { once: true });
+      document.addEventListener("pointercancel", release, { once: true });
     };
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", release);
+      clearTimeout(timer);
+    };
   }, [choosing]);
 
   useEffect(() => {
@@ -359,6 +370,7 @@ function Speakers({
             className="h-7 w-36 rounded-md border border-ring bg-background px-2 text-[13px] outline-none"
             value={draft}
             maxLength={80}
+            onFocus={(event) => event.target.select()}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={() => void finish()}
             onKeyDown={(event) => {

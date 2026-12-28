@@ -23,8 +23,13 @@ export interface PaperMarks {
   look: (works: PaperIds[]) => void;
 }
 
-const NONE: PaperMarks = { pill: () => null, line: () => null, look: () => {} };
-const Context = createContext<PaperMarks>(NONE);
+/** Says nothing about any work: for paper, where there is nothing to click. */
+export const NO_PAPER_MARKS: PaperMarks = {
+  pill: () => null,
+  line: () => null,
+  look: () => {},
+};
+const Context = createContext<PaperMarks>(NO_PAPER_MARKS);
 
 export const PaperMarksProvider = Context.Provider;
 export const usePaperMarks = () => useContext(Context);

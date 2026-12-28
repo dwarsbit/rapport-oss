@@ -94,6 +94,22 @@ describe("transcripts", () => {
     expect(asSrt(turns)).not.toContain("Speaker 1");
   });
 
+  it("puts a word that would be gone too soon with the words after it", () => {
+    const srt = asSrt(
+      [
+        {
+          time: 0,
+          speaker: "",
+          text: "Welcome. Today we talk about how you read for a course, and when.",
+        },
+      ],
+      6,
+    );
+    expect(srt).toBe(
+      "1\n00:00:00,000 --> 00:00:06,000\nWelcome. Today we talk about how\nyou read for a course, and when.\n",
+    );
+  });
+
   it("keeps a cue to a few seconds, and the last within the recording", () => {
     const { turns } = readTranscript("[00:00] **A:** Yes.\n\n[01:00] **B:** No.\n");
     expect(asVtt(turns, 61)).toBe(

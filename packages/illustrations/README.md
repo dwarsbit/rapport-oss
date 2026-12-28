@@ -2,7 +2,7 @@
 
 The Scholarkit drawings, in the style we call **Line and tint**: one everyday object in ink, filled with paper so it covers what is behind it, with one shape of the Kit icon behind it as its only color. They show in the apps' empty views, on the website, in the docs and on top of emails.
 
-- `src/drawings.ts`: the 19 drawings as data, each 240 × 180.
+- `src/drawings.ts`: the drawings as data, each 240 × 180.
 - `src/Illustration.tsx`: `<Illustration name="folder" />`, for React. It draws in the page's own tokens: the line in `--foreground`, the paper in `--background` and the shape in `--primary`, so each app shows it in its own color and in dark mode. Pass `tint`, `line` or `paper` to choose other colors. Drawings are decorative and hidden from screen readers.
 - `src/svg.ts` (`@scholarkit/illustrations/svg`): a drawing as an SVG file with fixed colors, for pictures that can't follow a theme. `scripts/email-illustrations.mjs` at the root uses it to write the emails' PNG files.
 
@@ -17,6 +17,7 @@ The editor's `EmptyState` takes a drawing with `illustration="…"`. The website
 | `mug`        | Waiting, nothing new today                      |
 | `envelope`   | Emails, invites                                 |
 | `folder`     | No binders yet, storage, your files             |
+| `badges`     | Teams                                           |
 | `magnifier`  | No results, Binder's suggestions                |
 | `plane`      | Shared, sent, published                         |
 | `plant`      | All done: an empty inbox, nothing to check      |

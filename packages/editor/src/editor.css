@@ -72,12 +72,6 @@
   font: inherit;
   outline: none;
 }
-.prop-input[type="date"] {
-  color-scheme: light;
-}
-.dark .prop-input[type="date"] {
-  color-scheme: dark;
-}
 .prop-check {
   width: 15px;
   height: 15px;

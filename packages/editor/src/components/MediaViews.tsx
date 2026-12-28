@@ -141,7 +141,7 @@ export function ImageView({
   return (
     <NodeViewWrapper
       as="figure"
-      className={cn("image-block", selected && "is-selected")}
+      className={cn("image-block", editor.isEditable && selected && "is-selected")}
     >
       {url === undefined ? (
         <div
@@ -274,13 +274,13 @@ export function ImageView({
 }
 
 /** An image in a line of text. */
-export function InlineImageView({ node, selected }: ReactNodeViewProps) {
+export function InlineImageView({ node, selected, editor }: ReactNodeViewProps) {
   const src = node.attrs.src as string;
   const { url } = useFile(src);
   return (
     <NodeViewWrapper
       as="span"
-      className={cn("inline-image", selected && "is-selected")}
+      className={cn("inline-image", editor.isEditable && selected && "is-selected")}
     >
       {url ? (
         <img src={url} alt={node.attrs.alt as string} draggable={false} />
@@ -302,7 +302,7 @@ const ICONS: Array<[RegExp, typeof File]> = [
 ];
 
 /** A file in the text: its name, and a click opens it. */
-export function AttachmentView({ node, selected }: ReactNodeViewProps) {
+export function AttachmentView({ node, selected, editor }: ReactNodeViewProps) {
   const href = node.attrs.href as string;
   const name = (node.attrs.name as string) || fileName(href);
   const { path, url } = useFile(href);
@@ -315,7 +315,7 @@ export function AttachmentView({ node, selected }: ReactNodeViewProps) {
       className={cn(
         "attachment",
         missing && "attachment-missing",
-        selected && "is-selected",
+        editor.isEditable && selected && "is-selected",
       )}
       title={
         missing

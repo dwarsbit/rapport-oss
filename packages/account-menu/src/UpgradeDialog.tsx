@@ -4,15 +4,13 @@ import type { MenuTranslator } from "./format";
 import {
   euros,
   PLAN_PRICES,
+  PRICING_URL,
   type PaidPlan,
   type PlanInterval,
   type UpgradeChoice,
 } from "./plans";
 
 const ACTIVE: MenuTranslator = { t: activeT, tn: activeTn, formatNumber };
-
-/** The website's pricing page, where Compare all plans goes. */
-export const PRICING_URL = "https://scholarkit.app/pricing";
 
 /** A line of what the plan adds; id names it, so a feature's own line can take its place. */
 export type PlanLineId =

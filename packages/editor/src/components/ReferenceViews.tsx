@@ -209,7 +209,11 @@ export function CitationView({
     <NodeViewWrapper
       as="span"
       ref={root}
-      className={cn("citation", warn && "citation-warn", selected && "is-selected")}
+      className={cn(
+        "citation",
+        warn && "citation-warn",
+        editor.isEditable && selected && "is-selected",
+      )}
       title={open ? undefined : title}
       onClick={() => {
         if (editor.isEditable) setOpen(true);
@@ -309,7 +313,7 @@ export function BibliographyView({
 
   return (
     <NodeViewWrapper
-      className={cn("bibliography", selected && "is-selected")}
+      className={cn("bibliography", editable && selected && "is-selected")}
       contentEditable={false}
     >
       <div className="bib-head">

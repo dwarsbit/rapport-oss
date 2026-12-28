@@ -4675,7 +4675,12 @@ export const syllabusTopic = z.object({
 });
 
 export const syllabus = z.object({
-  course: z.object({ title: z.string().max(200), code: z.string().max(40) }),
+  course: z.object({
+    title: z.string().max(200),
+    code: z.string().max(40),
+    /** What the course is worth, such as 6 ECTS; null when the guide doesn't say, or on older servers. */
+    credits: z.number().positive().max(300).nullable().default(null),
+  }),
   deadlines: z.array(syllabusDeadline).max(200),
   readings: z.array(syllabusReading).max(300),
   lectures: z.array(syllabusLecture).max(300),
@@ -4935,6 +4940,7 @@ export type WaypointQuizSourcesRequest = z.input<typeof waypointQuizSourcesReque
 
 /** Why a source has no text to quiz from. */
 export const quizNoText = z.enum([
+  "no file",
   "no text",
   "locked",
   "broken",
@@ -5276,18 +5282,19 @@ export const quizDraftsResponse = z.object({
 export type QuizDraftsResponse = z.infer<typeof quizDraftsResponse>;
 
 /**
- * 202 from POST /api/primer/quiz, /api/primer/quiz-master/plan and /api/primer/quiz-drafts with
- * `?respond=async`, and from GET /api/primer/jobs/:id until the quiz is written: writing one can outlast a proxy's
- * response timeout (Bunny's is 60 s).
+ * 202 from POST /api/primer/quiz, /api/primer/quiz-master/plan, /api/primer/quiz-drafts and
+ * /api/waypoint/import with `?respond=async`, and from GET /api/primer/jobs/:id or
+ * /api/waypoint/jobs/:id until the answer is there: the model can outlast a proxy's response
+ * timeout (Bunny's is 60 s).
  */
-export const primerJob = z.object({
+export const answerJob = z.object({
   job: z.string(),
   state: z.literal("running"),
 });
-export type PrimerJob = z.infer<typeof primerJob>;
+export type AnswerJob = z.infer<typeof answerJob>;
 
-/** The longest GET /api/primer/jobs/:id?wait= waits: well under a proxy's response timeout. */
-export const PRIMER_JOB_WAIT_SECONDS = 25;
+/** The longest GET /api/primer/jobs/:id?wait= (or /api/waypoint/jobs/:id) waits: well under a proxy's response timeout. */
+export const ANSWER_JOB_WAIT_SECONDS = 25;
 
 /** A student's answer, in the shape of its question; indexes count in the shown order. */
 export const quizMasterAnswer = z.discriminatedUnion("kind", [

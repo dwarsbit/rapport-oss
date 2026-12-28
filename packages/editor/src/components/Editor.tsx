@@ -181,6 +181,7 @@ export function Editor({
   focusEndRef,
   editorRef,
   inSlide = false,
+  onSlide = false,
   remote,
   others,
   onSelection,
@@ -210,6 +211,8 @@ export function Editor({
    * the window and not from the page, and blocks have no handle.
    */
   inSlide?: boolean;
+  /** The page is a slide of a presentation, so the slash menu can start the next one. */
+  onSlide?: boolean;
   /** Counts the changes to the page from elsewhere; each one brings `markdown` in. */
   remote?: number;
   /** Other people's carets in this page. */
@@ -268,6 +271,7 @@ export function Editor({
           (!item.needsCharts || hasCharts) &&
           (!item.needsMolecules || hasMolecules) &&
           (!item.needsSymbols || hasSymbols) &&
+          (!item.needsSlide || onSlide) &&
           (!offers || offers(item)),
       ),
     [
@@ -279,6 +283,7 @@ export function Editor({
       hasCharts,
       hasMolecules,
       hasSymbols,
+      onSlide,
       offers,
     ],
   );

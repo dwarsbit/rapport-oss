@@ -10,6 +10,7 @@ import {
   type Answer,
   type ServerProject,
   type Transport,
+  failedMessage,
 } from "@scholarkit/editor/lib/account";
 import { toBase64 } from "@scholarkit/editor/lib/project-doc";
 import { t } from "@scholarkit/i18n";
@@ -207,8 +208,7 @@ export function uploadAudio(
           new ServerError(
             request.status,
             error?.error ?? "error",
-            error?.message ??
-              t("The server answered {status}.", { status: request.status }),
+            error?.message ?? failedMessage(request.status),
           ),
         );
       }

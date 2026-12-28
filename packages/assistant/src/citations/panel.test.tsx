@@ -112,6 +112,7 @@ const NONE: CitationPanelProps["references"] = {
     stop: () => {},
     problem: null,
     turnDown: () => {},
+    nothing: false,
   },
   signedIn: true,
   citations: () => [],

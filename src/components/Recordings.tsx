@@ -6,11 +6,11 @@ import { openContextMenu, showMenu, type MenuItem } from "@scholarkit/menu";
 import {
   BUTTON,
   Dialog,
-  PRIMARY_BUTTON,
   QUIET_BUTTON,
   messageOf,
 } from "@scholarkit/editor/components/Dialog";
 import { cn } from "@scholarkit/editor/lib/cn";
+import { planPath, UpgradeCard } from "@scholarkit/account-menu";
 import { accountPage } from "@scholarkit/account-menu/addresses";
 import { toCheck, type Recording, type RecordingList } from "@/lib/server";
 import { languageName, lengthOf } from "@/lib/format";
@@ -88,7 +88,23 @@ export function Recordings({
         {!list.on ? (
           <Notice>{t("Transcription isn't set up on this server.")}</Notice>
         ) : free ? (
-          <PlusNeeded />
+          <div
+            className={cn("mx-auto w-full max-w-2xl", shown.length === 0 && "my-auto")}
+          >
+            <UpgradeCard
+              plan="plus"
+              illustration="microphone"
+              title={t("Transcribe your recordings with Plus")}
+              lines={[
+                t("Hours of recordings each month"),
+                t("The speakers are found for you"),
+                t("Every transcript goes into a binder as an interview"),
+              ]}
+              href={accountPage(
+                planPath({ plan: "plus", interval: "month", student: false }),
+              )}
+            />
+          </div>
         ) : (
           view.kind !== "to-check" && <DropArea onStart={onStart} />
         )}
@@ -115,7 +131,7 @@ export function Recordings({
               ))}
             </tbody>
           </table>
-        ) : (
+        ) : free && view.kind !== "to-check" ? null : (
           <div className="my-auto flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">
             <Illustration
               name={view.kind === "to-check" ? "plant" : "microphone"}
@@ -390,28 +406,6 @@ function Notice({ children }: { children: ReactNode }) {
     <p className="rounded-lg border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
       {children}
     </p>
-  );
-}
-
-/** Free has no transcription: what Plus and Pro give, and the way to them. */
-function PlusNeeded() {
-  return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border bg-tint-soft px-5 py-4 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{t("Rapport comes with Plus and Pro")}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t(
-            "Plus and Pro transcribe hours of recordings each month, with the speakers found for you. Every transcript goes into a binder as an interview.",
-          )}
-        </p>
-      </div>
-      <a
-        href={accountPage("/account#plan")}
-        className={cn(PRIMARY_BUTTON, "inline-flex items-center")}
-      >
-        {t("See the plans")}
-      </a>
-    </div>
   );
 }
 

@@ -194,6 +194,31 @@ export class ServerError extends Error {
   }
 }
 
+/** What a person reads when the server's answer has no message, as a proxy's error page. */
+export function failedMessage(status: number): string {
+  if (status === 504 || status === 524)
+    return t("This took too long. Try again in a minute.");
+  if (status >= 500)
+    return t("Something went wrong on our side. Try again in a minute.");
+  return t("The server answered {status}.", { status });
+}
+
+/** How long a job is asked about without a connection before giving up. */
+const JOB_OFFLINE_MS = 60_000;
+
+/** How long the server may hold one question about a job: well under a proxy's timeout. */
+const JOB_WAIT_SECONDS = 25;
+
+/** Whether an answer is a job the server is still at work on (`answerJob` in the contracts). */
+function isJob(answer: unknown): answer is { job: string } {
+  return (
+    typeof answer === "object" &&
+    answer !== null &&
+    "job" in answer &&
+    (answer as { state?: unknown }).state === "running"
+  );
+}
+
 /**
  * Where the account explains a 403 "two_step_required": a team the project is shared with asks
  * for two-step verification, and this sign-in didn't use it. Null for any other answer.
@@ -315,9 +340,7 @@ export class AccountServer {
     if (answer.status === 401) for (const listener of signedOutListeners) listener();
     const error = parsed as { error?: string; code?: string; message?: string } | null;
     const fallback =
-      answer.status === 401
-        ? this.signInFirst
-        : t("The server answered {status}.", { status: answer.status });
+      answer.status === 401 ? this.signInFirst : failedMessage(answer.status);
     const failure = new ServerError(
       answer.status,
       error?.error ?? error?.code ?? "error",
@@ -328,6 +351,38 @@ export class AccountServer {
     const address = this.send === browserTransport ? twoStepAddress(failure) : null;
     if (address && typeof window !== "undefined") window.location.assign(address);
     throw failure;
+  }
+
+  /**
+   * A POST whose answer takes the model a while, as a job: that can outlast a proxy's timeout, so
+   * the server answers at once and is asked at `${jobs}/:id` until the answer is there. An older
+   * server answers in the request itself.
+   */
+  protected async callAsJob<T>(
+    path: string,
+    request: object,
+    jobs: string,
+  ): Promise<T> {
+    let answer = await this.call<T | { job: string }>("POST", `${path}?respond=async`, {
+      json: request,
+    });
+    let offlineSince: number | null = null;
+    while (isJob(answer)) {
+      try {
+        answer = await this.call<T | { job: string }>(
+          "GET",
+          `${jobs}/${encodeURIComponent(answer.job)}?wait=${JOB_WAIT_SECONDS}`,
+        );
+        offlineSince = null;
+      } catch (error) {
+        // A moment without a connection: ask again, the server keeps the answer an hour.
+        if (!(error instanceof ServerError) || error.status !== 0) throw error;
+        offlineSince ??= Date.now();
+        if (Date.now() - offlineSince > JOB_OFFLINE_MS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+      }
+    }
+    return answer;
   }
 
   /**

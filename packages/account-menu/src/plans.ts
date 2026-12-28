@@ -20,6 +20,9 @@ export const PLAN_PRICES: Record<PaidPlan, PlanPrice> = {
   pro: { month: 29, year: 289 },
 };
 
+/** The website's pricing page, where Compare all plans goes. */
+export const PRICING_URL = "https://scholarkit.app/pricing";
+
 /** "€12". */
 export const euros = (amount: number): string => `€${amount}`;
 

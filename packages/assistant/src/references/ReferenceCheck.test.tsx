@@ -295,6 +295,16 @@ describe("missing DOIs and published versions", () => {
     expect(button("To look at").textContent).toBe("To look at2");
   });
 
+  it("says when it found nothing", async () => {
+    await show(undefined, [{ ...work("nudge", "", "Nudge"), kind: "book" }], look());
+    await click("Look it up");
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain(
+        "Nothing found: no DOI and no published version.",
+      ),
+    );
+  });
+
   it("says when the sources didn't answer, and tries those again", async () => {
     let failed = true;
     const answer = look();

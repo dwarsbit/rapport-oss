@@ -20,6 +20,8 @@ export interface Versions {
   stop: () => void;
   /** Why the last run ended early, or how many works the sources didn't answer for. */
   problem: { message: string } | { failed: number } | null;
+  /** The last run ended, and found nothing for any of its works. */
+  nothing: boolean;
   /** Stops proposing this for the work. */
   turnDown: (work: CheckedWork, proposal: Proposal) => void;
 }
@@ -36,6 +38,7 @@ export function useVersions(
   const [kept, change] = useKept(project);
   const [running, setRunning] = useState<Versions["running"]>(null);
   const [problem, setProblem] = useState<Versions["problem"]>(null);
+  const [nothing, setNothing] = useState(false);
   const run = useRef<AbortController | null>(null);
   useEffect(() => () => run.current?.abort(), [project]);
 
@@ -48,13 +51,16 @@ export function useVersions(
     const controller = new AbortController();
     run.current = controller;
     const total = open.length;
+    let any = false;
     setProblem(null);
+    setNothing(false);
     setRunning({ done: 0, total });
     void lookForVersions(
       open,
       ask,
       (found, done) => {
         const at = Date.now();
+        any ||= Object.values(found).some(Boolean);
         change((now) => ({
           ...now,
           found: {
@@ -69,7 +75,9 @@ export function useVersions(
       controller.signal,
     )
       .then((failed) => {
-        if (failed && !controller.signal.aborted) setProblem({ failed });
+        if (controller.signal.aborted) return;
+        if (failed) setProblem({ failed });
+        else setNothing(!any);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
@@ -95,12 +103,13 @@ export function useVersions(
       running,
       stop,
       problem,
+      nothing,
       turnDown: (work, proposal) =>
         change((now) => ({
           ...now,
           known: [...now.known, turnedDownKey(work, proposal)],
         })),
     }),
-    [kept, open, ask, look, running, stop, problem, change],
+    [kept, open, ask, look, running, stop, problem, nothing, change],
   );
 }

@@ -97,6 +97,37 @@ describe("asking about a diagram", () => {
     ]);
   });
 
+  it("tells the model where groups merge and split again, or a shape has no arrow", async () => {
+    const { chat, seen } = opened([
+      calls("draw_diagram", {
+        way: "right",
+        shapes: [
+          { id: "r", is: "step", text: "Assigned (n = 320)" },
+          { id: "x", is: "side", text: "Excluded (n = 92)" },
+          { id: "c", is: "step", text: "Sleep course" },
+          { id: "u", is: "step", text: "Usual advice" },
+          { id: "w", is: "step", text: "After eight weeks" },
+          { id: "ca", is: "step", text: "Analyzed (n = 142)" },
+          { id: "ua", is: "step", text: "Analyzed (n = 149)" },
+        ],
+        arrows: ["r>c", "r>u", "c>w", "u>w", "w>ca", "w>ua"].map((one) => ({
+          from: one.split(">")[0],
+          to: one.split(">")[1],
+        })),
+      }),
+      says("Done."),
+      calls("draw_diagram", { ...draft, replace: true }),
+      says("Done."),
+    ]);
+    await chat.ask(text);
+    const [first] = seen[1]!.at(-1)!.content.split("[On the sheet now]");
+    expect(first).toContain("- x: no arrow joins it to the rest");
+    expect(first).toMatch(/- w: 2 arrows come together in it and 2 leave it/);
+    expect(first).not.toMatch(/- [rcu]:.*arrow/);
+    await chat.ask("Again");
+    expect(seen[3]!.at(-1)!.content).not.toContain("[Look at these again]");
+  });
+
   it("lets the model correct a draft that can't be drawn", async () => {
     const { chat, cards, seen, words } = opened([
       calls("draw_diagram", { ...draft, arrows: [{ from: "a", to: "nowhere" }] }),

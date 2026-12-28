@@ -9,13 +9,14 @@ import {
   placedBeside,
   readChange,
   readDraft,
+  roleIn,
   wordsOn,
   type Check,
   type Drafted,
   type SheetNames,
 } from "../draft";
 import { removed } from "../editor/arrange";
-import { EMPTY, isShape, textOf, type Drawing } from "../model";
+import { EMPTY, isArrow, isShape, onShape, textOf, type Drawing } from "../model";
 
 /** Something on the sheet that the user's text doesn't say. */
 export interface Flag {
@@ -92,6 +93,33 @@ const told = (flags: readonly Flag[], drawing: Drawing, names: SheetNames) =>
     })
     .join("\n") || (drawing.items.length ? "Nothing." : "");
 
+/** What looks wrong in the flow of the shapes that were just drawn, for the model to look at again. */
+export function flowNotes(
+  drawing: Drawing,
+  drawnNow: { has: (id: string) => boolean },
+  names: SheetNames,
+): string[] {
+  const arrows = drawing.items.filter(isArrow);
+  if (!arrows.length) return [];
+  const count = (id: string, end: "from" | "to") =>
+    arrows.filter((arrow) => {
+      const at = arrow[end];
+      return onShape(at) && at.shape === id;
+    }).length;
+  return drawing.items.filter(isShape).flatMap((shape) => {
+    const role = roleIn(shape);
+    if (!drawnNow.has(shape.id) || !role || role === "idea") return [];
+    const [into, out] = [count(shape.id, "to"), count(shape.id, "from")];
+    const name = names.of(shape.id, "s");
+    if (into + out === 0) return [`- ${name}: no arrow joins it to the rest`];
+    if (into > 1 && out > 1 && role !== "decision")
+      return [
+        `- ${name}: ${into} arrows come together in it and ${out} leave it. If those are groups that stay apart, each group needs a shape of its own here`,
+      ];
+    return [];
+  });
+}
+
 export function diagramKit(host: AskHost, names: SheetNames, asked: () => Asked) {
   /** Puts it on the sheet, and says how it went: to the model, and on the card for the user. */
   const done = ({ drawing, ids, checks }: Drafted, shapes: number) => {
@@ -118,7 +146,9 @@ export function diagramKit(host: AskHost, names: SheetNames, asked: () => Asked)
     };
     now.card = next;
     if (card) host.update(card, next);
-    const result = `Done, and the user sees it.\n\n[Not found in the user's text]\n${told(flags, drawing, names)}\n\n[On the sheet now]\n${described(drawing, names)}`;
+    const notes = flowNotes(drawing, all, names);
+    const flow = notes.length ? `\n\n[Look at these again]\n${notes.join("\n")}` : "";
+    const result = `Done, and the user sees it.\n\n[Not found in the user's text]\n${told(flags, drawing, names)}${flow}\n\n[On the sheet now]\n${described(drawing, names)}`;
     return card ? result : { result, attachment: next };
   };
 

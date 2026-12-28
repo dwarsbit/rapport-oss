@@ -36,6 +36,52 @@ describe("AccountServer.usage", () => {
   });
 });
 
+describe("a job on the server", () => {
+  class Importer extends AccountServer {
+    read = () => this.callAsJob<{ found: number }>("/api/x", { a: 1 }, "/api/jobs");
+  }
+  const answering = (answers: Array<[number, unknown]>) => {
+    const calls: string[] = [];
+    const send: Transport = async (method, path) => {
+      calls.push(`${method} ${path}`);
+      const [status, body] = answers.shift()!;
+      return { status, body: typeof body === "string" ? body : JSON.stringify(body) };
+    };
+    return { client: new Importer(send, "waypoint"), calls };
+  };
+
+  it("is asked about until its answer is there", async () => {
+    const job = { job: "j1", state: "running" };
+    const { client, calls } = answering([
+      [202, job],
+      [202, job],
+      [200, { found: 3 }],
+    ]);
+    expect(await client.read()).toEqual({ found: 3 });
+    expect(calls).toEqual([
+      "POST /api/x?respond=async",
+      "GET /api/jobs/j1?wait=25",
+      "GET /api/jobs/j1?wait=25",
+    ]);
+  });
+
+  it("takes the answer of a server without jobs, and passes on a refusal", async () => {
+    expect(await answering([[200, { found: 1 }]]).client.read()).toEqual({ found: 1 });
+    await expect(
+      answering([[403, { error: "plus_needed", message: "Get Plus." }]]).client.read(),
+    ).rejects.toThrow("Get Plus.");
+  });
+
+  it("says what a proxy's error page means instead of its number", async () => {
+    await expect(answering([[504, "<html>"]]).client.read()).rejects.toThrow(
+      "This took too long. Try again in a minute.",
+    );
+    await expect(answering([[502, "<html>"]]).client.read()).rejects.toThrow(
+      "Something went wrong on our side. Try again in a minute.",
+    );
+  });
+});
+
 describe("AccountServer.reportActivation", () => {
   const counting = (statuses: number[]) => {
     const calls: string[] = [];

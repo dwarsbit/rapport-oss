@@ -223,6 +223,7 @@ export function DateField({
             ref={panel}
             id={panelId}
             role="dialog"
+            data-month
             aria-label={ariaLabel ?? t("Pick a day")}
             tabIndex={-1}
             className="popover fixed top-0 left-0 z-[70] w-[236px] p-2 text-[13px] outline-none"

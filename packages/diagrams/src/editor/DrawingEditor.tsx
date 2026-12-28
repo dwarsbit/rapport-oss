@@ -46,6 +46,9 @@ import { TidyBar } from "./TidyBar";
 import { TOOL_KEYS, Tools, ZoomBar } from "./Tools";
 import { useViewport } from "./viewport";
 
+/** How long after the last letter a text that is still being typed is kept. */
+const KEEP_TYPING_MS = 400;
+
 /** An open editor, for the app around it. */
 export interface EditorSession {
   drawing: () => Drawing;
@@ -149,6 +152,16 @@ export function DrawingEditor({
 
   useEffect(showFonts, []);
   useEffect(() => store.onStep((now) => onChange?.(now)), [store, onChange]);
+  // Typing is one step once it is done. It is kept on its way there too, so closing or reloading
+  // the page in the middle of a label doesn't lose it.
+  useEffect(() => {
+    if (editing === null || !onChange || store.before === drawing) return;
+    const item = drawing.items.find(({ id }) => id === editing);
+    // A text without words yet goes again when nothing is typed in it.
+    if (item?.kind === "text" && !item.text.length) return;
+    const timer = setTimeout(() => onChange(drawing), KEEP_TYPING_MS);
+    return () => clearTimeout(timer);
+  }, [store, editing, drawing, onChange]);
   const ready = useEffectEvent(() => {
     onReady?.({
       drawing: () => {

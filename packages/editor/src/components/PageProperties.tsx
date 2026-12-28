@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { cn } from "../lib/cn";
+import { DateField } from "./DateField";
 import { openExternal } from "../lib/platform";
 import { ORDER_KEY } from "../lib/paths";
 import { STYLE_KEY } from "../references/styles";
@@ -154,6 +155,17 @@ function Value({
           )}
         </>
       );
+    case "date":
+      return (
+        <DateField
+          value={property.value}
+          aria-label={label}
+          clearable
+          placeholder={t("Empty")}
+          onChange={(value) => onChange({ ...property, value })}
+          className="prop-input w-36"
+        />
+      );
     default:
       return (
         <input
@@ -163,7 +175,7 @@ function Value({
           aria-label={label}
           placeholder={t("Empty")}
           onChange={(event) => onChange({ ...property, value: event.target.value })}
-          className={cn("prop-input", property.kind === "date" ? "w-36" : "flex-1")}
+          className="prop-input flex-1"
         />
       );
   }

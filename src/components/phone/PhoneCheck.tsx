@@ -370,6 +370,7 @@ function Speakers({
             value={draft}
             maxLength={80}
             enterKeyHint="done"
+            onFocus={(event) => event.target.select()}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={() => void finish()}
             onKeyDown={(event) => {

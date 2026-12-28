@@ -60,6 +60,7 @@ const versions: Versions = {
   stop: () => {},
   problem: null,
   turnDown: vi.fn(),
+  nothing: false,
 };
 const cited = (key: string) => ({ id: `${key}-1`, key }) as Cited;
 

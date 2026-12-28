@@ -43,7 +43,7 @@ const press = (key: string) =>
   });
 
 describe("AppSwitcher in the browser", () => {
-  it("lists the Scholarkit home and all the apps as links", async () => {
+  it("lists the dashboard, all the apps and the website as links", async () => {
     await render();
     expect(menu()).toBeNull();
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
@@ -51,18 +51,25 @@ describe("AppSwitcher in the browser", () => {
     expect(items().map((i) => i.getAttribute("href"))).toEqual([
       "/",
       "/binder/projects",
-      "/polemic/projects",
       "/cursive/projects",
+      "/polemic/projects",
       "/waypoint/projects",
       "/primer/",
-      "/rapport/",
-      "/automata/",
       "/figure/",
-      "/logic/",
-      "/formula/",
       "/chart/",
+      "/rapport/",
+      "/formula/",
+      "/logic/",
+      "/automata/",
       "/molecule/",
+      "https://scholarkit.app/",
+      "https://scholarkit.app/docs/",
     ]);
+    expect(
+      items()
+        .map((i) => i.getAttribute("target"))
+        .filter(Boolean),
+    ).toHaveLength(2);
     expect(item("Cursive").textContent).toContain("Notes, slides and tutorials");
   });
 
@@ -80,14 +87,34 @@ describe("AppSwitcher in the browser", () => {
     }
   });
 
-  it("sets the smaller apps apart, from Rapport on", async () => {
+  it("puts the smaller apps in a column of their own", async () => {
     await render();
     await open();
-    const dividers = [...host!.querySelectorAll(".app-switcher-sep")];
-    expect(dividers.map((d) => d.nextElementSibling)).toEqual([
-      item("Binder").parentElement,
-      item("Rapport").parentElement,
+    const columns = [...host!.querySelectorAll(".app-switcher-group")].map((column) =>
+      [...column.querySelectorAll(".app-switcher-name")].map(
+        (name) => name.textContent,
+      ),
+    );
+    expect(columns).toEqual([
+      ["Binder", "Cursive", "Polemic", "Waypoint", "Primer"],
+      ["Figure", "Chart", "Rapport", "Formula", "Logic", "Automata", "Molecule"],
     ]);
+  });
+
+  it("moves between the columns with the left and right arrow keys", async () => {
+    await render();
+    await open();
+    item("Cursive").focus();
+    await press("ArrowLeft");
+    expect(document.activeElement).toBe(item("Cursive"));
+    await press("ArrowRight");
+    expect(document.activeElement).toBe(item("Chart"));
+    await press("ArrowLeft");
+    expect(document.activeElement).toBe(item("Cursive"));
+    // The column at the left is shorter.
+    item("Molecule").focus();
+    await press("ArrowLeft");
+    expect(document.activeElement).toBe(item("Primer"));
   });
 
   it("checks the open app", async () => {
@@ -139,13 +166,13 @@ describe("AppSwitcher in the browser", () => {
   });
 });
 
-describe("AppSwitcher on the Scholarkit home", () => {
-  it("shows Scholarkit's icon and checks the home", async () => {
+describe("AppSwitcher on the dashboard", () => {
+  it("shows Scholarkit's icon and checks the dashboard", async () => {
     await render({ app: undefined, children: undefined, place: "header" });
     expect(trigger().querySelector("svg[data-kit]")).not.toBeNull();
     await open();
     expect(items().filter((i) => i.hasAttribute("aria-current"))).toEqual([
-      item("Scholarkit home"),
+      item("Dashboard"),
     ]);
   });
 
@@ -172,9 +199,9 @@ describe("AppSwitcher in a desktop app", () => {
     const onSelect = vi.fn();
     await render({ openPage, list: { label: "All binders", onSelect } });
     await open();
-    expect(items()).toHaveLength(13);
+    expect(items()).toHaveLength(15);
     expect(host!.querySelector("a")).toBeNull();
-    expect(menu()!.textContent).not.toContain("Scholarkit home");
+    expect(menu()!.textContent).not.toContain("Dashboard");
     await act(async () => item("All binders").click());
     expect(onSelect).toHaveBeenCalledOnce();
     expect(menu()).toBeNull();
@@ -182,13 +209,17 @@ describe("AppSwitcher in a desktop app", () => {
     await open();
     await act(async () => item("Primer").click());
     expect(openPage).toHaveBeenCalledExactlyOnceWith("/primer/");
+
+    await open();
+    await act(async () => item("Documentation").click());
+    expect(openPage).toHaveBeenLastCalledWith("https://scholarkit.app/docs/");
   });
 
   it("only closes on the app that is open", async () => {
     const openPage = vi.fn();
     await render({ openPage });
     await open();
-    expect(items()).toHaveLength(12);
+    expect(items()).toHaveLength(14);
     await act(async () => item("Binder").click());
     expect(openPage).not.toHaveBeenCalled();
     expect(menu()).toBeNull();

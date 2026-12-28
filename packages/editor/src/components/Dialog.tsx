@@ -26,7 +26,11 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // It opens on its first field or button. A dialog with something before the field to type
+    // in, such as tabs, marks that field: React's autoFocus comes too early, while it's closed.
+    dialog.querySelector<HTMLElement>("[data-first-focus]")?.focus();
   }, []);
 
   return (

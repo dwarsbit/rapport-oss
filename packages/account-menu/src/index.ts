@@ -44,6 +44,7 @@ export {
   planPath,
   PLAN_CREDITS,
   PLAN_PRICES,
+  PRICING_URL,
   readPlanChoice,
   usageLevel,
   type PaidPlan,
@@ -53,7 +54,6 @@ export {
 } from "./plans";
 export {
   PLAN_LINES,
-  PRICING_URL,
   UpgradeDialog,
   type PlanLineId,
   type UpgradeDialogProps,
@@ -128,3 +128,4 @@ export {
   type AskAgreement,
 } from "./Agreement";
 export { countriesIn } from "./countries";
+export { UpgradeCard, type UpgradeCardProps } from "./UpgradeCard";

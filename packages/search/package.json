@@ -37,6 +37,10 @@
       "types": "./dist/vectors.d.ts",
       "default": "./dist/vectors.js"
     },
+    "./ligatures": {
+      "types": "./dist/ligatures.d.ts",
+      "default": "./dist/ligatures.js"
+    },
     "./extract": {
       "types": "./dist/extract.d.ts",
       "default": "./dist/extract.js"

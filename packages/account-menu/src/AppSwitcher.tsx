@@ -1,6 +1,6 @@
 import { isShown, type FeatureId } from "@scholarkit/features";
 import { t as activeT, type Translator } from "@scholarkit/i18n";
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { pageAddress, type WebApp } from "./addresses";
 
 /** The apps in the list: those with projects, and the small ones that keep work in the browser. */
@@ -23,23 +23,35 @@ const START: Record<ListedApp, string> = {
   molecule: "/molecule/",
 };
 
-/** The apps in the order of the Scholarkit home, with what each is for. */
-const apps = ({
-  t,
-}: Pick<Translator, "t">): Array<{ app: ListedApp; name: string; about: string }> => [
-  { app: "binder", name: "Binder", about: t("Collect and read your sources") },
-  { app: "polemic", name: "Polemic", about: t("Write papers in LaTeX") },
-  { app: "cursive", name: "Cursive", about: t("Notes, slides and tutorials") },
-  { app: "waypoint", name: "Waypoint", about: t("Plan your courses and deadlines") },
-  { app: "primer", name: "Primer", about: t("Practice for your exams") },
-  { app: "rapport", name: "Rapport", about: t("Transcribe your interviews") },
-  { app: "automata", name: "Automata", about: t("Build automata and grammars") },
-  { app: "figure", name: "Figure", about: t("Draw diagrams for your papers") },
-  { app: "logic", name: "Logic", about: t("Write proofs and truth tables") },
-  { app: "formula", name: "Formula", about: t("Solve, plot and check formulas") },
-  { app: "chart", name: "Chart", about: t("Make charts from your data") },
-  { app: "molecule", name: "Molecule", about: t("Draw molecules and reactions") },
+interface Row {
+  app: ListedApp;
+  name: string;
+  about: string;
+}
+
+/** The main apps and the smaller ones, side by side, with what each is for. */
+const groups = ({ t }: Pick<Translator, "t">): Row[][] => [
+  [
+    { app: "binder", name: "Binder", about: t("Collect and read your sources") },
+    { app: "cursive", name: "Cursive", about: t("Notes, slides and tutorials") },
+    { app: "polemic", name: "Polemic", about: t("Write papers in LaTeX") },
+    { app: "waypoint", name: "Waypoint", about: t("Plan your courses and deadlines") },
+    { app: "primer", name: "Primer", about: t("Practice for your exams") },
+  ],
+  [
+    { app: "figure", name: "Figure", about: t("Draw diagrams for your papers") },
+    { app: "chart", name: "Chart", about: t("Make charts from your data") },
+    { app: "rapport", name: "Rapport", about: t("Transcribe your interviews") },
+    { app: "formula", name: "Formula", about: t("Solve, plot and check formulas") },
+    { app: "logic", name: "Logic", about: t("Write proofs and truth tables") },
+    { app: "automata", name: "Automata", about: t("Build automata and grammars") },
+    { app: "molecule", name: "Molecule", about: t("Draw molecules and reactions") },
+  ],
 ];
+
+/** The website and its documentation, at the end of the list. */
+const WEBSITE = "https://scholarkit.app/";
+const DOCS = "https://scholarkit.app/docs/";
 
 /** The apps that aren't for everyone yet: they are in the list for whom they show. */
 const NEW: Partial<Record<ListedApp, FeatureId>> = {
@@ -51,9 +63,6 @@ const isListed = (app: ListedApp, shown?: readonly string[]) => {
   const feature = NEW[app];
   return !feature || (shown ? shown.includes(feature) : isShown(feature));
 };
-
-/** The first of the smaller apps: a divider sets them apart, as the home page does. */
-const FIRST_SMALL: ListedApp = "rapport";
 
 const COLORS: Record<ListedApp, string> = {
   binder: "#0F5B62",
@@ -211,7 +220,7 @@ const ICON = {
   "aria-hidden": true,
 } as const;
 
-// Lucide's check, external-link and folder-open (ISC).
+// Lucide's check, external-link, folder-open, layout-dashboard and book-open (ISC).
 const CheckIcon = () => (
   <svg {...ICON} className="app-switcher-check">
     <path d="M20 6 9 17l-5-5" />
@@ -225,19 +234,34 @@ const ExternalIcon = () => (
   </svg>
 );
 const FolderIcon = () => (
-  <svg {...ICON} className="app-switcher-folder">
+  <svg {...ICON} className="app-switcher-line-icon">
     <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />
   </svg>
 );
 
+const DashboardIcon = () => (
+  <svg {...ICON} className="app-switcher-line-icon">
+    <rect width="7" height="9" x="3" y="3" rx="1" />
+    <rect width="7" height="5" x="14" y="3" rx="1" />
+    <rect width="7" height="9" x="14" y="12" rx="1" />
+    <rect width="7" height="5" x="3" y="16" rx="1" />
+  </svg>
+);
+const BookIcon = () => (
+  <svg {...ICON} className="app-switcher-line-icon">
+    <path d="M12 7v14" />
+    <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+  </svg>
+);
+
 export interface AppSwitcherProps {
-  /** The app that is open; the Scholarkit home leaves it out. */
+  /** The app that is open; the dashboard leaves it out. */
   app?: ListedApp;
   /** Its icon, as it shows at the top left: Scholarkit's own by default. */
   children?: ReactNode;
   /**
    * Opens a page of Scholarkit in the browser: the desktop apps pass theirs. Without it the rows
-   * are links, and the first one goes to the Scholarkit home.
+   * are links, and the first one goes to the dashboard.
    */
   openPage?: (path: string) => void;
   /** The desktop app's own list, such as All binders, as the first row. */
@@ -254,10 +278,11 @@ export interface AppSwitcherProps {
 }
 
 /**
- * The app's icon at the top left, the same in every app: it opens a list with the Scholarkit
- * home and all the apps, the open one checked. In the browser each row is a link, so it also
- * opens in a new tab. In the desktop apps the first row is the app's own list of projects, and
- * the other apps open in the browser. The Scholarkit home has it too, with Scholarkit's icon.
+ * The app's icon at the top left, the same in every app: it opens a list with the dashboard,
+ * all the apps, the open one checked, and the website with its documentation. In the browser
+ * each row is a link, so it also opens in a new tab. In the desktop apps the first row is the
+ * app's own list of projects, and the rest opens in the browser. The dashboard has it too, with
+ * Scholarkit's icon.
  */
 export function AppSwitcher({
   app: current,
@@ -290,6 +315,21 @@ export function AppSwitcher({
       event.stopPropagation();
       setOpen(false);
       trigger.current?.focus();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      // To the app beside it, in the other column.
+      const columns = [
+        ...(root.current?.querySelectorAll(".app-switcher-group") ?? []),
+      ].map((column) => [...column.querySelectorAll<HTMLElement>('[role="menuitem"]')]);
+      const at = columns.findIndex((column) =>
+        column.includes(document.activeElement as HTMLElement),
+      );
+      const beside = columns[event.key === "ArrowRight" ? at + 1 : at - 1];
+      if (at < 0 || !beside?.length) return;
+      event.preventDefault();
+      const height = columns[at]!.indexOf(document.activeElement as HTMLElement);
+      beside[Math.min(height, beside.length - 1)]?.focus();
       return;
     }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -326,6 +366,38 @@ export function AppSwitcher({
       </button>
     ) : (
       <a href={pageAddress(page)} {...shared} onClick={close}>
+        {content}
+      </a>
+    );
+  };
+
+  /** A page of the website, which opens beside the app. */
+  const outside = (url: string, icon: ReactNode, label: string) => {
+    const content = (
+      <>
+        {icon}
+        <span className="app-switcher-text">{label}</span>
+        <ExternalIcon />
+      </>
+    );
+    const shared = {
+      role: "menuitem",
+      className: "app-switcher-item",
+      "data-first": "",
+    };
+    return openPage ? (
+      <button
+        type="button"
+        {...shared}
+        onClick={() => {
+          close();
+          openPage(url);
+        }}
+      >
+        {content}
+      </button>
+    ) : (
+      <a href={url} target="_blank" rel="noopener" {...shared} onClick={close}>
         {content}
       </a>
     );
@@ -377,33 +449,43 @@ export function AppSwitcher({
               aria-current={!current || undefined}
               onClick={close}
             >
-              <ScholarkitIcon />
-              <span className="app-switcher-text">{t("Scholarkit home")}</span>
+              <DashboardIcon />
+              <span className="app-switcher-text">{t("Dashboard")}</span>
               {!current && <CheckIcon />}
             </a>
           )}
           {(list || !openPage) && <div className="app-switcher-sep" />}
-          {apps(translator)
-            .filter(({ app }) => isListed(app, shown))
-            .map(({ app, name, about }) => (
-              <Fragment key={app}>
-                {app === FIRST_SMALL && <div className="app-switcher-sep" />}
-                <div role="none">
-                  {row(
-                    START[app],
-                    <>
-                      <AppIcon app={app} />
-                      <span className="app-switcher-text">
-                        <span className="app-switcher-name">{name}</span>
-                        <span className="app-switcher-about">{about}</span>
-                      </span>
-                      {app === current ? <CheckIcon /> : openPage && <ExternalIcon />}
-                    </>,
-                    app === current,
-                  )}
-                </div>
-              </Fragment>
+          <div role="none" className="app-switcher-groups">
+            {groups(translator).map((group) => (
+              <div key={group[0]?.app} role="none" className="app-switcher-group">
+                {group
+                  .filter(({ app }) => isListed(app, shown))
+                  .map(({ app, name, about }) => (
+                    <div key={app} role="none">
+                      {row(
+                        START[app],
+                        <>
+                          <AppIcon app={app} />
+                          <span className="app-switcher-text">
+                            <span className="app-switcher-name">{name}</span>
+                            <span className="app-switcher-about">{about}</span>
+                          </span>
+                          {app === current ? (
+                            <CheckIcon />
+                          ) : (
+                            openPage && <ExternalIcon />
+                          )}
+                        </>,
+                        app === current,
+                      )}
+                    </div>
+                  ))}
+              </div>
             ))}
+          </div>
+          <div className="app-switcher-sep" />
+          {outside(WEBSITE, <ScholarkitIcon />, t("Scholarkit home"))}
+          {outside(DOCS, <BookIcon />, t("Documentation"))}
         </div>
       )}
     </div>

@@ -16,7 +16,7 @@ import { t, tn } from "@scholarkit/i18n";
  * A link to another page in the text, with that page's title. A click
  * opens the page; a link to a page that doesn't exist makes it.
  */
-export function PageLinkView({ node, selected }: ReactNodeViewProps) {
+export function PageLinkView({ node, selected, editor }: ReactNodeViewProps) {
   const { index, pages, openPage, createPage } = useWorkspace();
   const target = node.attrs.target as string;
   const label = node.attrs.label as string;
@@ -28,7 +28,7 @@ export function PageLinkView({ node, selected }: ReactNodeViewProps) {
       className={cn(
         "page-link",
         !path && "page-link-missing",
-        selected && "is-selected",
+        editor.isEditable && selected && "is-selected",
       )}
       title={path ? `Open “${title ?? target}”` : t("Add page “{target}”", { target })}
       onClick={(event: React.MouseEvent) => {

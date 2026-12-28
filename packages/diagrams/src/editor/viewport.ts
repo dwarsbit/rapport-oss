@@ -23,6 +23,8 @@ const clamp = (k: number) => Math.min(MOST, Math.max(LEAST, k));
 
 /** What floats over the sheet at the left and the bottom. */
 const ROOM = { left: 84, top: 36, right: 36, bottom: 76 };
+/** Kept free around what must be in view, with the dots around a shape that arrows start from. */
+const EDGE = 40;
 /** In a narrow window (see diagrams.css) the zoom bar floats at the top. */
 const NARROW = 720;
 const UNDER_BAR = 72;
@@ -178,8 +180,8 @@ export function useViewport(
       const width = known.current.width - aside;
       const along = (start: number, length: number, room: number, now: number) => {
         const [low, high] = [now + start * k, now + (start + length) * k];
-        if (low < 24 || length * k > room - 48) return now + 24 - low;
-        return high > room - 24 ? now + room - 24 - high : now;
+        if (low < EDGE || length * k > room - 2 * EDGE) return now + EDGE - low;
+        return high > room - EDGE ? now + room - EDGE - high : now;
       };
       const next = {
         k,
@@ -195,7 +197,8 @@ export function useViewport(
       if (!known.current) return;
       const { width, height } = known.current;
       const { k } = latest.current;
-      const fits = box.width * k < width - aside - 48 && box.height * k < height - 48;
+      const fits =
+        box.width * k < width - aside - 2 * EDGE && box.height * k < height - 2 * EDGE;
       if (fits) reveal(box, aside);
       else move(viewOf(box, { width: width - aside, height }));
     },

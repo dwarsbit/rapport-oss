@@ -16,6 +16,7 @@ import {
   Columns2,
   Database,
   FileText,
+  GalleryHorizontalEnd,
   Hexagon,
   Image,
   Info,
@@ -114,6 +115,8 @@ export interface BlockItem {
   needsMolecules?: boolean;
   /** The block only works in an app with the dialogs of Automata and Logic. */
   needsWorks?: boolean;
+  /** The block only works on a slide. */
+  needsSlide?: boolean;
   /** The block only works in an app that finds symbols. */
   needsSymbols?: boolean;
   /** The slash menu shows it only once someone types for it. */
@@ -425,7 +428,7 @@ export const BLOCKS: BlockItem[] = [
     id: "logic",
     title: t("Logic"),
     description: t("Truth tables and proofs"),
-    keywords: ["logic", "argument", "formula", "valid"],
+    keywords: ["logic", "argument", "valid"],
     group: msg("Media"),
     glyph: "⊢",
     opensField: true,
@@ -581,6 +584,18 @@ export const BLOCKS: BlockItem[] = [
     turnInto: false,
     needsSymbols: true,
     run: (chain) => chain.command(requestSymbol),
+  },
+  {
+    id: "new-slide",
+    title: t("New slide"),
+    description: t("Goes on after this one"),
+    keywords: ["slide", "next"],
+    group: msg("More blocks"),
+    glyph: GalleryHorizontalEnd,
+    turnInto: false,
+    needsSlide: true,
+    // A divider starts a slide in the file of a presentation.
+    run: (chain) => chain.setHorizontalRule(),
   },
   {
     id: "divider",

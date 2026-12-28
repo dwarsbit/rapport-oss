@@ -149,6 +149,8 @@ const LINE = 42;
 const CUE = LINE * 2 - 8;
 /** A cue shows at most this many seconds. */
 const CUE_SECONDS = 7;
+/** A cue shows at least this long, in seconds, where it can go with the one beside it. */
+const CUE_LEAST = 1;
 /** Words are read out at least this fast, in characters a second: a turn's words take no longer. */
 const SLOWEST = 8;
 
@@ -241,6 +243,28 @@ export function timeWithin(
   return Math.min(Math.max(about, start + 1), latest);
 }
 
+/** Parts of a turn, with one that would be gone too soon put with the part after or before it. */
+function readable(parts: string[], seconds: number): string[] {
+  const total = parts.reduce((sum, part) => sum + part.length, 0) || 1;
+  const found = [...parts];
+  for (let at = 0; at < found.length; at++) {
+    if ((seconds * found[at]!.length) / total >= CUE_LEAST) continue;
+    const fits = (first?: string, second?: string) =>
+      first !== undefined &&
+      second !== undefined &&
+      first.length + 1 + second.length <= CUE;
+    const from = fits(found[at], found[at + 1])
+      ? at
+      : fits(found[at - 1], found[at])
+        ? at - 1
+        : -1;
+    if (from < 0) continue;
+    found.splice(from, 2, `${found[from]} ${found[from + 1]}`);
+    at = from;
+  }
+  return found;
+}
+
 /**
  * The turns as subtitle cues: a sentence each, or part of a long one, at most two lines and a
  * few seconds. A transcript keeps only when each turn starts, so the cues share out a turn's time
@@ -256,13 +280,14 @@ function cues(turns: Turn[], seconds?: number): Cue[] {
       timed[index + 1]?.time ?? (seconds && seconds > start ? seconds : null);
     const end = endOf(start, text, next);
     // Short sentences share a cue while they fit on one line.
-    const parts: string[] = [];
+    const short: string[] = [];
     for (const piece of sentences(text).flatMap(pieces)) {
-      const last = parts[parts.length - 1];
+      const last = short[short.length - 1];
       if (last !== undefined && last.length + 1 + piece.length <= LINE)
-        parts[parts.length - 1] = `${last} ${piece}`;
-      else parts.push(piece);
+        short[short.length - 1] = `${last} ${piece}`;
+      else short.push(piece);
     }
+    const parts = readable(short, end - start);
     const total = parts.reduce((sum, part) => sum + part.length, 0) || 1;
     let at = start;
     parts.forEach((part, place) => {

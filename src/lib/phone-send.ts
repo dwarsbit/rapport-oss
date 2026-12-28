@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { ServerError } from "@scholarkit/editor/lib/account";
+import { failedMessage, ServerError } from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
 import { durationOf } from "./media";
 import type { PhoneRecording, RecordedPart } from "./recorder";
@@ -29,7 +29,7 @@ function answerOf(answer: Answer): Recording {
   throw new ServerError(
     answer.status,
     body?.error ?? "error",
-    body?.message ?? t("The server answered {status}.", { status: answer.status }),
+    body?.message ?? failedMessage(answer.status),
   );
 }
 

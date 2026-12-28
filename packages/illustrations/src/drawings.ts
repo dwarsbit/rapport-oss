@@ -121,6 +121,32 @@ export const DRAWINGS = {
       sw: 2.5,
     },
   ],
+  // Teams: everyone's badge in the shared folder
+  badges: [
+    { el: "circle", cx: 156, cy: 58, r: 44, k: "tint" },
+    {
+      el: "g",
+      tf: "rotate(-14 80 70)",
+      c: [
+        { el: "rect", x: 60, y: 34, width: 42, height: 76, rx: 5, k: "solid" },
+        { el: "circle", cx: 81, cy: 52, r: 7, k: "open", sw: 2.25 },
+        { el: "path", d: "M70 68h22", k: "open", sw: 2.25 },
+      ],
+    },
+    {
+      el: "g",
+      tf: "rotate(13 160 70)",
+      c: [
+        { el: "rect", x: 140, y: 34, width: 42, height: 80, rx: 5, k: "solid" },
+        { el: "circle", cx: 161, cy: 52, r: 7, k: "open", sw: 2.25 },
+        { el: "path", d: "M150 68h22", k: "open", sw: 2.25 },
+      ],
+    },
+    { el: "rect", x: 99, y: 20, width: 44, height: 90, rx: 5, k: "solid" },
+    { el: "circle", cx: 121, cy: 40, r: 8, k: "open", sw: 2.25 },
+    { el: "path", d: "M109 58h24M109 68h16", k: "open", sw: 2.25 },
+    { el: "path", d: "M42 80H92L104 94H200V160H42Z", k: "solid" },
+  ],
   // Emails, invites
   envelope: [
     {

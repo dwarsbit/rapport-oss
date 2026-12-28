@@ -13,4 +13,4 @@ export {
 } from "./draft";
 export { DraftProblem, readDraft } from "./read";
 export { CHANGE_SCHEMA, DRAFT_SCHEMA } from "./schema";
-export { described, SheetNames, wordsOn } from "./sheet";
+export { described, roleIn, SheetNames, wordsOn } from "./sheet";

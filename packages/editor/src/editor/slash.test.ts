@@ -66,6 +66,7 @@ const EXPECTED: Record<string, string> = {
   argument: "codeBlock",
   equation: "blockMath",
   symbol: "paragraph",
+  "new-slide": "horizontalRule",
   divider: "horizontalRule",
   footnote: "paragraph",
   citation: "paragraph",
