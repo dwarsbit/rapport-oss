@@ -279,7 +279,7 @@ dialog.phone-sheet-layer::backdrop {
   opacity: 0.6;
 }
 .phone-primary {
-  border-color: transparent;
+  border-color: var(--primary-edge, transparent);
   background: var(--primary);
   color: var(--primary-foreground);
 }

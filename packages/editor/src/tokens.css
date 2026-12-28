@@ -117,7 +117,7 @@
   --primary: oklch(76% 0.1 52);
   --primary-foreground: oklch(14.5% 0.008 326);
   --primary-fill: oklch(76% 0.1 52);
-  --primary-edge: oklch(76% 0.1 52);
+  --primary-edge: color-mix(in oklab, var(--primary-fill) 80%, black);
   --secondary: oklch(26.3% 0.024 320.12); /* mauve-800 */
   --secondary-foreground: oklch(98.5% 0 0);
   --muted: oklch(26.3% 0.024 320.12);

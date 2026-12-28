@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 (unreleased)
+
+- **Dark mode**: main buttons have a thin border, as they have in light mode.
+
 ## 0.6.0 (2026-12-27)
 
 - **Speakers**: give one turn to another speaker while you check a transcript. Select the name above the turn, then the speaker who says it, or a new one. On your phone, tap the name.
