@@ -1,5 +1,5 @@
 import { isShown, type FeatureId } from "@scholarkit/features";
-import { t } from "@scholarkit/i18n";
+import { t as activeT, type Translator } from "@scholarkit/i18n";
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { pageAddress, type WebApp } from "./addresses";
 
@@ -24,7 +24,9 @@ const START: Record<ListedApp, string> = {
 };
 
 /** The apps in the order of the Scholarkit home, with what each is for. */
-const apps = (): Array<{ app: ListedApp; name: string; about: string }> => [
+const apps = ({
+  t,
+}: Pick<Translator, "t">): Array<{ app: ListedApp; name: string; about: string }> => [
   { app: "binder", name: "Binder", about: t("Collect and read your sources") },
   { app: "polemic", name: "Polemic", about: t("Write papers in LaTeX") },
   { app: "cursive", name: "Cursive", about: t("Notes, slides and tutorials") },
@@ -45,9 +47,9 @@ const NEW: Partial<Record<ListedApp, FeatureId>> = {
   chart: "chart",
   molecule: "molecule",
 };
-const isListed = (app: ListedApp) => {
+const isListed = (app: ListedApp, shown?: readonly string[]) => {
   const feature = NEW[app];
-  return !feature || isShown(feature);
+  return !feature || (shown ? shown.includes(feature) : isShown(feature));
 };
 
 /** The first of the smaller apps: a divider sets them apart, as the home page does. */
@@ -229,10 +231,10 @@ const FolderIcon = () => (
 );
 
 export interface AppSwitcherProps {
-  /** The app that is open. */
-  app: ListedApp;
-  /** Its icon, as it shows at the top left. */
-  children: ReactNode;
+  /** The app that is open; the Scholarkit home leaves it out. */
+  app?: ListedApp;
+  /** Its icon, as it shows at the top left: Scholarkit's own by default. */
+  children?: ReactNode;
   /**
    * Opens a page of Scholarkit in the browser: the desktop apps pass theirs. Without it the rows
    * are links, and the first one goes to the Scholarkit home.
@@ -242,13 +244,20 @@ export interface AppSwitcherProps {
   list?: { label: string; onSelect: () => void };
   /** Where the icon sits: the head of a sidebar, or a header across the window. */
   place?: "sidebar" | "header";
+  /**
+   * The new features this person sees (GET /api/features), from a page made on the server. The
+   * apps leave it out: they asked as they started.
+   */
+  shown?: readonly string[];
+  /** The page's own language; the active one by default. */
+  translator?: Pick<Translator, "t">;
 }
 
 /**
  * The app's icon at the top left, the same in every app: it opens a list with the Scholarkit
  * home and all the apps, the open one checked. In the browser each row is a link, so it also
  * opens in a new tab. In the desktop apps the first row is the app's own list of projects, and
- * the other apps open in the browser.
+ * the other apps open in the browser. The Scholarkit home has it too, with Scholarkit's icon.
  */
 export function AppSwitcher({
   app: current,
@@ -256,7 +265,10 @@ export function AppSwitcher({
   openPage,
   list,
   place = "sidebar",
+  shown,
+  translator = { t: activeT },
 }: AppSwitcherProps) {
+  const { t } = translator;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -332,7 +344,7 @@ export function AppSwitcher({
         className="app-switcher-trigger"
         onClick={() => setOpen(!open)}
       >
-        {children}
+        {children ?? <ScholarkitIcon />}
       </button>
       {open && (
         <div
@@ -362,15 +374,17 @@ export function AppSwitcher({
               role="menuitem"
               className="app-switcher-item"
               data-first=""
+              aria-current={!current || undefined}
               onClick={close}
             >
               <ScholarkitIcon />
-              <span>{t("Scholarkit home")}</span>
+              <span className="app-switcher-text">{t("Scholarkit home")}</span>
+              {!current && <CheckIcon />}
             </a>
           )}
           {(list || !openPage) && <div className="app-switcher-sep" />}
-          {apps()
-            .filter(({ app }) => isListed(app))
+          {apps(translator)
+            .filter(({ app }) => isListed(app, shown))
             .map(({ app, name, about }) => (
               <Fragment key={app}>
                 {app === FIRST_SMALL && <div className="app-switcher-sep" />}

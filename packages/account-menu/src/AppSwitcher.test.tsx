@@ -23,7 +23,7 @@ async function render(props: Partial<AppSwitcherProps> = {}) {
   await act(async () =>
     root!.render(
       <AppSwitcher app="binder" {...props}>
-        <span>icon</span>
+        {"children" in props ? props.children : <span>icon</span>}
       </AppSwitcher>,
     ),
   );
@@ -136,6 +136,33 @@ describe("AppSwitcher in the browser", () => {
       document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     });
     expect(menu()).toBeNull();
+  });
+});
+
+describe("AppSwitcher on the Scholarkit home", () => {
+  it("shows Scholarkit's icon and checks the home", async () => {
+    await render({ app: undefined, children: undefined, place: "header" });
+    expect(trigger().querySelector("svg[data-kit]")).not.toBeNull();
+    await open();
+    expect(items().filter((i) => i.hasAttribute("aria-current"))).toEqual([
+      item("Scholarkit home"),
+    ]);
+  });
+
+  it("goes by the features and the language the page gives", async () => {
+    await render({
+      app: undefined,
+      shown: ["chart"],
+      translator: { t: (message: string) => message.toUpperCase() },
+    });
+    await open();
+    const links = items().map((i) => i.getAttribute("href"));
+    expect(links).toContain("/logic/");
+    expect(links).toContain("/chart/");
+    expect(links).not.toContain("/formula/");
+    expect(links).not.toContain("/molecule/");
+    expect(trigger().getAttribute("aria-label")).toBe("SCHOLARKIT APPS");
+    expect(item("Logic").textContent).toContain("WRITE PROOFS AND TRUTH TABLES");
   });
 });
 

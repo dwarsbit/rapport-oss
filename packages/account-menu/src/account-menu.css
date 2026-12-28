@@ -335,6 +335,12 @@
   box-shadow: none;
   opacity: 1;
 }
+/* Scholarkit's own icon as the button, on its home: as large as the apps' icons there. */
+.app-switcher-trigger .app-switcher-icon[data-kit] {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
 
 .app-switcher-card {
   position: absolute;
