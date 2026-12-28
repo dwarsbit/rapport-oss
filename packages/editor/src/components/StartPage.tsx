@@ -19,6 +19,7 @@ export function StartPage({
   children,
   below,
   guide,
+  wide,
 }: {
   /** The app's icon, large, over the title. */
   mark: ReactNode;
@@ -35,6 +36,8 @@ export function StartPage({
   below?: ReactNode;
   /** The address of the app's Getting started tutorial, linked under the card for someone new. */
   guide?: string;
+  /** A wider card, for a form of more than one step. */
+  wide?: boolean;
 }) {
   return (
     <div className="relative flex h-full flex-col items-center overflow-y-auto px-4 pt-[max(3.5rem,9vh)] pb-16">
@@ -47,7 +50,12 @@ export function StartPage({
         {mark}
         {title}
       </h1>
-      <div className="w-full max-w-[480px] flex-none rounded-xl bg-card p-5 shadow-[var(--pop-shadow)]">
+      <div
+        className={cn(
+          "w-full flex-none rounded-xl bg-card p-5 shadow-[var(--pop-shadow)]",
+          wide ? "max-w-[600px]" : "max-w-[480px]",
+        )}
+      >
         {children}
       </div>
       {below && (

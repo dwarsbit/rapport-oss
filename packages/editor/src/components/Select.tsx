@@ -8,6 +8,7 @@ import {
 } from "@floating-ui/dom";
 import { Check, ChevronDown } from "lucide-react";
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -26,6 +27,10 @@ export interface SelectOption<T extends string = string> {
   /** Shown after the label in gray, in the button and in the list, such as an example. */
   note?: string;
   disabled?: boolean;
+  /** Starts a group with this option: its name in gray above it, or, when empty, a line. */
+  heading?: string;
+  /** Keeps this last option in view at the foot of a long list, such as Other… */
+  pinned?: boolean;
   /** How many steps the list indents the option, as for a page in a folder. */
   depth?: number;
   /** The language of the label, as a language list names each language in its own. */
@@ -42,6 +47,8 @@ export interface SelectProps<T extends string = string> {
   className?: string;
   /** The list's own class, for a wider or narrower list. */
   listClassName?: string;
+  /** How tall the list gets, in pixels, when the window has the room. */
+  listHeight?: number;
   disabled?: boolean;
   title?: string;
   "aria-label"?: string;
@@ -62,6 +69,7 @@ export function Select<T extends string>({
   id,
   className,
   listClassName,
+  listHeight = 320,
   disabled,
   title,
   "aria-label": ariaLabel,
@@ -127,7 +135,7 @@ export function Select<T extends string>({
             padding: 8,
             apply({ availableHeight, rects }) {
               floating.style.minWidth = `${rects.reference.width}px`;
-              floating.style.maxHeight = `${Math.max(120, Math.min(320, availableHeight))}px`;
+              floating.style.maxHeight = `${Math.max(120, Math.min(listHeight, availableHeight))}px`;
             },
           }),
         ],
@@ -138,7 +146,7 @@ export function Select<T extends string>({
         reveal(floating, activeRef.current);
       });
     });
-  }, [open]);
+  }, [open, listHeight]);
 
   useEffect(() => {
     if (!open) return;
@@ -257,31 +265,50 @@ export function Select<T extends string>({
             style={{ opacity: 0 }}
             onKeyDown={onListKeyDown}
           >
-            {options.map((option, index) => (
-              <div
-                key={option.value}
-                id={`${listId}-${index}`}
-                data-index={index}
-                role="option"
-                aria-selected={option.value === value}
-                aria-disabled={option.disabled || undefined}
-                className={cn("select-option", index === active && "select-active")}
-                style={
-                  option.depth ? { paddingLeft: 8 + option.depth * 14 } : undefined
-                }
-                onPointerMove={() => !option.disabled && setActive(index)}
-                onClick={() => pick(index)}
-              >
-                {option.icon}
-                <span className="select-label" lang={option.lang}>
-                  {option.label}
-                </span>
-                {option.note && <span className="select-note">{option.note}</span>}
-                {option.value === value && (
-                  <Check className="select-check" aria-hidden />
-                )}
-              </div>
-            ))}
+            {options.map((option, index) => {
+              const row = (
+                <Fragment key={option.value}>
+                  {option.heading !== undefined && (
+                    <div
+                      aria-hidden
+                      className={option.heading ? "select-heading" : "select-rule"}
+                    >
+                      {option.heading}
+                    </div>
+                  )}
+                  <div
+                    id={`${listId}-${index}`}
+                    data-index={index}
+                    role="option"
+                    aria-description={groupOf(options, index)}
+                    aria-selected={option.value === value}
+                    aria-disabled={option.disabled || undefined}
+                    className={cn("select-option", index === active && "select-active")}
+                    style={
+                      option.depth ? { paddingLeft: 8 + option.depth * 14 } : undefined
+                    }
+                    onPointerMove={() => !option.disabled && setActive(index)}
+                    onClick={() => pick(index)}
+                  >
+                    {option.icon}
+                    <span className="select-label" lang={option.lang}>
+                      {option.label}
+                    </span>
+                    {option.note && <span className="select-note">{option.note}</span>}
+                    {option.value === value && (
+                      <Check className="select-check" aria-hidden />
+                    )}
+                  </div>
+                </Fragment>
+              );
+              return option.pinned ? (
+                <div key={option.value} role="presentation" className="select-pinned">
+                  {row}
+                </div>
+              ) : (
+                row
+              );
+            })}
           </div>,
           host,
         )}
@@ -289,12 +316,28 @@ export function Select<T extends string>({
   );
 }
 
+/** The name of the group an option is in, for screen readers. */
+function groupOf(options: SelectOption[], index: number): string | undefined {
+  for (let at = index; at >= 0; at--) {
+    const heading = options[at]?.heading;
+    if (heading !== undefined) return heading || undefined;
+  }
+  return undefined;
+}
+
 /** Scrolls the list, and only the list, to show an option. */
 function reveal(list: HTMLElement | null, index: number) {
   const option = list?.querySelector<HTMLElement>(`[data-index="${index}"]`);
-  if (!list || !option) return;
-  const top = option.offsetTop - 4;
-  const bottom = option.offsetTop + option.offsetHeight + 4;
+  // A pinned option is always in view.
+  if (!list || !option || option.closest(".select-pinned")) return;
+  // With the name of its group, when it is the first in it.
+  const heading = option.previousElementSibling;
+  const above = heading?.classList.contains("select-heading")
+    ? (heading as HTMLElement).offsetHeight
+    : 0;
+  const top = option.offsetTop - above - 4;
+  const pinned = list.querySelector<HTMLElement>(".select-pinned")?.offsetHeight ?? 0;
+  const bottom = option.offsetTop + option.offsetHeight + pinned + 4;
   if (top < list.scrollTop) list.scrollTop = top;
   else if (bottom > list.scrollTop + list.clientHeight) {
     list.scrollTop = bottom - list.clientHeight;

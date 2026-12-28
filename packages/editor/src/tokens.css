@@ -282,6 +282,29 @@
   white-space: nowrap;
   cursor: default;
 }
+.select-heading {
+  padding: 8px 8px 3px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.select-heading:first-child {
+  padding-top: 4px;
+}
+.select-rule {
+  height: 1px;
+  margin: 4px 8px;
+  padding: 0;
+  background: var(--border);
+}
+/* Its padding covers the list's own, so nothing shows under it. */
+.select-pinned {
+  position: sticky;
+  bottom: -4px;
+  margin-bottom: -4px;
+  padding-bottom: 4px;
+  background: inherit;
+}
 .select-option.select-active {
   background: var(--accent);
 }
@@ -331,6 +354,9 @@
 /* New binder, New project and New study plan, over the app's list in the browser. */
 .confirm.new-project {
   width: min(30rem, calc(100vw - 2rem));
+}
+.confirm.new-plan {
+  width: min(36rem, calc(100vw - 2rem));
 }
 .confirm::backdrop {
   background: oklch(0 0 0 / 25%);
