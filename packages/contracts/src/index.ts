@@ -2817,6 +2817,13 @@ export const adminActionName = z.enum([
   /** Admin → Agreements: one signed on paper put in, one ended. */
   "add_agreement",
   "end_agreement",
+  /** Admin → Email: urgent emails through Brevo, or through Scaleway again. */
+  "mail_via_brevo_on",
+  "mail_via_brevo_off",
+  /** Admin → Features: who sees a feature, and who is a tester. */
+  "set_feature",
+  "add_tester",
+  "remove_tester",
 ]);
 export type AdminActionName = z.infer<typeof adminActionName>;
 
@@ -3190,6 +3197,51 @@ export const adminMailResponse = z.object({
   slowReason: z.string().nullable(),
 });
 export type AdminMailResponse = z.infer<typeof adminMailResponse>;
+
+/**
+ * GET /api/features: the features this person sees that aren't for everyone yet
+ * (packages/features). Signed out too. The apps ask once, as they start.
+ */
+export const featuresResponse = z.object({ shown: z.array(z.string()) });
+export type FeaturesResponse = z.infer<typeof featuresResponse>;
+
+/** Nobody, the testers and admins, or everyone. */
+export const featureState = z.enum(["hidden", "testers", "everyone"]);
+export type FeatureState = z.infer<typeof featureState>;
+
+/** Admin → Features (GET /api/admin/features): who sees each new feature, and the testers. */
+export const adminFeaturesResponse = z.object({
+  features: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      about: z.string(),
+      /** The app whose icon stands beside it. */
+      app: z.enum(["formula", "chart", "molecule", "primer"]),
+      state: featureState,
+      /** Null when nobody changed it yet. */
+      changedAt: z.iso.datetime().nullable(),
+      /** The feature it can't do without: it is never shown further than that one. */
+      needs: z
+        .object({ id: z.string(), name: z.string(), state: featureState })
+        .nullable(),
+      /** Shown to everyone for so long that its flag can come out of the code. */
+      settled: z.boolean(),
+    }),
+  ),
+  testers: z.array(z.object({ userId: z.string(), email: z.string() })),
+});
+export type AdminFeaturesResponse = z.infer<typeof adminFeaturesResponse>;
+
+/** PUT /api/admin/features/:id. */
+export const setFeatureRequest = z.object({ state: featureState });
+export type SetFeatureRequest = z.infer<typeof setFeatureRequest>;
+
+/** POST /api/admin/testers: the email address of an account. */
+export const addTesterRequest = z.object({
+  email: z.string().trim().min(1).max(320),
+});
+export type AddTesterRequest = z.infer<typeof addTesterRequest>;
 
 /** The projects a store review account holds after a reset: one in Waypoint, Binder and Cursive. */
 export const REVIEW_SAMPLES = 3;
@@ -5358,10 +5410,6 @@ export const drillKinds = [
 ] as const;
 export const drillKind = z.enum(drillKinds);
 export type DrillKind = z.infer<typeof drillKind>;
-
-/** GET /api/primer/worked: whether this server asks questions its engines check. */
-export const workedResponse = z.object({ on: z.boolean() });
-export type WorkedResponse = z.infer<typeof workedResponse>;
 
 /** POST /api/primer/drills, on every plan: a handful of new questions of one kind. */
 export const drillRequest = z.object({

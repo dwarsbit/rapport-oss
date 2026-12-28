@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { startFeatures } from "@scholarkit/features";
 import { AppSwitcher, type AppSwitcherProps } from "./AppSwitcher";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -58,8 +59,25 @@ describe("AppSwitcher in the browser", () => {
       "/automata/",
       "/figure/",
       "/logic/",
+      "/formula/",
+      "/chart/",
+      "/molecule/",
     ]);
     expect(item("Cursive").textContent).toContain("Notes, slides and tutorials");
+  });
+
+  it("leaves out new apps that are hidden from this person", async () => {
+    const apps = () => items().map((i) => i.getAttribute("href")!);
+    await startFeatures({ ask: () => Promise.resolve({ shown: ["chart"] }) });
+    try {
+      await render({ app: "formula" });
+      await open();
+      expect(apps()).toContain("/chart/");
+      expect(apps()).not.toContain("/formula/");
+      expect(apps()).not.toContain("/molecule/");
+    } finally {
+      await startFeatures({ ask: () => Promise.reject(new Error("none")), dev: true });
+    }
   });
 
   it("sets the smaller apps apart, from Rapport on", async () => {
@@ -127,7 +145,7 @@ describe("AppSwitcher in a desktop app", () => {
     const onSelect = vi.fn();
     await render({ openPage, list: { label: "All binders", onSelect } });
     await open();
-    expect(items()).toHaveLength(10);
+    expect(items()).toHaveLength(13);
     expect(host!.querySelector("a")).toBeNull();
     expect(menu()!.textContent).not.toContain("Scholarkit home");
     await act(async () => item("All binders").click());
@@ -143,7 +161,7 @@ describe("AppSwitcher in a desktop app", () => {
     const openPage = vi.fn();
     await render({ openPage });
     await open();
-    expect(items()).toHaveLength(9);
+    expect(items()).toHaveLength(12);
     await act(async () => item("Binder").click());
     expect(openPage).not.toHaveBeenCalled();
     expect(menu()).toBeNull();

@@ -1,9 +1,11 @@
+import { isShown, type FeatureId } from "@scholarkit/features";
 import { t } from "@scholarkit/i18n";
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { pageAddress, type WebApp } from "./addresses";
 
 /** The apps in the list: those with projects, and the small ones that keep work in the browser. */
-export type ListedApp = WebApp | "automata" | "figure" | "logic";
+export type ListedApp =
+  WebApp | "automata" | "figure" | "logic" | "formula" | "chart" | "molecule";
 
 /** Each app's start page, as a page of Scholarkit (see pageAddress). */
 const START: Record<ListedApp, string> = {
@@ -16,6 +18,9 @@ const START: Record<ListedApp, string> = {
   automata: "/automata/",
   figure: "/figure/",
   logic: "/logic/",
+  formula: "/formula/",
+  chart: "/chart/",
+  molecule: "/molecule/",
 };
 
 /** The apps in the order of the Scholarkit home, with what each is for. */
@@ -29,7 +34,21 @@ const apps = (): Array<{ app: ListedApp; name: string; about: string }> => [
   { app: "automata", name: "Automata", about: t("Build automata and grammars") },
   { app: "figure", name: "Figure", about: t("Draw diagrams for your papers") },
   { app: "logic", name: "Logic", about: t("Write proofs and truth tables") },
+  { app: "formula", name: "Formula", about: t("Solve, plot and check formulas") },
+  { app: "chart", name: "Chart", about: t("Make charts from your data") },
+  { app: "molecule", name: "Molecule", about: t("Draw molecules and reactions") },
 ];
+
+/** The apps that aren't for everyone yet: they are in the list for whom they show. */
+const NEW: Partial<Record<ListedApp, FeatureId>> = {
+  formula: "formula",
+  chart: "chart",
+  molecule: "molecule",
+};
+const isListed = (app: ListedApp) => {
+  const feature = NEW[app];
+  return !feature || isShown(feature);
+};
 
 /** The first of the smaller apps: a divider sets them apart, as the home page does. */
 const FIRST_SMALL: ListedApp = "rapport";
@@ -44,6 +63,9 @@ const COLORS: Record<ListedApp, string> = {
   automata: "#6C5BB3",
   figure: "#B64466",
   logic: "#2C7899",
+  formula: "#1A8458",
+  chart: "#A2499A",
+  molecule: "#3065CC",
 };
 
 /** What stands on the page of each app's icon, as in its assets/app-icon.svg. */
@@ -101,6 +123,24 @@ const ON_PAGE: Record<ListedApp, ReactNode> = {
     </g>
   ),
   logic: <path d="M410 372 L410 652 M410 512 L614 512" strokeWidth="57.68" />,
+  formula: (
+    <path
+      d="M369 526 L413 526 L471 645 L549 380 L655 380"
+      strokeWidth="52"
+      strokeLinejoin="round"
+    />
+  ),
+  chart: <path d="M414 641V530M512 641V383M610 641V459" strokeWidth="60" />,
+  molecule: (
+    <>
+      <path
+        d="M512 334L666.2 423V601L512 690L357.8 601V423Z"
+        strokeWidth="46"
+        strokeLinejoin="round"
+      />
+      <path d="M591.7 466V558" strokeWidth="42" />
+    </>
+  ),
 };
 
 /** An app's icon in its own color, in light and in dark mode. */
@@ -187,8 +227,8 @@ const FolderIcon = () => (
 );
 
 export interface AppSwitcherProps {
-  /** The app that is open; null for one that isn't in the list yet. */
-  app: ListedApp | null;
+  /** The app that is open. */
+  app: ListedApp;
   /** Its icon, as it shows at the top left. */
   children: ReactNode;
   /**
@@ -327,25 +367,27 @@ export function AppSwitcher({
             </a>
           )}
           {(list || !openPage) && <div className="app-switcher-sep" />}
-          {apps().map(({ app, name, about }) => (
-            <Fragment key={app}>
-              {app === FIRST_SMALL && <div className="app-switcher-sep" />}
-              <div role="none">
-                {row(
-                  START[app],
-                  <>
-                    <AppIcon app={app} />
-                    <span className="app-switcher-text">
-                      <span className="app-switcher-name">{name}</span>
-                      <span className="app-switcher-about">{about}</span>
-                    </span>
-                    {app === current ? <CheckIcon /> : openPage && <ExternalIcon />}
-                  </>,
-                  app === current,
-                )}
-              </div>
-            </Fragment>
-          ))}
+          {apps()
+            .filter(({ app }) => isListed(app))
+            .map(({ app, name, about }) => (
+              <Fragment key={app}>
+                {app === FIRST_SMALL && <div className="app-switcher-sep" />}
+                <div role="none">
+                  {row(
+                    START[app],
+                    <>
+                      <AppIcon app={app} />
+                      <span className="app-switcher-text">
+                        <span className="app-switcher-name">{name}</span>
+                        <span className="app-switcher-about">{about}</span>
+                      </span>
+                      {app === current ? <CheckIcon /> : openPage && <ExternalIcon />}
+                    </>,
+                    app === current,
+                  )}
+                </div>
+              </Fragment>
+            ))}
         </div>
       )}
     </div>

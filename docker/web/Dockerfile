@@ -27,6 +27,7 @@ COPY packages/search/package.json packages/search/
 COPY packages/updates/package.json packages/updates/
 COPY packages/settings/package.json packages/settings/
 COPY packages/menu/package.json packages/menu/
+COPY packages/features/package.json packages/features/
 COPY packages/writing/package.json packages/writing/
 COPY packages/illustrations/package.json packages/illustrations/
 COPY packages/account-menu/package.json packages/account-menu/
@@ -47,6 +48,7 @@ COPY packages/search packages/search
 COPY packages/updates packages/updates
 COPY packages/settings packages/settings
 COPY packages/menu packages/menu
+COPY packages/features packages/features
 COPY packages/writing packages/writing
 COPY packages/illustrations packages/illustrations
 COPY packages/account-menu packages/account-menu

@@ -502,6 +502,9 @@ pub fn check_request(method: &str, path: &str) -> Result<reqwest::Method, String
     }
 }
 
+/// Which new features to show: the one question an app also asks signed out, without a token.
+const FEATURES_PATH: &str = "/api/features";
+
 /// One request to `server`'s API with the stored token. A 401 means
 /// the token is no longer good, and forgets it.
 pub async fn request_with(
@@ -513,15 +516,17 @@ pub async fn request_with(
     bytes: Option<String>,
 ) -> Result<Answer, String> {
     let method = check_request(method, path)?;
-    let Some(token) = token_with(server, store) else {
+    let token = token_with(server, store);
+    if token.is_none() && path != FEATURES_PATH {
         return Ok(Answer {
             status: 401,
             body: String::new(),
         });
-    };
-    let mut request = client()?
-        .request(method, format!("{server}{path}"))
-        .bearer_auth(&token);
+    }
+    let mut request = client()?.request(method, format!("{server}{path}"));
+    if let Some(token) = &token {
+        request = request.bearer_auth(token);
+    }
     if let Some((_, seconds)) = app().slow.iter().find(|(slow, _)| *slow == path) {
         request = request.timeout(Duration::from_secs(*seconds));
     }
@@ -922,5 +927,38 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(answer.status, 401);
+    }
+
+    #[test]
+    fn asks_for_the_features_without_a_token_too() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let server = format!("http://{}", listener.local_addr().unwrap());
+        let asked = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut head = [0; 2048];
+            let read = stream.read(&mut head).unwrap();
+            let body = r#"{"shown":["chart"]}"#;
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+            String::from_utf8_lossy(&head[..read]).to_lowercase()
+        });
+        let answer = tauri::async_runtime::block_on(request_with(
+            &server,
+            &MemoryStore::default(),
+            "GET",
+            FEATURES_PATH,
+            None,
+            None,
+        ))
+        .unwrap();
+        assert_eq!(answer.status, 200);
+        assert_eq!(answer.body, r#"{"shown":["chart"]}"#);
+        let asked = asked.join().unwrap();
+        assert!(asked.starts_with("get /api/features http/1.1"));
+        assert!(!asked.contains("authorization"));
     }
 }
