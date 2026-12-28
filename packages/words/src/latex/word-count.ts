@@ -108,6 +108,13 @@ const SKIP_ARG_COMMANDS = new Set([
   "pagenumbering",
   "begin",
   "end",
+  // Structures and reactions drawn with chemfig.
+  "chemfig",
+  "chemname",
+  "chemmove",
+  "setchemfig",
+  "charge",
+  "fontsize",
 ]);
 const DISPLAY_MATH_ENVS = new Set([
   "equation",
@@ -205,6 +212,12 @@ function scan(text: string): Hit[] {
       while (j < end && /[A-Za-z@]/.test(text[j])) j++;
       const name = text.slice(i + 1, j);
       if (text[j] === "*") j++;
+      if (name === "schemestart") {
+        // A reaction drawn with chemfig.
+        const close = text.indexOf("\\schemestop", j);
+        i = close === -1 ? j : close + "\\schemestop".length;
+        continue;
+      }
       if (name === "begin") {
         const m = /^\{([^}]*)\}/.exec(text.slice(j, j + 64));
         const env = m?.[1] ?? "";

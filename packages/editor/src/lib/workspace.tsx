@@ -165,6 +165,19 @@ export interface TableChange {
 }
 
 /**
+ * How an app draws molecules and reactions: pictures in the project that open again in the dialog
+ * of Molecule. Apps without it, and the phone apps, show one as any other picture.
+ */
+export interface MoleculeHost {
+  /** Opens the dialog, empty. Null when it closes without a drawing. */
+  create(): Promise<MadePicture | null>;
+  /** Opens the drawing at `path` in the dialog. */
+  edit(path: string): void;
+  /** The first name of someone else who has the drawing open in the dialog now. */
+  editing(path: string): string | null;
+}
+
+/**
  * How an app finds a symbol for an equation, by its name or a drawing of it. The finder isn't in
  * this package, as its recognizer comes along with it: only the apps that show it carry that.
  */
@@ -220,6 +233,7 @@ export interface Workspace {
   diagrams?: DiagramHost;
   formula?: FormulaHost;
   charts?: ChartHost;
+  molecules?: MoleculeHost;
   /** Keep it the same object: a new one starts the search over. */
   symbols?: SymbolHost;
   works?: WorkHost;

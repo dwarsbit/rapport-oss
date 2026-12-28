@@ -11,6 +11,7 @@ import {
   File,
   FileArchive,
   FileImage,
+  Hexagon,
   FileSpreadsheet,
   FileText,
   ImageOff,
@@ -50,6 +51,9 @@ const isPlotPath = (path: string) => /\.formula\.svg$/i.test(path);
 /** Whether a picture is a chart, which holds the table it was made from. */
 const isChartPath = (path: string) => /\.chart\.svg$/i.test(path);
 
+/** Whether a picture was drawn in Molecule, which opens it again. */
+const isMoleculePath = (path: string) => /\.molecule\.svg$/i.test(path);
+
 /**
  * An image on a line of its own. Selected in a page you edit, it shows
  * the field for its description: what the image shows, for readers
@@ -73,9 +77,11 @@ export function ImageView({
   const file = useFile(src);
   const figure = useRef<HTMLDivElement>(null);
   const app = madeIn(src);
-  const drawn = app && app.host !== "figure" ? workInDark : undefined;
+  const drawn =
+    (app && app.host !== "figure") || isMoleculePath(src) ? workInDark : undefined;
   const url = useDiagramPicture(src, file.url, figure, drawn);
-  const { diagrams, formula, charts, works, openWork, active } = useWorkspace();
+  const { diagrams, formula, charts, molecules, works, openWork, active } =
+    useWorkspace();
   const diagram =
     diagrams && editor.isEditable && file.path && file.url && isDiagramPath(file.path)
       ? file.path
@@ -108,6 +114,10 @@ export function ImageView({
     charts && editor.isEditable && file.path && file.url && isChartPath(file.path)
       ? file.path
       : null;
+  const molecule =
+    molecules && editor.isEditable && file.path && file.url && isMoleculePath(file.path)
+      ? file.path
+      : null;
   const sentence = useSentence(editor, getPos);
   /** What this app opens again itself, and who has it open now. */
   const own = diagram
@@ -119,9 +129,11 @@ export function ImageView({
             edit: () => void charts!.edit(chart).then(sentence.follow),
             by: charts!.editing(chart),
           }
-        : made
-          ? { edit: () => void change(), by: works!.editing(made) }
-          : null;
+        : molecule
+          ? { edit: () => molecules!.edit(molecule), by: molecules!.editing(molecule) }
+          : made
+            ? { edit: () => void change(), by: works!.editing(made) }
+            : null;
   // What this app changes itself doesn't need another app.
   const work = openWork && !own && editor.isEditable && file.path && app;
   const [broken, setBroken] = useState<string | null>(null);
@@ -172,6 +184,8 @@ export function ImageView({
                 <ChartSpline aria-hidden />
               ) : chart ? (
                 <ChartColumn aria-hidden />
+              ) : molecule ? (
+                <Hexagon aria-hidden />
               ) : (
                 <PencilLine aria-hidden />
               )}
@@ -181,7 +195,9 @@ export function ImageView({
                   ? t("Edit plot")
                   : chart
                     ? t("Edit chart")
-                    : t("Edit")}
+                    : molecule
+                      ? t("Edit molecule")
+                      : t("Edit")}
             </button>
           )}
           {own?.by && (

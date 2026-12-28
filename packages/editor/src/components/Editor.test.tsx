@@ -12,6 +12,7 @@ import {
   type ChartHost,
   type DiagramHost,
   type FormulaHost,
+  type MoleculeHost,
   type SymbolHost,
   type WorkHost,
   type Workspace,
@@ -59,6 +60,7 @@ function mount(
 
 const PICTURE = "attachments/Study design.figure.svg";
 const CHART = "attachments/Yield.chart.svg";
+const MOLECULE = "attachments/Aspirin.molecule.svg";
 const TABLE = "attachments/Late train.logic.svg";
 
 /**
@@ -69,6 +71,7 @@ function Project({
   charts,
   diagrams,
   formula,
+  molecules,
   symbols,
   works,
   children,
@@ -76,6 +79,7 @@ function Project({
   charts?: ChartHost;
   diagrams?: DiagramHost;
   formula?: FormulaHost;
+  molecules?: MoleculeHost;
   symbols?: SymbolHost;
   works?: WorkHost;
   children: ReactNode;
@@ -83,11 +87,12 @@ function Project({
   const workspace = {
     ...useWorkspace(),
     active: "Plan.md",
-    files: new Set([PICTURE, TABLE, CHART, "attachments/Plot.formula.svg"]),
+    files: new Set([PICTURE, TABLE, CHART, MOLECULE, "attachments/Plot.formula.svg"]),
     fileUrl: () => Promise.resolve("data:image/svg+xml,%3Csvg/%3E"),
     charts,
     diagrams,
     formula,
+    molecules,
     symbols,
     works,
   };
@@ -337,6 +342,30 @@ describe("Editor", () => {
     );
     expect(update).toHaveBeenCalledOnce();
     expect(container.querySelector(".chart-changed")).toBeNull();
+  });
+
+  it("draws a molecule from the slash menu, and opens it again", async () => {
+    const molecules = {
+      create: vi.fn(() => Promise.resolve({ path: MOLECULE, name: "Aspirin" })),
+      edit: vi.fn(),
+      editing: () => null,
+    } satisfies MoleculeHost;
+    const { editor, onChange, container } = mount("", undefined, false, (page) => (
+      <Project molecules={molecules}>{page}</Project>
+    ));
+    const item = BLOCKS.find(({ id }) => id === "molecule")!;
+    await act(async () => {
+      editor.view.focus();
+      item.run(editor.chain().focus()).run();
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(molecules.create).toHaveBeenCalledOnce();
+    expect(onChange.mock.lastCall![0].markdown).toContain(
+      "![Aspirin](attachments/Aspirin.molecule.svg)",
+    );
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    act(() => container.querySelector<HTMLButtonElement>(".diagram-edit")!.click());
+    expect(molecules.edit).toHaveBeenCalledWith(MOLECULE);
   });
 
   describe("with a test in a chart", () => {

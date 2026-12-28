@@ -255,6 +255,7 @@ export function Editor({
   const hasDiagrams = Boolean(workspace.diagrams);
   const hasWorks = Boolean(workspace.works);
   const hasCharts = Boolean(workspace.charts);
+  const hasMolecules = Boolean(workspace.molecules);
   const hasSymbols = Boolean(workspace.symbols);
   useEffect(
     () =>
@@ -265,6 +266,7 @@ export function Editor({
           (!item.needsDiagrams || hasDiagrams) &&
           (!item.needsWorks || hasWorks) &&
           (!item.needsCharts || hasCharts) &&
+          (!item.needsMolecules || hasMolecules) &&
           (!item.needsSymbols || hasSymbols) &&
           (!offers || offers(item)),
       ),
@@ -275,6 +277,7 @@ export function Editor({
       hasDiagrams,
       hasWorks,
       hasCharts,
+      hasMolecules,
       hasSymbols,
       offers,
     ],
@@ -482,8 +485,8 @@ export function Editor({
     return () => window.removeEventListener("cursive:add-files", pick);
   }, [editor]);
 
-  // The Diagram block of the slash menu opens the app's diagram editor, and Chart, Automata and
-  // Logic their dialogs. What these save goes where the caret was, as pictures.
+  // The Diagram block of the slash menu opens the app's diagram editor, and Chart, Molecule,
+  // Automata and Logic their dialogs. What these save goes where the caret was, as pictures.
   useEffect(() => {
     const draw = () => {
       if (!editor.view.hasFocus()) return;
@@ -508,6 +511,11 @@ export function Editor({
       const tables = pageTables(editor.state.doc, databases);
       make(async () => [await charts.create({ tables })].filter((one) => !!one));
     };
+    const molecule = () => {
+      const { molecules } = workspaceRef.current;
+      if (molecules)
+        make(async () => [await molecules.create()].filter((one) => !!one));
+    };
     const work = (event: Event) => {
       const { works } = workspaceRef.current;
       const { detail } = event as CustomEvent<WorkRequest>;
@@ -524,11 +532,13 @@ export function Editor({
     };
     window.addEventListener(NEW_DIAGRAM, draw);
     window.addEventListener("cursive:new-chart", chart);
+    window.addEventListener("cursive:new-molecule", molecule);
     window.addEventListener("cursive:new-work", work);
     window.addEventListener("cursive:new-symbol", symbol);
     return () => {
       window.removeEventListener(NEW_DIAGRAM, draw);
       window.removeEventListener("cursive:new-chart", chart);
+      window.removeEventListener("cursive:new-molecule", molecule);
       window.removeEventListener("cursive:new-work", work);
       window.removeEventListener("cursive:new-symbol", symbol);
     };

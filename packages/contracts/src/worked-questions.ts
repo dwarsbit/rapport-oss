@@ -1,10 +1,10 @@
 // Questions a student answers with work an engine can check: an automaton, an expression, a truth
 // table, a proof, a counterexample, a sentence in symbols, a chart that they read or make, a
-// worked solution, a diagram to draw, or the test that answers a question about a table. A
-// teacher's quiz, Practice's quiz master and the drills all ask them. The answer to one is
-// checked by code (apps/api/src/checking), with the engines of Automata, Logic, Chart and
-// Formula, never by the model. What comes back is evidence: a word the automaton gets wrong, a
-// line that doesn't follow, an arrow that points the wrong way.
+// worked solution, a diagram to draw, the test that answers a question about a table, or a
+// molecule or mechanism that they draw. A teacher's quiz, Practice's quiz master and the drills
+// all ask them. The answer to one is checked by code (apps/api/src/checking), with the engines of
+// Automata, Logic, Chart, Formula and Molecule, never by the model. What comes back is evidence: a
+// word the automaton gets wrong, a line that doesn't follow, an arrow that points the wrong way.
 
 import { z } from "zod";
 import { itemId, words } from "./primer-text.js";
@@ -36,6 +36,9 @@ export const workedKinds = [
   "test",
   "solution",
   "diagram",
+  "molecule",
+  "stereo",
+  "mechanism",
 ] as const;
 export const workedKind = z.enum(workedKinds);
 export type WorkedKind = z.infer<typeof workedKind>;
@@ -66,6 +69,12 @@ export const WORKED_MOST = {
   tableColumns: 8,
   tableRows: 300,
   cell: 60,
+  /** A drawing in Molecule. */
+  atoms: 120,
+  bonds: 140,
+  arrows: 6,
+  notes: 12,
+  curves: 12,
 } as const;
 
 // ---------- Automata and languages ----------
@@ -260,6 +269,75 @@ const chartFields = {
   look: chartLook.default(chartLook.parse({})),
 };
 
+// ---------- Molecules ----------
+
+const drawnId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
+const place = z.number().finite().min(-10_000).max(10_000);
+const point = z.object({ x: place, y: place });
+const electrons = z.union([z.object({ atom: drawnId }), z.object({ bond: drawnId })]);
+
+/** A pair of electrons that moves. */
+export const drawnCurve = z.object({
+  id: drawnId,
+  from: electrons,
+  to: electrons,
+  bend: z.number().finite().min(-6).max(6),
+});
+export type DrawnCurve = z.infer<typeof drawnCurve>;
+
+/** Molecules and arrows as they are drawn, without how they look. One bond is one long. */
+export const drawnMolecule = z.object({
+  atoms: z
+    .array(
+      point.extend({
+        id: drawnId,
+        el: words(10),
+        charge: z.number().int().min(-4).max(4).default(0),
+        pairs: z.boolean().optional(),
+      }),
+    )
+    .max(WORKED_MOST.atoms)
+    .default([]),
+  bonds: z
+    .array(
+      z.object({
+        id: drawnId,
+        a: drawnId,
+        b: drawnId,
+        order: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+        wedge: z.enum(["up", "down"]).optional(),
+      }),
+    )
+    .max(WORKED_MOST.bonds)
+    .default([]),
+  arrows: z
+    .array(
+      z.object({
+        id: drawnId,
+        from: point,
+        to: point,
+        kind: z.enum(["one", "both", "resonance"]).default("one"),
+        above: words(200).default(""),
+        below: words(200).default(""),
+      }),
+    )
+    .max(WORKED_MOST.arrows)
+    .default([]),
+  notes: z
+    .array(point.extend({ id: drawnId, text: words(200) }))
+    .max(WORKED_MOST.notes)
+    .default([]),
+  curves: z.array(drawnCurve).max(WORKED_MOST.curves).default([]),
+});
+export type DrawnMolecule = z.infer<typeof drawnMolecule>;
+const nothingDrawn = drawnMolecule.parse({});
+
+/** Which way round a stereocenter is. */
+export const handed = z.enum(["R", "S"]);
+const centers = z
+  .array(z.object({ atom: drawnId, side: handed.nullable().default(null) }))
+  .max(WORKED_MOST.atoms);
+
 // ---------- What is asked ----------
 
 /** Words in the question and its answer that change from one student to the next. */
@@ -337,6 +415,27 @@ export const workedFields = {
   },
   solution: solutionFields,
   diagram: diagramFields,
+  molecule: {
+    kind: z.literal("molecule"),
+    /** What the student sees beside the question, such as what reacts. Empty for nothing. */
+    given: drawnMolecule.default(nothingDrawn),
+    drawing: drawnMolecule.default(nothingDrawn),
+    /** Whether R and S, and E and Z, have to be right too. */
+    sides: z.boolean().default(true),
+    /** Whether the student is told in words what to draw: a drill has no text of its own. */
+    told: z.boolean().default(false),
+  },
+  stereo: {
+    kind: z.literal("stereo"),
+    drawing: drawnMolecule.default(nothingDrawn),
+    /** Whether they say R or S of each, instead of finding them. */
+    letters: z.boolean().default(false),
+  },
+  mechanism: {
+    kind: z.literal("mechanism"),
+    /** What reacts, the arrow and what it becomes, with curved arrows that are right. */
+    drawing: drawnMolecule.default(nothingDrawn),
+  },
 } as const;
 
 /** A drawn chart, for a wide place and for a phone. The table behind it stays on the server. */
@@ -444,6 +543,24 @@ export const askedWorkedFields = {
   },
   solution: askedSolutionFields,
   diagram: askedDiagramFields,
+  molecule: {
+    kind: z.literal("molecule"),
+    given: drawnMolecule,
+    /** Whether the answer has sides that count, such as R or S. */
+    sides: z.boolean(),
+    told: z.boolean(),
+  },
+  stereo: {
+    kind: z.literal("stereo"),
+    /** Without wedges when they have to find the centers: wedges would give them away. */
+    drawing: drawnMolecule,
+    letters: z.boolean(),
+  },
+  mechanism: {
+    kind: z.literal("mechanism"),
+    /** Without its curved arrows. */
+    drawing: drawnMolecule,
+  },
 } as const;
 
 type Shape = typeof askedWorkedFields;
@@ -478,6 +595,12 @@ export const workedAnswers = [
   z.object({ kind: z.literal("test"), look: testLook }),
   solutionAnswer,
   diagramAnswer,
+  z.object({ kind: z.literal("molecule"), drawing: drawnMolecule }),
+  z.object({ kind: z.literal("stereo"), centers }),
+  z.object({
+    kind: z.literal("mechanism"),
+    curves: z.array(drawnCurve).max(WORKED_MOST.curves),
+  }),
 ] as const;
 export const workedAnswer = z.discriminatedUnion("kind", workedAnswers);
 export type WorkedAnswer = z.infer<typeof workedAnswer>;
@@ -513,6 +636,10 @@ export const workedKeys = [
   z.object({ kind: z.literal("test"), look: testLook }),
   solutionKey,
   diagramKey,
+  z.object({ kind: z.literal("molecule"), drawing: drawnMolecule }),
+  /** With which way round each one is, for those that have wedges. */
+  z.object({ kind: z.literal("stereo"), centers }),
+  z.object({ kind: z.literal("mechanism"), curves: z.array(drawnCurve) }),
 ] as const;
 export const workedKey = z.discriminatedUnion("kind", workedKeys);
 export type WorkedKey = z.infer<typeof workedKey>;
@@ -594,6 +721,79 @@ export const evidence = z.discriminatedUnion("is", [
   }),
   solutionEvidence,
   diagramEvidence,
+  /** Each thing a drawn molecule has to have, and what the student's has. */
+  z.object({
+    is: z.literal("molecule"),
+    points: z.array(
+      z.object({
+        what: z.enum([
+          /** An atom with more bonds than it can have: `el`, how many and the most. */
+          "room",
+          /** Atoms that are too many (`given`) and too few (`needs`), such as "Br, 2 C". */
+          "atoms",
+          "hydrogens",
+          "charge",
+          /** The right atoms, joined in another way. */
+          "joined",
+          /** E or Z. */
+          "double",
+          /** R or S; `given` is empty without a wedge. */
+          "center",
+          /** Wedges that differ where there is no R or S to name. */
+          "wedges",
+          /** Molecules that are too many, or aren't there yet. */
+          "extra",
+          "missing",
+        ]),
+        right: z.boolean(),
+        /** The atom it is about, and the element beside it that it is known by. */
+        el: z.string(),
+        near: z.string(),
+        given: z.string(),
+        needs: z.string(),
+      }),
+    ),
+    /** The atoms to look at again. */
+    atoms: z.array(z.string()),
+  }),
+  /** Stereocenters by atom: found, not one, turned the other way, and how many are left. */
+  z.object({
+    is: z.literal("centers"),
+    right: z.array(z.string()),
+    wrong: z.array(z.string()),
+    turned: z.array(z.string()),
+    missing: z.number().int(),
+  }),
+  /** What curved arrows do. */
+  z.object({
+    is: z.literal("arrows"),
+    moves: z.array(
+      z.object({
+        what: z.enum(["forms", "breaks"]),
+        /** The atoms at both ends, and the one that gets the electrons. */
+        a: z.string(),
+        b: z.string(),
+        to: z.string(),
+        /** Another line beside one that stays. */
+        more: z.boolean(),
+        right: z.boolean(),
+      }),
+    ),
+    /** Bonds that still have to form or break. */
+    missing: z.number().int(),
+    problems: z.array(
+      z.object({
+        what: z.enum(["no-pair", "nowhere", "room"]),
+        el: z.string(),
+        has: z.number().int(),
+        most: z.number().int(),
+      }),
+    ),
+    /** The arrows that go wrong. */
+    curves: z.array(z.string()),
+    /** What the arrows make that isn't in the reaction, as formulas. */
+    gives: z.array(z.string()),
+  }),
   /** It took too long to tell. Never counted as wrong. */
   z.object({ is: z.literal("undecided") }),
 ]);
@@ -634,6 +834,18 @@ export const workedProblem = z.enum([
   "not_in_chart",
   /** Two groups are too close to tell which has the most. */
   "too_close",
+  /** An atom in the drawing has more bonds than it can have. */
+  "too_many_bonds",
+  /** The molecule has no stereocenters. */
+  "no_centers",
+  /** A stereocenter has no wedge, so nothing says whether it is R or S. */
+  "no_wedge",
+  /** No reaction arrow with something before and after it. */
+  "no_reaction",
+  /** No curved arrows yet. */
+  "no_arrows",
+  /** The curved arrows don't give what is drawn after the arrow. */
+  "arrows_differ",
   /** The question doesn't fit the formula: an equation has no derivative. */
   "misfit",
   /** Nothing solves it, or everything does. */

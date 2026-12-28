@@ -152,6 +152,9 @@ export const teacherQuestion = z.discriminatedUnion("kind", [
   z.object({ ...workedBase, ...workedFields.test }),
   z.object({ ...workedBase, ...workedFields.solution }),
   z.object({ ...workedBase, ...workedFields.diagram }),
+  z.object({ ...workedBase, ...workedFields.molecule }),
+  z.object({ ...workedBase, ...workedFields.stereo }),
+  z.object({ ...workedBase, ...workedFields.mechanism }),
 ]);
 export type TeacherQuestion = z.infer<typeof teacherQuestion>;
 
@@ -310,6 +313,10 @@ export function answerProblem(question: TeacherQuestion): QuizProblem | null {
       return question.from.trim() ? null : "no_answer";
     case "diagram":
       return question.boxes.length && question.arrows.length ? null : "no_answer";
+    case "molecule":
+    case "stereo":
+    case "mechanism":
+      return question.drawing.atoms.length ? null : "no_answer";
     default:
       return question.conclusion.trim() &&
         (question.kind !== "table" ||
@@ -717,6 +724,9 @@ export const askedQuestion = z.discriminatedUnion("kind", [
   z.object({ ...askedBase, ...askedWorkedFields.test }),
   z.object({ ...askedBase, ...askedWorkedFields.solution }),
   z.object({ ...askedBase, ...askedWorkedFields.diagram }),
+  z.object({ ...askedBase, ...askedWorkedFields.molecule }),
+  z.object({ ...askedBase, ...askedWorkedFields.stereo }),
+  z.object({ ...askedBase, ...askedWorkedFields.mechanism }),
 ]);
 export type AskedQuestion = z.infer<typeof askedQuestion>;
 

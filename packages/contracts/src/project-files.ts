@@ -1,4 +1,4 @@
-// Work of the small apps in a project: an automaton, a diagram, a proof, a sheet or a chart, saved from its own app into a
+// Work of the small apps in a project: an automaton, a diagram, a proof, a sheet, a chart or a molecule, saved from its own app into a
 // project of Cursive, Polemic or Binder and opened from there again (apps/api/src/project-files.ts).
 
 import { z } from "zod";
@@ -13,6 +13,7 @@ export const projectWorkKind = z.enum([
   "logic",
   "formula",
   "chart",
+  "molecule",
 ]);
 export type ProjectWorkKind = z.infer<typeof projectWorkKind>;
 
@@ -54,6 +55,11 @@ export const WORK_ENDINGS: Record<
     polemic: [".chart.svg", ".pdf"],
     binder: [".chart.svg"],
   },
+  molecule: {
+    cursive: [".molecule.svg"],
+    polemic: [".tex"],
+    binder: [".molecule.svg"],
+  },
 };
 
 /** The first line of LaTeX code that opens again, before the work's name. */
@@ -63,6 +69,7 @@ export const WORK_CODE_LINE: Record<ProjectWorkKind, string> = {
   logic: "% Made in Logic: ",
   formula: "% Made in Formula: ",
   chart: "% Made in Chart: ",
+  molecule: "% Made in Molecule: ",
 };
 
 /** The text a save may hold, in characters. */

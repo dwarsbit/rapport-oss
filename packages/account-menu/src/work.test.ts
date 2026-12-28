@@ -41,6 +41,11 @@ describe("work of the small apps", () => {
       ),
     ).toBe('<svg width="9"><path/></svg>');
     expect(
+      withoutWork(
+        '<svg width="9"><metadata>scholarkit-molecule:eJx+/9==</metadata>\n<path/></svg>',
+      ),
+    ).toBe('<svg width="9"><path/></svg>');
+    expect(
       withoutWork(`<svg data-logic="eJx" data-part="tree" width="9">${text}`),
     ).toBe(`<svg width="9">${text}`);
   });
@@ -52,6 +57,13 @@ describe("work of the small apps", () => {
       '<svg data-logic="eJx"><rect fill="none"/><path stroke="#ece9ee"/><text fill="#ece9ee">fill="x"</text><path fill="#123456"/></svg>',
     );
     expect(workInDark(`<svg data-figure="eJx">${marks}</svg>`)).toBeNull();
+    expect(
+      workInDark(
+        '<svg><metadata>scholarkit-molecule:eNq</metadata><rect fill="#fff"/><text fill="#C4311F">O</text></svg>',
+      ),
+    ).toBe(
+      '<svg><metadata>scholarkit-molecule:eNq</metadata><rect fill="none"/><text fill="#ff8e7c">O</text></svg>',
+    );
     expect(workInDark("not a picture")).toBeNull();
   });
 });

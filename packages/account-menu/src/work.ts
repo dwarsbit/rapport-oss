@@ -35,8 +35,9 @@ const ROOT = /<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/;
 /** Where Automata, Figure and Logic keep the work a picture was made from. */
 const WORK = /\sdata-(?:automata|figure|logic|part)=(?:"[^"]*"|'[^']*')/g;
 
-/** The formulas inside a plot made with Formula, and the table inside a chart. */
-const SHEET = /<metadata>(?:formula-sheet|scholarkit-chart):[^<]*<\/metadata>\n?/g;
+/** The formulas inside a plot made with Formula, the table inside a chart, and the drawing of a molecule. */
+const SHEET =
+  /<metadata>(?:formula-sheet|scholarkit-chart|scholarkit-molecule):[^<]*<\/metadata>\n?/g;
 
 /**
  * The picture alone, for readers of what is exported: without the work it was made from, which
@@ -55,16 +56,42 @@ const IN_DARK: Record<string, string> = {
   "#fbeaec": "#43262c",
 };
 
+/** The colors Molecule draws in, with those of its own dark mode (molecule.css). */
+const MOLECULE_IN_DARK: Record<string, string> = {
+  "#fff": "none",
+  "#ffffff": "none",
+  "#111111": "#ece9ee",
+  "#44403c": "#aaa3b0",
+  "#214fa8": "#b0cbfc",
+  "#c4311f": "#ff8e7c",
+  "#2b57c9": "#8fb0ff",
+  "#8f6a00": "#e3c04a",
+  "#b4530a": "#f0a35e",
+  "#1e7f3c": "#6fd08c",
+  "#8a3b1c": "#e7a184",
+  "#6d3a9c": "#c79bee",
+};
+
 /**
- * A picture made in Automata or Logic, in light lines and without its white paper; null for any
- * other. (Figure's have more colors, which `@scholarkit/diagrams` changes.)
+ * A picture made in Automata, Logic or Molecule, in light lines and without its white paper; null
+ * for any other. (Figure's have more colors, which `@scholarkit/diagrams` changes.)
  */
 export function workInDark(svg: string): string | null {
   const root = ROOT.exec(svg)?.[0];
-  if (!root || !/\sdata-(?:automata|logic)=/.test(root)) return null;
-  return svg.replace(
-    /\b(fill|stroke)="(#[\da-f]{6})"/g,
-    (whole, what: string, color: string) =>
-      IN_DARK[color] ? `${what}="${IN_DARK[color]}"` : whole,
+  if (!root) return null;
+  const colors = /\sdata-(?:automata|logic)=/.test(root)
+    ? IN_DARK
+    : svg.includes("<metadata>scholarkit-molecule:")
+      ? MOLECULE_IN_DARK
+      : null;
+  return (
+    colors &&
+    svg.replace(
+      /\b(fill|stroke)="(#[\da-f]{3,6})"/gi,
+      (whole, what: string, color: string) => {
+        const other = colors[color.toLowerCase()];
+        return other ? `${what}="${other}"` : whole;
+      },
+    )
   );
 }

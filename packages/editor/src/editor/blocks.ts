@@ -4,9 +4,9 @@ import { newSource, type TutorialKind } from "../tutorial/blocks";
 import { NEW_DIAGRAM } from "./diagrams";
 import { addTableCaption } from "./numbering";
 import {
+  AtSign,
   BookA,
   BookMarked,
-  AtSign,
   Captions,
   ChartColumn,
   ChevronRight,
@@ -16,8 +16,8 @@ import {
   Columns2,
   Database,
   FileText,
+  Hexagon,
   Image,
-  Paperclip,
   Info,
   Layers,
   List,
@@ -25,6 +25,7 @@ import {
   ListTree,
   Minus,
   Network,
+  Paperclip,
   PenLine,
   Play,
   Quote,
@@ -59,6 +60,12 @@ function requestDiagram(): boolean {
 /** Asks the open editor for a new chart, where the caret is. */
 function requestChart(): boolean {
   window.dispatchEvent(new CustomEvent("cursive:new-chart"));
+  return true;
+}
+
+/** Asks the open editor for a new molecule, where the caret is. */
+function requestMolecule(): boolean {
+  window.dispatchEvent(new CustomEvent("cursive:new-molecule"));
   return true;
 }
 
@@ -103,6 +110,8 @@ export interface BlockItem {
   needsDiagrams?: boolean;
   /** The block only works in an app with the dialog of Chart. */
   needsCharts?: boolean;
+  /** The block only works in an app with the dialog of Molecule. */
+  needsMolecules?: boolean;
   /** The block only works in an app with the dialogs of Automata and Logic. */
   needsWorks?: boolean;
   /** The block only works in an app that finds symbols. */
@@ -387,6 +396,18 @@ export const BLOCKS: BlockItem[] = [
     turnInto: false,
     needsCharts: true,
     run: (chain) => chain.command(requestChart),
+  },
+  {
+    id: "molecule",
+    title: t("Molecule"),
+    description: t("A chemical structure or a reaction"),
+    keywords: ["molecule", "chemistry", "structure", "reaction", "compound", "smiles"],
+    group: msg("Media"),
+    glyph: Hexagon,
+    opensField: true,
+    turnInto: false,
+    needsMolecules: true,
+    run: (chain) => chain.command(requestMolecule),
   },
   {
     id: "automata",

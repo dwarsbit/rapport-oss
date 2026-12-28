@@ -3434,6 +3434,46 @@ export type LookedUpPlace = z.infer<typeof lookedUpPlace>;
 export const placeLookupResponse = z.object({ places: z.array(lookedUpPlace) });
 export type PlaceLookupResponse = z.infer<typeof placeLookupResponse>;
 
+/** A molecule by its name, for Molecule: GET /api/lookup/molecule?name=…. */
+export const moleculeLookupQuery = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(300)
+    .regex(/^\P{Cc}+$/u),
+});
+export const moleculeLookupResponse = z.object({
+  /** Null when nobody knows the name. */
+  molecule: z.object({ smiles: z.string(), name: z.string() }).nullable(),
+});
+export type MoleculeLookupResponse = z.infer<typeof moleculeLookupResponse>;
+
+/**
+ * The names of a molecule: POST /api/lookup/molecule-names. It sends the structure to PubChem, so
+ * the apps only ask when someone clicks for it.
+ */
+export const moleculeNamesRequest = z.object({
+  smiles: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .regex(/^[!-~]+$/),
+});
+export const moleculeNamesResponse = z.object({
+  /** Null when PubChem doesn't have it. */
+  names: z
+    .object({
+      title: z.string().nullable(),
+      systematic: z.string().nullable(),
+      others: z.array(z.string()),
+      link: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type MoleculeNamesResponse = z.infer<typeof moleculeNamesResponse>;
+
 // ---------- The Binder Clipper ----------
 
 /**
@@ -5078,6 +5118,9 @@ export const quizMasterQuestion = z.discriminatedUnion("kind", [
   z.object({ ...quizQuestionBase, ...askedWorkedFields.test }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.solution }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.diagram }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.molecule }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.stereo }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.mechanism }),
 ]);
 export type QuizMasterQuestion = z.infer<typeof quizMasterQuestion>;
 
@@ -5309,6 +5352,9 @@ export const drillKinds = [
   "derivatives",
   "integrals",
   "matrices",
+  "products",
+  "stereocenters",
+  "mechanisms",
 ] as const;
 export const drillKind = z.enum(drillKinds);
 export type DrillKind = z.infer<typeof drillKind>;

@@ -45,6 +45,7 @@ const EXPECTED: Record<string, string> = {
   image: "paragraph",
   diagram: "paragraph",
   chart: "paragraph",
+  molecule: "paragraph",
   automata: "paragraph",
   logic: "paragraph",
   "finite-automaton": "paragraph",
