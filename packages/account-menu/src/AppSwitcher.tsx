@@ -178,17 +178,19 @@ export function AppIcon({ app }: { app: ListedApp }) {
   );
 }
 
-/** Scholarkit's icon: its four shapes on the off-white tile. */
+/** Scholarkit's icon: its four shapes on the off-white tile. The stylesheet has its dark version. */
 const ScholarkitIcon = () => (
   <svg viewBox="0 0 256 256" aria-hidden className="app-switcher-icon" data-kit="">
-    <rect width="256" height="256" rx="58" fill="#FAFAFA" />
-    <rect x="59" y="59" width="62" height="62" rx="7" fill="#623E64" />
-    <circle cx="166" cy="90" r="31" fill="#0F5B62" />
+    <rect data-part="tile" width="256" height="256" rx="58" fill="#FAFAFA" />
+    <rect data-part="plum" x="59" y="59" width="62" height="62" rx="7" fill="#623E64" />
+    <circle data-part="petrol" cx="166" cy="90" r="31" fill="#0F5B62" />
     <path
+      data-part="rust"
       d="M66 135 H114 a7 7 0 0 1 7 7 V190 a7 7 0 0 1 -7 7 A55 55 0 0 1 59 142 a7 7 0 0 1 7 -7 Z"
       fill="#9A4A1C"
     />
     <path
+      data-part="ochre"
       d="M135 166 a31 31 0 0 1 62 0 V190 a7 7 0 0 1 -7 7 H142 a7 7 0 0 1 -7 -7 Z"
       fill="#B5841C"
     />

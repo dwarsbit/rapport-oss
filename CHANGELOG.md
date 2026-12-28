@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 (unreleased)
+
+- **App list**: in dark mode, the Scholarkit icon in the list behind Rapport's icon has a dark tile and lighter colors, so its shapes are easier to see.
+
 ## 0.6.1 (2026-12-28)
 
 - **Dark mode**: main buttons have a thin border, as they have in light mode.

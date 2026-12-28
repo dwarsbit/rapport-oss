@@ -395,6 +395,22 @@
   border-radius: 23%;
   box-shadow: 0 0 0 1px var(--border);
 }
+/* In dark mode Scholarkit's icon has a dark tile, and its shapes the apps' lighter colors. */
+.dark .app-switcher-icon[data-kit] [data-part="tile"] {
+  fill: #090b0c;
+}
+.dark .app-switcher-icon[data-kit] [data-part="plum"] {
+  fill: #c59ac7;
+}
+.dark .app-switcher-icon[data-kit] [data-part="petrol"] {
+  fill: #75c0c4;
+}
+.dark .app-switcher-icon[data-kit] [data-part="rust"] {
+  fill: #e79e6b;
+}
+.dark .app-switcher-icon[data-kit] [data-part="ochre"] {
+  fill: #e6b55d;
+}
 .app-switcher-folder {
   width: 16px;
   height: 16px;
