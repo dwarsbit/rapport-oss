@@ -149,6 +149,7 @@ export const teacherQuestion = z.discriminatedUnion("kind", [
   z.object({ ...workedBase, ...workedFields.symbols }),
   z.object({ ...workedBase, ...workedFields.reading }),
   z.object({ ...workedBase, ...workedFields.chart }),
+  z.object({ ...workedBase, ...workedFields.test }),
   z.object({ ...workedBase, ...workedFields.solution }),
   z.object({ ...workedBase, ...workedFields.diagram }),
 ]);
@@ -299,6 +300,12 @@ export function answerProblem(question: TeacherQuestion): QuizProblem | null {
         : "no_answer";
     case "chart":
       return question.columns.length ? null : "no_answer";
+    case "test": {
+      const { first, second } = question.look;
+      return question.columns.length && first !== null && second !== null
+        ? null
+        : "no_answer";
+    }
     case "solution":
       return question.from.trim() ? null : "no_answer";
     case "diagram":
@@ -707,6 +714,7 @@ export const askedQuestion = z.discriminatedUnion("kind", [
   z.object({ ...askedBase, ...askedWorkedFields.symbols }),
   z.object({ ...askedBase, ...askedWorkedFields.reading }),
   z.object({ ...askedBase, ...askedWorkedFields.chart }),
+  z.object({ ...askedBase, ...askedWorkedFields.test }),
   z.object({ ...askedBase, ...askedWorkedFields.solution }),
   z.object({ ...askedBase, ...askedWorkedFields.diagram }),
 ]);

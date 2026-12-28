@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { PageTable, Workspace } from "../lib/workspace";
+import { paragraphOf } from "./chart-sentence";
 import { picturesOn } from "./media";
 import { pageTables, tableRows } from "./page-tables";
 
@@ -29,12 +30,15 @@ export async function chartUnder(
       if (next?.type.name === "tableCaption") at += next.nodeSize;
     }
   });
-  const [{ href, alt }] = picturesOn(active, [made]);
+  const [{ href, alt, sentence }] = picturesOn(active, [made]);
   editor
     .chain()
     .insertContentAt(
       at,
-      { type: "image", attrs: { src: href, alt, title: "" } },
+      [
+        { type: "image", attrs: { src: href, alt, title: "" } },
+        ...(sentence ? [paragraphOf(sentence)] : []),
+      ],
       { updateSelection: false },
     )
     .setNodeSelection(at)

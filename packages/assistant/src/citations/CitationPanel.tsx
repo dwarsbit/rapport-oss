@@ -6,7 +6,7 @@
  */
 
 import { formatDate, t, tn } from "@scholarkit/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon, AssistantMark } from "../icons";
 import {
   ReferenceTab,
@@ -76,11 +76,20 @@ export interface Rewording {
   kind: "quote" | "sentence";
 }
 
+type Tab = "citations" | "references" | "numbers";
+
 export interface CitationPanelProps {
   /** Names the project on this device: its results are kept under it. */
   project: string;
   /** The other half of the check: the works the draft refers to. */
   references: ReferenceTabProps;
+  /** The results of tests in the draft, where the app checks those. */
+  numbers?: {
+    count: number;
+    /** How many don't match. */
+    wrong: number;
+    tab: ReactNode;
+  };
   /** The citations to check: of the open page or file, or of the whole project. */
   cited: Cited[];
   /** Where they are, after the count: "on this page", "in chapter2.tex". */
@@ -702,7 +711,12 @@ const checkedAt = (at: number) =>
 export function CitationPanel(props: CitationPanelProps) {
   const { project, cited, model, check, draft } = props;
   const [kept, setKept] = useState<KeptCheck>(() => readKept(project));
-  const [tab, setTab] = useState<"citations" | "references">("citations");
+  const [tab, setTab] = useState<Tab>(() =>
+    // A text that only has results of tests opens on those.
+    props.numbers?.count && !cited.length && !props.references.rows.length
+      ? "numbers"
+      : "citations",
+  );
   const [fresh, setFresh] = useState(false);
   const [running, setRunning] = useState<{ done: number; total: number } | null>(null);
   const [filter, setFilter] = useState<Group>("look");
@@ -798,7 +812,7 @@ export function CitationPanel(props: CitationPanelProps) {
 
   const { onMarks, selected } = props;
   useEffect(() => {
-    if (tab === "references") return;
+    if (tab !== "citations") return;
     onMarks?.(
       view === "results"
         ? results.flatMap(({ cited: entry, result }) => {
@@ -872,17 +886,32 @@ export function CitationPanel(props: CitationPanelProps) {
       });
   };
 
-  const alerts = toLookAt(props.references.rows);
-  const tabs = [
-    { id: "citations", label: t("Citations"), count: cited.length },
-    { id: "references", label: t("References"), count: props.references.rows.length },
-  ] as const;
+  const { numbers } = props;
+  const tabs: { id: Tab; label: string; count: number; alerts: number }[] = [
+    { id: "citations", label: t("Citations"), count: cited.length, alerts: 0 },
+    {
+      id: "references",
+      label: t("References"),
+      count: props.references.rows.length,
+      alerts: toLookAt(props.references.rows),
+    },
+    ...(numbers
+      ? [
+          {
+            id: "numbers" as const,
+            label: t("Test results"),
+            count: numbers.count,
+            alerts: numbers.wrong,
+          },
+        ]
+      : []),
+  ];
   const again =
     tab === "references"
       ? check && props.references.rows.length
         ? () => void props.references.notices.renew().catch(() => {})
         : null
-      : view === "results" && !running
+      : tab === "citations" && view === "results" && !running
         ? () => {
             props.onSelect(null);
             setFresh(true);
@@ -916,7 +945,7 @@ export function CitationPanel(props: CitationPanelProps) {
         </button>
       </header>
       <div className="check-tabs" role="tablist" aria-label={t("What to check")}>
-        {tabs.map(({ id, label, count }) => (
+        {tabs.map(({ id, label, count, alerts }) => (
           <button
             key={id}
             type="button"
@@ -928,11 +957,7 @@ export function CitationPanel(props: CitationPanelProps) {
             }}
           >
             {label}
-            {id === "references" && alerts ? (
-              <b data-tone="bad">{alerts}</b>
-            ) : (
-              <b>{count}</b>
-            )}
+            {alerts ? <b data-tone="bad">{alerts}</b> : <b>{count}</b>}
           </button>
         ))}
       </div>
@@ -944,6 +969,14 @@ export function CitationPanel(props: CitationPanelProps) {
       <aside className="assistant-panel citation-panel" aria-label={t("Check")}>
         {head}
         <ReferenceTab {...props.references} onMarks={onMarks} />
+      </aside>
+    );
+
+  if (tab === "numbers" && numbers)
+    return (
+      <aside className="assistant-panel citation-panel" aria-label={t("Check")}>
+        {head}
+        {numbers.tab}
       </aside>
     );
 

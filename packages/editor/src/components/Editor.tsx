@@ -39,6 +39,7 @@ import {
   type RemoteCaret,
 } from "../editor/collab";
 import { CitationMarks } from "../editor/citation-marks";
+import { TextMarks } from "../editor/text-marks";
 import { Find, findTargetFor } from "../editor/find";
 import { NEW_DIAGRAM, newDiagram } from "../editor/diagrams";
 import {
@@ -359,6 +360,7 @@ export function Editor({
     FileDrop.configure(dropper.options),
     Find,
     CitationMarks,
+    TextMarks,
     RemoteCarets,
     Writing.configure(writer.options),
     WideTables,

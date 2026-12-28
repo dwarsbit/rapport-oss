@@ -22,7 +22,7 @@ import { useEditorState } from "@tiptap/react";
 import { newTargetId, numberingOf } from "../editor/numbering";
 import { useFile, useWorkspace } from "../lib/workspace";
 import { cn } from "../lib/cn";
-import { TableChanged } from "./TableChanged";
+import { ChartNotes, useSentence } from "./ChartNotes";
 import { PageLinkView } from "./PageLinks";
 import { isDiagramPath, useDiagramPicture } from "@scholarkit/diagrams";
 import { t } from "@scholarkit/i18n";
@@ -108,13 +108,17 @@ export function ImageView({
     charts && editor.isEditable && file.path && file.url && isChartPath(file.path)
       ? file.path
       : null;
+  const sentence = useSentence(editor, getPos);
   /** What this app opens again itself, and who has it open now. */
   const own = diagram
     ? { edit: () => diagrams!.edit(diagram), by: diagrams!.editing(diagram) }
     : plot
       ? { edit: () => formula!.edit(plot), by: formula!.editing(plot) }
       : chart
-        ? { edit: () => charts!.edit(chart), by: charts!.editing(chart) }
+        ? {
+            edit: () => void charts!.edit(chart).then(sentence.follow),
+            by: charts!.editing(chart),
+          }
         : made
           ? { edit: () => void change(), by: works!.editing(made) }
           : null;
@@ -203,7 +207,7 @@ export function ImageView({
           )}
         </div>
       )}
-      {chart && <TableChanged editor={editor} path={chart} />}
+      {chart && <ChartNotes editor={editor} path={chart} sentence={sentence} />}
       {label && !(editor.isEditable && selected) && (
         <figcaption className="figure-caption">
           <span className="figure-number">{label}.</span> {alt}

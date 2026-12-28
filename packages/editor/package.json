@@ -56,6 +56,7 @@
     "./editor/page-link": "./src/editor/page-link.ts",
     "./editor/sample": "./src/editor/sample.ts",
     "./editor/slash": "./src/editor/slash.ts",
+    "./editor/text-marks": "./src/editor/text-marks.ts",
     "./editor/toggle": "./src/editor/toggle.ts",
     "./lib/account": "./src/lib/account.ts",
     "./lib/activation": "./src/lib/activation.ts",

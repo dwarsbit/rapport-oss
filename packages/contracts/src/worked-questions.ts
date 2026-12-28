@@ -1,9 +1,10 @@
 // Questions a student answers with work an engine can check: an automaton, an expression, a truth
-// table, a proof, a counterexample, a sentence in symbols, a chart that they read or make, a worked
-// solution or a diagram to draw. A teacher's quiz, Practice's quiz master and the drills all ask
-// them. The answer to one is checked by code (apps/api/src/checking), with the engines of Automata,
-// Logic, Chart and Formula, never by the model. What comes back is evidence: a word the automaton
-// gets wrong, a line that doesn't follow, an arrow that points the wrong way.
+// table, a proof, a counterexample, a sentence in symbols, a chart that they read or make, a
+// worked solution, a diagram to draw, or the test that answers a question about a table. A
+// teacher's quiz, Practice's quiz master and the drills all ask them. The answer to one is
+// checked by code (apps/api/src/checking), with the engines of Automata, Logic, Chart and
+// Formula, never by the model. What comes back is evidence: a word the automaton gets wrong, a
+// line that doesn't follow, an arrow that points the wrong way.
 
 import { z } from "zod";
 import { itemId, words } from "./primer-text.js";
@@ -32,6 +33,7 @@ export const workedKinds = [
   "symbols",
   "reading",
   "chart",
+  "test",
   "solution",
   "diagram",
 ] as const;
@@ -232,6 +234,27 @@ export type ReadingAsk = z.infer<typeof readingAsk>;
 export const readingWhat = z.enum(["value", "median", "q1", "q3", "spread"]);
 export type ReadingWhat = z.infer<typeof readingWhat>;
 
+/**
+ * What a test asks of a table: whether a number differs between groups or between two moments, or
+ * whether two numbers or two columns with names go together.
+ */
+export const testSort = z.enum(["groups", "moments", "numbers", "categories"]);
+export type TestSort = z.infer<typeof testSort>;
+
+/** A test, set up for a table. Columns are named by their place. */
+export const testLook = z.object({
+  sort: testSort.default("groups"),
+  /** The number to compare, the first moment, or one of two. */
+  first: columnAt,
+  /** The groups, the second moment, or the other one. */
+  second: columnAt,
+  /** Whether the same people or things were measured each time. Two that go together have no say in it. */
+  same: z.boolean().default(false),
+  /** By the order of the values, for which one extreme value matters less. */
+  ranks: z.boolean().default(false),
+});
+export type TestLook = z.infer<typeof testLook>;
+
 const chartFields = {
   columns: chartTable.default([]),
   look: chartLook.default(chartLook.parse({})),
@@ -303,6 +326,13 @@ export const workedFields = {
     kind: z.literal("chart"),
     ...chartFields,
     /** Whether the student is told in words what to show: a drill has no text of its own. */
+    told: z.boolean().default(false),
+  },
+  test: {
+    kind: z.literal("test"),
+    columns: chartTable.default([]),
+    look: testLook.default(testLook.parse({})),
+    /** As with a chart: for a drill. */
     told: z.boolean().default(false),
   },
   solution: solutionFields,
@@ -399,6 +429,19 @@ export const askedWorkedFields = {
       })
       .nullable(),
   },
+  test: {
+    kind: z.literal("test"),
+    columns: chartTable,
+    /** What to find out, in the columns' names, for a question without words of its own. */
+    task: z
+      .object({
+        sort: testSort,
+        first: z.string(),
+        second: z.string(),
+        ranks: z.boolean(),
+      })
+      .nullable(),
+  },
   solution: askedSolutionFields,
   diagram: askedDiagramFields,
 } as const;
@@ -432,6 +475,7 @@ export const workedAnswers = [
     name: words(140).nullable().default(null),
   }),
   z.object({ kind: z.literal("chart"), look: chartLook }),
+  z.object({ kind: z.literal("test"), look: testLook }),
   solutionAnswer,
   diagramAnswer,
 ] as const;
@@ -466,6 +510,7 @@ export const workedKeys = [
     tolerance: z.number(),
   }),
   z.object({ kind: z.literal("chart"), look: chartLook }),
+  z.object({ kind: z.literal("test"), look: testLook }),
   solutionKey,
   diagramKey,
 ] as const;
@@ -536,6 +581,17 @@ export const evidence = z.discriminatedUnion("is", [
       }),
     ),
   }),
+  /** The same for a test. */
+  z.object({
+    is: z.literal("test"),
+    points: z.array(
+      z.object({
+        what: z.enum(["sort", "columns", "same", "ranks"]),
+        right: z.boolean(),
+        given: z.string(),
+      }),
+    ),
+  }),
   solutionEvidence,
   diagramEvidence,
   /** It took too long to tell. Never counted as wrong. */
@@ -572,6 +628,8 @@ export const workedProblem = z.enum([
   "letters_differ",
   /** Nothing can be drawn of the table. */
   "no_chart",
+  /** The table can't answer it: too few rows, or a column that doesn't fit. */
+  "no_test",
   /** The group to read isn't in the chart. */
   "not_in_chart",
   /** Two groups are too close to tell which has the most. */

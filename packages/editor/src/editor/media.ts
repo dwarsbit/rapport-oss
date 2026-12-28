@@ -2,6 +2,8 @@ import { Extension, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { relativeHref } from "../lib/links";
 import { parentOf } from "../lib/paths";
+import type { MadePicture, Sentence } from "../lib/workspace";
+import { paragraphOf } from "./chart-sentence";
 
 /**
  * Images and attached files. Both are Markdown's own: an image is
@@ -238,18 +240,21 @@ export interface AddedFile {
   image: boolean;
   /** What an image shows, when that is known. */
   alt?: string;
+  /** What a chart's test found, for the text under it. */
+  sentence?: Sentence | null;
 }
 
 /** Pictures that a dialog saved in the project, as the page `active` points to them. */
 export const picturesOn = (
   active: string | null,
-  made: readonly { path: string; name: string }[],
+  made: readonly MadePicture[],
 ): AddedFile[] =>
-  made.map(({ path, name }) => ({
+  made.map(({ path, name, sentence }) => ({
     href: relativeHref(active ? parentOf(active) : "", path),
     name,
     image: true,
     alt: name,
+    sentence,
   }));
 
 /**
@@ -277,10 +282,13 @@ export function insertFiles(editor: Editor, files: AddedFile[], pos?: number): v
     cursor += content.length;
   }
   const blocks = [
-    ...images.map((file) => ({
-      type: "image",
-      attrs: { src: file.href, alt: file.alt ?? "", title: "" },
-    })),
+    ...images.flatMap((file) => [
+      {
+        type: "image",
+        attrs: { src: file.href, alt: file.alt ?? "", title: "" },
+      },
+      ...(file.sentence ? [paragraphOf(file.sentence)] : []),
+    ]),
     ...(inText
       ? []
       : others.map((file) => ({

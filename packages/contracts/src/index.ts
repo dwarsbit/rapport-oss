@@ -4149,8 +4149,8 @@ export const assistantToolSpec = z.object({
 });
 export type AssistantToolSpec = z.infer<typeof assistantToolSpec>;
 
-/** The apps that ask the assistant themselves. Figure has no projects of its own. */
-export const askingApp = z.enum([...scholarkitApp.options, "figure"]);
+/** The apps that ask the assistant themselves. Figure and Chart have no projects of their own. */
+export const askingApp = z.enum([...scholarkitApp.options, "figure", "chart"]);
 /** Which app the model's tokens are counted for: one that asks, or Primer's Practice. */
 export const assistantApp = z.enum([...askingApp.options, "primer"]);
 export type AssistantApp = z.infer<typeof assistantApp>;
@@ -5046,6 +5046,7 @@ export const quizMasterQuestion = z.discriminatedUnion("kind", [
   z.object({ ...quizQuestionBase, ...askedWorkedFields.symbols }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.reading }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.chart }),
+  z.object({ ...quizQuestionBase, ...askedWorkedFields.test }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.solution }),
   z.object({ ...quizQuestionBase, ...askedWorkedFields.diagram }),
 ]);
@@ -5273,6 +5274,7 @@ export const drillKinds = [
   "words",
   "reading",
   "charting",
+  "testing",
   "equations",
   "systems",
   "derivatives",

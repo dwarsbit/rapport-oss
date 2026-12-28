@@ -300,12 +300,13 @@ describe("Editor", () => {
   });
 
   it("makes a chart of a table under it, and says when that table changed since", async () => {
-    const update = vi.fn(() => Promise.resolve());
+    const update = vi.fn(() => Promise.resolve(null));
+    const keep = vi.fn(() => Promise.resolve());
     const charts = {
       create: vi.fn(() => Promise.resolve({ path: CHART, name: "Yield" })),
-      edit: vi.fn(),
+      edit: vi.fn(() => Promise.resolve(null)),
       editing: () => null,
-      changed: vi.fn(() => Promise.resolve({ update, keep: update })),
+      changed: vi.fn(() => Promise.resolve({ tested: false, update, keep })),
     } satisfies ChartHost;
     const { editor, onChange, container } = mount(
       "| Day | Yield |\n| --- | --- |\n| 1 | 2.1 |\n| 2 | 3.4 |\n\nThe end",
@@ -336,6 +337,81 @@ describe("Editor", () => {
     );
     expect(update).toHaveBeenCalledOnce();
     expect(container.querySelector(".chart-changed")).toBeNull();
+  });
+
+  describe("with a test in a chart", () => {
+    const said = (t: string, p: string) => [
+      { text: "A* was higher than [B], ", italic: false },
+      { text: "t", italic: true },
+      { text: `(56.0)\u00a0=\u00a0${t}, `, italic: false },
+      { text: "p", italic: true },
+      { text: `\u00a0<\u00a0${p}, 95% CI [0.56, 3.91].`, italic: false },
+    ];
+    const [old, now] = [said("2.67", ".05"), said("3.10", ".01")];
+    const start = async (words = (markdown: string) => markdown) => {
+      const charts = {
+        create: () => Promise.resolve({ path: CHART, name: "Yield", sentence: old }),
+        edit: vi.fn<ChartHost["edit"]>(() =>
+          Promise.resolve({ before: old, after: now }),
+        ),
+        editing: () => null,
+        changed: () => Promise.resolve(null),
+      } satisfies ChartHost;
+      const around = (page: ReactNode) => <Project charts={charts}>{page}</Project>;
+      const first = mount(
+        "| A | B |\n| --- | --- |\n| 1 | 2 |",
+        undefined,
+        false,
+        around,
+      );
+      await act(() => chartUnder(first.editor, { charts, active: "Plan.md" }, 0));
+      const { markdown } = first.onChange.mock.lastCall![0] as { markdown: string };
+      act(() => root!.unmount());
+      // The page as it opens again later.
+      const { onChange, container } = mount(words(markdown), undefined, false, around);
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+      const press = (name: string) =>
+        act(async () =>
+          [...container.querySelectorAll("button")]
+            .find((one) => one.textContent === name)!
+            .click(),
+        );
+      const page = () =>
+        (onChange.mock.lastCall as [{ markdown: string }] | undefined)?.[0].markdown;
+      return { markdown, press, page, container, charts };
+    };
+
+    it("puts what it found under the chart, and keeps it up to date", async () => {
+      const { markdown, press, page, container } = await start();
+      expect(markdown).toMatch(/\.svg\)\n\nA.+ \*t\*\(56\.0\)\s=\s2\.67, \*p\*/);
+      await press("Edit chart");
+      expect(page()).toBe(markdown.replace("2.67", "3.10").replace(".05", ".01"));
+      expect(container.querySelector(".chart-changed")).toBeNull();
+    });
+
+    it("leaves a sentence that someone wrote in other words, and says so", async () => {
+      const { press, page, container } = await start((markdown) =>
+        markdown.replace("was higher", "did better"),
+      );
+      await press("Edit chart");
+      expect(page()).toBeUndefined();
+      expect(container.querySelector(".chart-changed")!.textContent).toContain(
+        "gives other numbers now",
+      );
+      await press("Add the new sentence");
+      expect(page()).toContain("did better");
+      expect(page()).toContain("3.10");
+      expect(container.querySelector(".chart-changed")).toBeNull();
+    });
+
+    it("says when the test is gone and its sentence isn't", async () => {
+      const { press, container, charts } = await start();
+      charts.edit.mockResolvedValue({ before: old, after: null });
+      await press("Edit chart");
+      expect(container.querySelector(".chart-changed")!.textContent).toContain(
+        "has no test anymore",
+      );
+    });
   });
 
   describe("with a finder for symbols", () => {

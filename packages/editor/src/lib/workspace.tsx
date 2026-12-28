@@ -75,7 +75,12 @@ export interface ArgumentHost {
 export interface MadePicture {
   path: string;
   name: string;
+  /** What the test of a chart found, which goes under it. */
+  sentence?: Sentence | null;
 }
+
+/** A sentence for a page, with the letters that go in italics apart. */
+export type Sentence = ReadonlyArray<{ text: string; italic: boolean }>;
 
 /**
  * How an app draws diagrams: pictures in the project that open again in the diagram editor.
@@ -136,17 +141,25 @@ export interface ChartHost {
     table?: PageTable;
     tables?: PageTable[];
   }): Promise<MadePicture | null>;
-  /** Opens the chart at `path` in the dialog. */
-  edit(path: string): void;
+  /** Opens the chart at `path` in the dialog. Null when nothing was kept. */
+  edit(path: string): Promise<ChartEdit | null>;
   /** The first name of someone else who has the chart open in the dialog now. */
   editing(path: string): string | null;
   /** What to do about a chart whose table in the page changed since; null when it didn't. */
   changed(path: string, tables: PageTable[]): Promise<TableChange | null>;
 }
 
+/** What the test of a chart found before a change, and after it. Null without a test. */
+export interface ChartEdit {
+  before: Sentence | null;
+  after: Sentence | null;
+}
+
 export interface TableChange {
-  /** Draws the chart again from the table as it is now. */
-  update(): Promise<void>;
+  /** Whether the chart has a test, which is out of date too. */
+  tested: boolean;
+  /** Draws the chart again from the table as it is now. Null when that failed. */
+  update(): Promise<ChartEdit | null>;
   /** Leaves the chart as it is, and doesn't ask again for this change. */
   keep(): Promise<void>;
 }

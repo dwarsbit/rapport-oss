@@ -94,8 +94,8 @@ export function errorFromServer(
   );
 }
 
-/** Figure has no settings for a key of your own or a local model. */
-const onlyOurs = (app: AssistantApp) => app === "figure";
+/** The small apps have no settings for a key of your own or a local model. */
+const onlyOurs = (app: AssistantApp) => app === "figure" || app === "chart";
 
 async function errorOf(res: Response, app: AssistantApp): Promise<AssistantError> {
   let code = "";
