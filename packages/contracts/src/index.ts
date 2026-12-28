@@ -4661,6 +4661,21 @@ export const waypointDocumentRequest = z.object({
     .default({ course: "", due: "", length: "", weight: "", handIn: "", notes: "" }),
   /** The course's binder: Polemic gets its works as the bibliography. */
   binder: z.string().min(1).max(64).optional(),
+  /** A thesis's chapters: each gets a page in Cursive, or a file `main.tex` puts in in Polemic. */
+  chapters: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(200),
+        length: z.string().max(200).default(""),
+      }),
+    )
+    .max(60)
+    .default([]),
+  /**
+   * The project the thesis's other chapters are in: these are added to it. A new project is made
+   * when it's gone, is another app's or can't be written to here.
+   */
+  project: z.string().min(1).max(64).optional(),
 });
 export type WaypointDocumentRequest = z.input<typeof waypointDocumentRequest>;
 
@@ -4668,12 +4683,16 @@ export const waypointDocumentResponse = z.object({
   project: z.object({ id: z.string(), name: z.string(), app: writingApp }),
   /** How many works of the binder went into the bibliography. */
   references: z.number().int().nonnegative(),
+  /** Each chapter's file, in the order they were sent. */
+  chapters: z.array(z.object({ id: z.string(), path: z.string() })).optional(),
 });
 export type WaypointDocumentResponse = z.infer<typeof waypointDocumentResponse>;
 
 /** POST /api/projects/progress: how far linked documents are, as Waypoint shows them on deadlines. */
 export const projectsProgressRequest = z.object({
   projects: z.array(z.string().min(1).max(64)).min(1).max(50),
+  /** Also the words of each file, for a thesis's chapters. */
+  files: z.boolean().default(false),
 });
 export type ProjectsProgressRequest = z.infer<typeof projectsProgressRequest>;
 
@@ -4692,6 +4711,16 @@ export const projectsProgressResponse = z.object({
         words: z.number().int().nonnegative(),
         /** ISO time. */
         edited: z.string(),
+        /** The files that have words, when they were asked for: pages, or `.tex` files. */
+        files: z
+          .array(
+            z.object({
+              id: z.string(),
+              path: z.string(),
+              words: z.number().int().nonnegative(),
+            }),
+          )
+          .optional(),
       }),
       z.object({ id: z.string(), state: z.literal("missing") }),
     ]),
