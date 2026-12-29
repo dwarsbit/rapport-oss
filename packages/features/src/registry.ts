@@ -31,6 +31,12 @@ const FEATURES = {
     about: "Cursive sites that need a password, or a place on a list of people",
     app: "cursive",
   },
+  "nested-sites": {
+    name: "Sites below a site",
+    about:
+      "A Cursive site as a landing page or front page, with other sites below it, and the overview of sites in the account",
+    app: "cursive",
+  },
   "worked-questions": {
     name: "New kinds of questions",
     about:

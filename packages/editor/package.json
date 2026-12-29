@@ -82,6 +82,7 @@
     "./lib/safe-href": "./src/lib/safe-href.ts",
     "./lib/project-doc": "./src/lib/project-doc.ts",
     "./lib/page-entries": "./src/lib/page-entries.ts",
+    "./lib/sites-block": "./src/lib/sites-block.ts",
     "./lib/search": "./src/lib/search.ts",
     "./lib/sync": "./src/lib/sync.ts",
     "./lib/sync-setting": "./src/lib/sync-setting.ts",

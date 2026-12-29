@@ -10,9 +10,11 @@ import { chartUnder } from "../editor/make-chart";
 import { TEXT_WIDTH } from "../editor/wide";
 import { cn } from "../lib/cn";
 import { readDatabaseBlock, writeDatabaseBlock } from "../lib/database";
+import { readSitesBlock, writeSitesBlock } from "../lib/sites-block";
 import { useWorkspace } from "../lib/workspace";
 import { ArgumentMap, argumentMapWidth } from "./ArgumentMap";
 import { DatabaseBlock } from "./DatabaseBlock";
+import { SitesBlock } from "./SitesBlock";
 import { Select } from "./Select";
 import { t } from "@scholarkit/i18n";
 
@@ -61,15 +63,15 @@ const LANGUAGES = lowlight
   .map((id) => ({ id, name: LANGUAGE_NAMES[id] ?? id }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** Events inside a database block or an argument map are the block's own, not the editor's. */
+/** Events inside a database, an argument map or a list of sites are the block's own, not the editor's. */
 export const inDatabaseBlock = (target: EventTarget | null) =>
   target instanceof Element &&
-  target.closest(".database-block, .argument-block") !== null;
+  target.closest(".database-block, .argument-block, .sites-block") !== null;
 
 /**
  * A code block with its language and a Copy button above the code. A
  * block in the language `database` shows the database it names, in an
- * app that has databases.
+ * app that has databases, and `sites` the sites below this one.
  */
 export function CodeBlockView({
   node,
@@ -79,7 +81,7 @@ export function CodeBlockView({
 }: ReactNodeViewProps) {
   const [copied, setCopied] = useState(false);
   const workspace = useWorkspace();
-  const { databases, arguments: argumentHost, charts } = workspace;
+  const { databases, arguments: argumentHost, charts, sites } = workspace;
   const raw = (node.attrs.language as string | null) ?? "";
 
   /** Puts new text in the block, as one change the editor can undo. */
@@ -140,6 +142,25 @@ export function CodeBlockView({
       </NodeViewWrapper>
     );
   }
+  if (raw === "sites" && sites)
+    return (
+      <NodeViewWrapper className="sites-block">
+        <div contentEditable={false}>
+          <SitesBlock
+            block={readSitesBlock(node.textContent)}
+            onChange={
+              editor.isEditable
+                ? (next) => replaceText(writeSitesBlock(next))
+                : undefined
+            }
+          />
+        </div>
+        <pre hidden>
+          <NodeViewContent<"code"> as="code" />
+        </pre>
+      </NodeViewWrapper>
+    );
+
   // A language from a file that the list doesn't know stays as written.
   const language = lowlight.registered(raw)
     ? (LANGUAGES.find((l) => l.id === raw)?.id ?? raw)

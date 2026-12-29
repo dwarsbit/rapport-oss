@@ -63,6 +63,7 @@ const EXPECTED: Record<string, string> = {
   "table-caption": "tableCaption",
   code: "codeBlock",
   database: "codeBlock",
+  sites: "codeBlock",
   argument: "codeBlock",
   equation: "blockMath",
   symbol: "paragraph",

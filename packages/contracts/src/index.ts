@@ -5,6 +5,7 @@ import {
   teacherQuestionKind,
   teacherQuestionKinds,
 } from "./primer-quizzes.js";
+import { siteAccessKind } from "./site-access.js";
 import { siteAddress, sitePagePath } from "./site-address.js";
 import {
   askedWorkedFields,
@@ -1329,8 +1330,31 @@ export const siteInfo = z.object({
   noindex: z.boolean().optional(),
   /** Whether readers need a password or a place on a list. An older server leaves it out. */
   closed: z.boolean().optional(),
+  /** The project whose site this one is below; null on the owner's sites page. */
+  parent: z.string().nullable().optional(),
 });
 export type SiteInfo = z.infer<typeof siteInfo>;
+
+/** A site of the owner's that another one can be put below. */
+export const siteAbove = z.object({
+  projectId: z.string(),
+  title: z.string(),
+  url: z.url(),
+  /** What its own pages' addresses start with: a site below it takes such an address over. */
+  paths: z.array(z.string()),
+});
+export type SiteAbove = z.infer<typeof siteAbove>;
+
+/** Where a project's site stands, or can stand, among the owner's other sites. */
+export const siteNesting = z.object({
+  /** The sites it can be put below: none when it has sites below it, or is the front page. */
+  above: z.array(siteAbove),
+  /** How many sites are below this one. */
+  below: z.number().int().nonnegative(),
+  /** Whether the owner's sites page shows this site in place of the list we make. */
+  front: z.boolean(),
+});
+export type SiteNesting = z.infer<typeof siteNesting>;
 
 /**
  * GET /api/projects/:id/site (any role): the published site, or null; a free name made from the
@@ -1353,6 +1377,8 @@ export const siteResponse = z.object({
   themes: z.array(siteTheme).optional(),
   /** How many of the owner's other sites are pinned on their sites page, of MAX_PINNED_SITES. */
   pinned: z.number().int().nonnegative().optional(),
+  /** Left out for someone who can't put sites below other sites yet, and by an older server. */
+  nesting: siteNesting.optional(),
 });
 export type SiteResponse = z.infer<typeof siteResponse>;
 
@@ -1380,6 +1406,12 @@ export const publishSiteRequest = z.object({
    * what it has, or can be found the first time.
    */
   noindex: z.boolean().optional(),
+  /**
+   * The project whose site this one goes below, or null for right below the sites page. Without it
+   * the site stays where it is. 409 "parent_unavailable" when that site can't have sites below it,
+   * or this one has some itself.
+   */
+  parent: z.string().max(100).nullable().optional(),
 });
 export type PublishSiteRequest = z.infer<typeof publishSiteRequest>;
 
@@ -1532,6 +1564,8 @@ export const sitesProfile = z.object({
   /** A few lines of Markdown: bold, italics and links. */
   about: z.string().trim().max(400).optional(),
   links: z.array(profileLink).max(MAX_PROFILE_LINKS).optional(),
+  /** Asks search engines to leave out the list we make. A request without it keeps what is set. */
+  noindex: z.boolean().optional(),
 });
 export type SitesProfile = z.infer<typeof sitesProfile>;
 
@@ -1557,6 +1591,80 @@ export const sitesPageResponse = z.object({
   pageUrl: z.url().nullable(),
 });
 export type SitesPageResponse = z.infer<typeof sitesPageResponse>;
+
+/** The sites below a project's site, for a ```sites block in the editor. */
+export const sitesBelowResponse = z.object({
+  sites: z.array(
+    z.object({
+      /** Its name in the address: how the block names it. */
+      slug: z.string(),
+      title: z.string(),
+      url: z.string(),
+      closed: z.boolean(),
+      /** What its home page starts with; empty for a closed site. */
+      description: z.string(),
+      logo: z.string().nullable(),
+      accent: z.string().nullable(),
+      onAccent: z.string().nullable(),
+    }),
+  ),
+});
+export type SitesBelowResponse = z.infer<typeof sitesBelowResponse>;
+
+/** A site in the overview of an account's sites. */
+export const siteOverviewItem = z.object({
+  projectId: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  url: z.url(),
+  /** The project whose site it is below; null right below the sites page. */
+  parent: z.string().nullable(),
+  /** Whether the sites page shows this site in place of the list we make. */
+  front: z.boolean(),
+  /** Whether the site has a live domain of its own. */
+  ownDomain: z.boolean(),
+  access: siteAccessKind,
+  /** How many lines its list of people has; only for access "list". */
+  readers: z.number().int().nonnegative(),
+  /** What the owner chose; a closed site is left out of search engines either way. */
+  noindex: z.boolean(),
+  publishedAt: z.iso.datetime(),
+  /** The site's own color as #rrggbb, or null. */
+  accent: z.string().nullable(),
+  /** What its own pages' addresses start with: a site below it takes such an address over. */
+  paths: z.array(z.string()),
+});
+export type SiteOverviewItem = z.infer<typeof siteOverviewItem>;
+
+/** GET /api/account/sites: every site of the account by where it stands. 404 while it is hidden. */
+export const sitesOverviewResponse = z.object({
+  sites: z.array(siteOverviewItem),
+  /** The sites page's address: its domain, or <SITES_URL>/@<username>. Null without a username. */
+  pageUrl: z.url().nullable(),
+  /** Whether search engines are asked to leave out the list we make. */
+  noindex: z.boolean(),
+});
+export type SitesOverviewResponse = z.infer<typeof sitesOverviewResponse>;
+
+/**
+ * PATCH /api/account/sites/:projectId: moves a site, or changes whether it is indexed, without
+ * publishing it again. 409 "parent_unavailable" as for publishing. Answers with the overview.
+ */
+export const siteMoveRequest = z.object({
+  parent: z.string().max(100).nullable().optional(),
+  noindex: z.boolean().optional(),
+});
+export type SiteMoveRequest = z.infer<typeof siteMoveRequest>;
+
+/**
+ * PUT /api/account/sites: the front page of the sites page, null for the list we make, and
+ * whether that list is indexed. 409 "front_unavailable" for a site that can't be it.
+ */
+export const sitesFrontRequest = z.object({
+  front: z.string().max(100).nullable().optional(),
+  noindex: z.boolean().optional(),
+});
+export type SitesFrontRequest = z.infer<typeof sitesFrontRequest>;
 
 /**
  * PUT /api/account/sites-page: the profile, and each site's place, pinned ones in their order.

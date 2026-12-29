@@ -260,6 +260,7 @@ export function Editor({
   const hasCharts = Boolean(workspace.charts);
   const hasMolecules = Boolean(workspace.molecules);
   const hasSymbols = Boolean(workspace.symbols);
+  const hasSites = Boolean(workspace.sites?.offered);
   useEffect(
     () =>
       controller.setOffers(
@@ -271,6 +272,7 @@ export function Editor({
           (!item.needsCharts || hasCharts) &&
           (!item.needsMolecules || hasMolecules) &&
           (!item.needsSymbols || hasSymbols) &&
+          (!item.needsSites || hasSites) &&
           (!item.needsSlide || onSlide) &&
           (!offers || offers(item)),
       ),
@@ -283,6 +285,7 @@ export function Editor({
       hasCharts,
       hasMolecules,
       hasSymbols,
+      hasSites,
       onSlide,
       offers,
     ],

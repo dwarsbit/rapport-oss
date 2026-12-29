@@ -9,6 +9,7 @@ import { linkIndex, resolveRelative, type LinkIndex } from "./links";
 import { parentOf } from "./paths";
 import type { CellValue, DatabaseSettings, Entry, Field, FillValue } from "./database";
 import type { NewEntry } from "./database-binder";
+import type { SiteBelow } from "./sites-block";
 import type { WritingChecks } from "@scholarkit/writing";
 import type { WorkRequest } from "../editor/blocks";
 
@@ -204,6 +205,19 @@ export interface WorkHost {
 }
 
 /**
+ * How an app knows the published sites below the project's own, for a landing page's Sites block.
+ * Apps without published sites leave it out, and the block shows as code.
+ */
+export interface SitesHost {
+  /** Reads them. Keep it the same function: a new one reads them again. */
+  load(): Promise<SiteBelow[]>;
+  /** What was read last, or null: for what can't wait, such as printing. */
+  last(): SiteBelow[] | null;
+  /** Whether the / menu has the block. */
+  offered: boolean;
+}
+
+/**
  * What a page's blocks need from the project around it: the other
  * pages, to link to and open, and the project's files, to show.
  */
@@ -234,6 +248,7 @@ export interface Workspace {
   formula?: FormulaHost;
   charts?: ChartHost;
   molecules?: MoleculeHost;
+  sites?: SitesHost;
   /** Keep it the same object: a new one starts the search over. */
   symbols?: SymbolHost;
   works?: WorkHost;

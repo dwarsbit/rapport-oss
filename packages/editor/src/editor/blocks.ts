@@ -21,6 +21,7 @@ import {
   Image,
   Info,
   Layers,
+  LayoutGrid,
   List,
   ListOrdered,
   ListTree,
@@ -117,6 +118,8 @@ export interface BlockItem {
   needsWorks?: boolean;
   /** The block only works on a slide. */
   needsSlide?: boolean;
+  /** Only where the app publishes sites that can have others below them. */
+  needsSites?: boolean;
   /** The block only works in an app that finds symbols. */
   needsSymbols?: boolean;
   /** The slash menu shows it only once someone types for it. */
@@ -514,6 +517,19 @@ export const BLOCKS: BlockItem[] = [
     needsDatabases: true,
     run: (chain) =>
       chain.insertContent({ type: "codeBlock", attrs: { language: "database" } }),
+  },
+  {
+    id: "sites",
+    title: t("Sites"),
+    description: t("The sites below this one, as cards or a list"),
+    keywords: ["courses", "landing", "cards", "links", "overview"],
+    group: msg("More blocks"),
+    glyph: LayoutGrid,
+    opensField: true,
+    turnInto: false,
+    needsSites: true,
+    run: (chain) =>
+      chain.insertContent({ type: "codeBlock", attrs: { language: "sites" } }),
   },
   {
     id: "argument",
