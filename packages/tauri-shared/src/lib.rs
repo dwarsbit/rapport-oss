@@ -26,10 +26,7 @@ use std::sync::OnceLock;
 pub mod account;
 pub mod crash;
 pub mod links;
-#[cfg(all(
-    feature = "notify",
-    not(any(target_os = "android", target_os = "ios"))
-))]
+#[cfg(all(feature = "notify", not(any(target_os = "android", target_os = "ios"))))]
 pub mod notify;
 #[cfg(feature = "push")]
 pub mod push;
