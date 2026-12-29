@@ -6,6 +6,7 @@ import { PRIMARY_BUTTON } from "./Dialog";
 export function ConfirmDialog({
   title,
   body,
+  children,
   confirmLabel,
   cancelLabel,
   onConfirm,
@@ -14,6 +15,8 @@ export function ConfirmDialog({
 }: {
   title: string;
   body: string;
+  /** What else to know before the answer, under the question. */
+  children?: React.ReactNode;
   confirmLabel: string;
   /** The no, when it does something too, such as "Add as a new item". Cancel otherwise. */
   cancelLabel?: string;
@@ -46,6 +49,7 @@ export function ConfirmDialog({
           {title}
         </h2>
         <p className="mt-1.5 text-[13px] text-muted-foreground">{body}</p>
+        {children}
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"

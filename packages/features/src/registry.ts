@@ -37,6 +37,11 @@ const FEATURES = {
       "Proofs, automata, worked solutions, charts, molecules and diagrams in Primer, and drills",
     app: "primer",
   },
+  "linked-sources": {
+    name: "Sources from other binders",
+    about: "Sources in several binders that stay in step, and From in Binder's lists",
+    app: "binder",
+  },
 } as const satisfies Record<string, FeatureEntry>;
 
 interface FeatureEntry {
@@ -49,7 +54,8 @@ interface FeatureEntry {
   needs?: string;
 }
 
-export type FeatureApp = "cursive" | "formula" | "chart" | "molecule" | "primer";
+export type FeatureApp =
+  "binder" | "cursive" | "formula" | "chart" | "molecule" | "primer";
 export type FeatureId = keyof typeof FEATURES;
 
 export interface Feature extends FeatureEntry {

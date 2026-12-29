@@ -52,6 +52,10 @@ export interface ZoteroItem {
   thesisType?: string;
   reportNumber?: string;
   extra?: string;
+  ISBN?: string;
+  tags?: Array<{ tag: string }>;
+  /** When it was added to Zotero, as `2026-12-29T08:24:00Z`. */
+  dateAdded?: string;
 }
 
 /** A group library the user is a member of, searched when it is on. */
@@ -378,6 +382,12 @@ export async function listZoteroCollections(
     .filter((collection): collection is ZoteroCollection => collection !== null)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Every work in a library, 100 at a time. */
+export const zoteroLibraryItems = async (
+  library: ZoteroLibrary,
+): Promise<ZoteroItem[]> =>
+  toItems(await getAll(library, "items/top", new URLSearchParams({ format: "json" })));
 
 /** The works in a collection, without its subcollections. */
 export async function zoteroCollectionItems(

@@ -3239,7 +3239,7 @@ export const adminFeaturesResponse = z.object({
       name: z.string(),
       about: z.string(),
       /** The app whose icon stands beside it. */
-      app: z.enum(["cursive", "formula", "chart", "molecule", "primer"]),
+      app: z.enum(["binder", "cursive", "formula", "chart", "molecule", "primer"]),
       state: featureState,
       /** Null when nobody changed it yet. */
       changedAt: z.iso.datetime().nullable(),
@@ -4064,6 +4064,124 @@ export const binderWorksCheckResponse = z.object({
   ),
 });
 export type BinderWorksCheckResponse = z.infer<typeof binderWorksCheckResponse>;
+
+// Sources from other binders (apps/api/src/binder-sources.ts): what a binder holds, for choosing
+// from it and for lists that look in several binders; adding a source to another binder, where it
+// stays in step with the one it came from; and reading one where it is. Every plan.
+
+/** A source in a binder: its details, and how the reader has it there. */
+export const binderSource = z.object({
+  /** The item's path in the binder, as `items/Screen or paper.md`. */
+  path: z.string(),
+  title: z.string(),
+  kind: z.string(),
+  status: binderStatus.nullable(),
+  authors: z.array(z.string()),
+  year: z.string(),
+  publishedIn: z.string(),
+  doi: z.string(),
+  isbn: z.string(),
+  arxiv: z.string(),
+  pmid: z.string(),
+  url: z.string(),
+  tags: z.array(z.string()),
+  /** The topics it is on, as a whole or in one of its highlights. */
+  topics: z.array(z.string()),
+  /** The date it was added, as `YYYY-MM-DD`, or empty. */
+  added: z.string(),
+  /** Its original file, as a path from the item's folder; empty without one. */
+  file: z.string(),
+  /** The ID its copies in other binders share; empty when it is in this one only. */
+  linked: z.string(),
+});
+export type BinderSource = z.infer<typeof binderSource>;
+
+/**
+ * GET /api/binders/:id/sources?version=…: every item but notes and thoughts. `sources` is null
+ * when the binder is still the version asked with.
+ */
+export const binderSourcesResponse = z.object({
+  version: z.string(),
+  sources: z.array(binderSource).nullable(),
+  /** Whether others see the binder too: sources added from it are copies of their own. */
+  shared: z.boolean(),
+});
+export type BinderSourcesResponse = z.infer<typeof binderSourcesResponse>;
+
+/** How many sources one request adds. */
+export const ADD_SOURCES_MAX = 25;
+
+/** POST /api/binders/:id/items/add: adds sources of another binder to this one. */
+export const addSourcesRequest = z.object({
+  from: z.string().min(1).max(64),
+  /** Their paths in the binder they come from. */
+  items: z.array(z.string().min(1).max(1024)).min(1).max(ADD_SOURCES_MAX),
+  /**
+   * Whether highlights come along to a binder that others see, or from one. Between two binders
+   * that are the caller's alone they always do.
+   */
+  highlights: z.boolean().default(false),
+});
+export type AddSourcesRequest = z.infer<typeof addSourcesRequest>;
+
+export const addSourcesResponse = z.object({
+  items: z.array(
+    z.object({
+      from: z.string(),
+      /** `there`: the binder has the source already. `missing`: the other one has it no more. */
+      state: z.enum(["added", "there", "missing"]),
+      /** Its path in this binder. */
+      path: z.string().optional(),
+    }),
+  ),
+  /** Whether the added sources stay in step with the ones they came from. */
+  inStep: z.boolean(),
+});
+export type AddSourcesResponse = z.infer<typeof addSourcesResponse>;
+
+/**
+ * GET /api/binders/:id/links: the binder's sources that are in the caller's other binders too. By
+ * the ID the copies share (`linked` in the item's file), the other binders each is in.
+ */
+export const binderLinksResponse = z.object({
+  links: z.record(z.string(), z.array(z.object({ id: z.string(), name: z.string() }))),
+  /** Whether others see this binder: a source added to it or from it is a copy of its own. */
+  shared: z.boolean(),
+});
+export type BinderLinksResponse = z.infer<typeof binderLinksResponse>;
+
+/** GET /api/binders/:id/items/copies?item=…: the other binders a source is in, with the notes there. */
+export const sourceCopiesResponse = z.object({
+  copies: z.array(
+    z.object({
+      binder: z.string(),
+      name: z.string(),
+      path: z.string(),
+      status: binderStatus.nullable(),
+      /** The notes on it there, in Markdown. */
+      notes: z.string(),
+    }),
+  ),
+});
+export type SourceCopiesResponse = z.infer<typeof sourceCopiesResponse>;
+
+/** GET /api/binders/:id/items/source?item=…: one source to read where it is. */
+export const readSourceResponse = z.object({
+  /** The item's Markdown file. */
+  source: z.string(),
+  highlights: z.string().optional(),
+  transcript: z.string().optional(),
+  /** Its original file: GET /api/projects/:id/assets/:hash has the bytes. */
+  file: z
+    .object({
+      path: z.string(),
+      hash: z.string(),
+      size: z.number().int().nonnegative(),
+      type: z.string(),
+    })
+    .nullable(),
+});
+export type ReadSourceResponse = z.infer<typeof readSourceResponse>;
 
 // The citation check: Cursive and Polemic read a draft, and ask what the cited sources say where
 // each citation stands. The server finds the cited item in the caller's binders, checks the quotes
