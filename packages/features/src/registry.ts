@@ -42,6 +42,12 @@ const FEATURES = {
     about: "Sources in several binders that stay in step, and From in Binder's lists",
     app: "binder",
   },
+  "concept-authors": {
+    name: "Concepts by author",
+    about:
+      "Authors in Binder's sidebar, their vocabulary, and a concept compared between them",
+    app: "binder",
+  },
 } as const satisfies Record<string, FeatureEntry>;
 
 interface FeatureEntry {

@@ -53,6 +53,8 @@ export interface ZoteroItem {
   reportNumber?: string;
   extra?: string;
   ISBN?: string;
+  /** The language as typed in Zotero: "de", "German" or "ger". */
+  language?: string;
   tags?: Array<{ tag: string }>;
   /** When it was added to Zotero, as `2026-12-29T08:24:00Z`. */
   dateAdded?: string;
@@ -153,6 +155,13 @@ export const zoteroYear = (date: string | undefined): string =>
   /\b(\d{4})\b/.exec(date ?? "")?.[1] ?? "";
 
 const clean = (value: string | undefined) => (value ?? "").trim();
+
+/** Who translated an item, as "Family, Given". A reference has no place for them. */
+export const zoteroTranslators = (item: ZoteroItem): string[] =>
+  (item.creators ?? [])
+    .filter((creator) => creator.creatorType === "translator")
+    .map(creatorName)
+    .filter(Boolean);
 
 /**
  * A Zotero item as a reference. The key is new (surname and year, not
