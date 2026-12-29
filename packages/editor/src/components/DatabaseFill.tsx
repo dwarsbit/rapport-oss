@@ -1,6 +1,19 @@
 /* The assistant fills in a property for the entries a table shows, as suggestions to accept or reject. */
 import { Check, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  dismissTask,
+  holdTask,
+  isRunning,
+  refreshTasks,
+  samePlace,
+  stopTask,
+  taskProblem,
+  taskResult,
+  tryTaskAgain,
+  useTaskList,
+  type TaskAnswer,
+} from "@scholarkit/account-menu";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
 import {
   cellOf,
@@ -10,11 +23,11 @@ import {
   type CellValue,
   type Entry,
   type Field,
-  type FillValue,
+  type FillData,
+  type FillHost,
+  valueFromAnswer,
 } from "../lib/database";
 import { Select } from "./Select";
-
-export type { FillValue };
 
 /** A fill in progress or done: the property, how far it got and what it proposes. */
 export interface FillState {
@@ -35,91 +48,212 @@ const isBlank = (value: CellValue) =>
   (Array.isArray(value) && value.length === 0) ||
   value === false;
 
-/** How many fills run at once. */
-const AT_ONCE = 3;
+// Suggestions someone rejected, by task: they stay away when the app opens again.
+const REJECTED = "scholarkit.fill-rejected";
 
-/** Runs a fill and keeps its suggestions until they are accepted or rejected. */
-export function useFill(fill: FillValue | undefined) {
-  const [state, setState] = useState<FillState | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+function readRejected(): Record<string, string[]> {
+  try {
+    return JSON.parse(localStorage.getItem(REJECTED) ?? "{}") as Record<
+      string,
+      string[]
+    >;
+  } catch {
+    return {};
+  }
+}
 
-  const start = (entries: Entry[], field: Field, ask: string, onlyEmpty: boolean) => {
-    if (!fill) return;
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
-    const todo = entries.filter(
+function keepRejected(task: string, entries: string[] | null) {
+  const { [task]: _old, ...others } = readRejected();
+  try {
+    localStorage.setItem(
+      REJECTED,
+      JSON.stringify(entries ? { ...others, [task]: entries } : others),
+    );
+  } catch {
+    // Storage is full or off: they are back when the app opens again.
+  }
+}
+
+/**
+ * The fill of a database: one task in the background, whose answers are suggestions until they are
+ * accepted or rejected. It goes on when the database or the app closes.
+ */
+export function useFill(
+  host: FillHost | undefined,
+  path: string,
+  fields: Field[],
+  entries: Entry[],
+) {
+  const tasks = useTaskList();
+  const mine = host
+    ? tasks.filter(
+        (task) =>
+          task.kind === "fill" &&
+          task.app === host.app &&
+          task.place.path === path &&
+          samePlace(task.place, host.place),
+      )
+    : [];
+  const task = mine.at(-1);
+  const id = task?.id;
+  /** One that is on its way to the server, or that couldn't start. */
+  const [early, setEarly] = useState<{
+    field: Field;
+    total: number;
+    problem: string | null;
+  } | null>(null);
+  const [result, setResult] = useState<{
+    id: string;
+    data: FillData;
+    answers: (TaskAnswer | null)[];
+  } | null>(null);
+  const [rejected, setRejected] = useState<{ id: string; entries: string[] } | null>(
+    null,
+  );
+
+  // The table shows it itself: no card says that it is ready.
+  useEffect(() => (id ? holdTask(id) : undefined), [id]);
+  const done = task?.done;
+  const phase = task?.state;
+  useEffect(() => {
+    if (!id) return;
+    let gone = false;
+    taskResult(id).then(
+      ({ data, answers }) => {
+        if (!gone) setResult({ id, data: data as unknown as FillData, answers });
+      },
+      () => {
+        // Offline: read again with the next answer, or when the database opens again.
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [id, done, phase]);
+
+  const read = result && result.id === id ? result : null;
+  const away = rejected && rejected.id === id ? rejected.entries : null;
+  /** What the answers say for the entries, and which of it still waits for the person. */
+  const found = useMemo(() => {
+    if (!read) return null;
+    const { data, answers } = read;
+    const declined = away ?? readRejected()[read.id] ?? [];
+    const field = fields.find(({ key }) => key === data.field.key) ?? data.field;
+    const now = new Map(entries.map((entry) => [entry.path, entry]));
+    const proposed = new Map<string, CellValue>();
+    let unknown = 0;
+    let known = 0;
+    data.entries.forEach((entryPath, at) => {
+      const answer = answers[at];
+      if (!answer) return;
+      const value =
+        "reply" in answer ? valueFromAnswer(field, answer.reply.content) : null;
+      if (isBlank(value)) return void unknown++;
+      known++;
+      const entry = now.get(entryPath);
+      if (!entry || declined.includes(entryPath)) return;
+      const has = cellOf(entry, field.key, field.kind);
+      if (cellText(has) !== cellText(value)) proposed.set(entryPath, value);
+    });
+    return { field, proposed, unknown, known };
+  }, [read, fields, entries, away]);
+
+  const running = task !== undefined && isRunning(task);
+  const clear = () => {
+    setEarly(null);
+    for (const one of mine) {
+      keepRejected(one.id, null);
+      void dismissTask(one.id);
+    }
+  };
+  // Every suggestion is accepted or rejected: the fill is over.
+  const over =
+    task !== undefined &&
+    task.state !== "failed" &&
+    !running &&
+    // Every answer is read, not only those that were in a moment ago.
+    read !== null &&
+    read.answers.filter(Boolean).length >= task.done &&
+    found !== null &&
+    found.known > 0 &&
+    found.proposed.size === 0;
+  const finish = useRef(clear);
+  useEffect(() => {
+    finish.current = clear;
+  });
+  useEffect(() => {
+    if (over) finish.current();
+  }, [over]);
+
+  const state: FillState | null =
+    task && found && !over
+      ? {
+          field: found.field,
+          proposed: found.proposed,
+          done: task.done,
+          total: task.total,
+          running,
+          unknown: found.unknown,
+          problem: task.state === "failed" ? taskProblem(task) : null,
+        }
+      : early
+        ? {
+            field: early.field,
+            proposed: new Map(),
+            done: 0,
+            total: early.total,
+            running: early.problem === null,
+            unknown: 0,
+            problem: early.problem,
+          }
+        : null;
+
+  const start = async (
+    shown: Entry[],
+    field: Field,
+    ask: string,
+    onlyEmpty: boolean,
+  ) => {
+    if (!host) return;
+    const todo = shown.filter(
       (entry) => !onlyEmpty || isBlank(cellOf(entry, field.key, field.kind)),
     );
-    setState({
-      field,
-      proposed: new Map(),
-      done: 0,
-      total: todo.length,
-      running: todo.length > 0,
-      unknown: 0,
-      problem: null,
-    });
-    let next = 0;
-    const worker = async () => {
-      while (next < todo.length && !controller.signal.aborted) {
-        const entry = todo[next++];
-        try {
-          const value = await fill(entry, field, ask, controller.signal);
-          if (controller.signal.aborted) return;
-          setState((now) => {
-            if (!now || abort.current !== controller) return now;
-            const proposed = new Map(now.proposed);
-            if (!isBlank(value)) proposed.set(entry.path, value);
-            return {
-              ...now,
-              proposed,
-              done: now.done + 1,
-              unknown: now.unknown + (isBlank(value) ? 1 : 0),
-            };
-          });
-        } catch (error) {
-          if (controller.signal.aborted) return;
-          controller.abort();
-          setState(
-            (now) =>
-              now && {
-                ...now,
-                running: false,
-                problem: error instanceof Error ? error.message : String(error),
-              },
-          );
-          return;
-        }
-      }
-    };
-    void Promise.all(Array.from({ length: AT_ONCE }, worker)).then(() => {
-      if (abort.current !== controller || controller.signal.aborted) return;
-      setState((now) => now && { ...now, running: false });
-    });
+    if (!todo.length) return;
+    clear();
+    setEarly({ field, total: todo.length, problem: null });
+    try {
+      await host.start(path, field, ask, todo);
+      setEarly(null);
+    } catch (error) {
+      setEarly({
+        field,
+        total: todo.length,
+        problem: error instanceof Error ? error.message : String(error),
+      });
+    }
   };
 
-  const stop = () => {
-    abort.current?.abort();
-    setState((now) => now && { ...now, running: false });
+  /** Drops one suggestion; an accepted one has its value in the cell. */
+  const settle = (entry: string) => {
+    if (!id) return;
+    const next = [...(away ?? (id ? readRejected()[id] : null) ?? []), entry];
+    keepRejected(id, next);
+    setRejected({ id, entries: next });
   };
 
-  /** Drops one suggestion, accepted or rejected; the fill ends with the last. */
-  const settle = (path: string) =>
-    setState((now) => {
-      if (!now) return now;
-      const proposed = new Map(now.proposed);
-      proposed.delete(path);
-      return !now.running && proposed.size === 0 ? null : { ...now, proposed };
-    });
-
-  const clear = () => {
-    abort.current?.abort();
-    setState(null);
+  return {
+    state,
+    start,
+    stop: () => {
+      if (id) void stopTask(id).catch(() => {});
+    },
+    /** Goes on with one that stopped halfway; undefined for one that never started. */
+    tryAgain: id
+      ? () => void tryTaskAgain(id).catch(() => void refreshTasks())
+      : undefined,
+    settle,
+    clear,
   };
-
-  return { state, start, stop, settle, clear };
 }
 
 /** A proposed value as it reads in a cell. */
@@ -221,11 +355,13 @@ export function FillMenu({
 export function FillBar({
   state,
   onStop,
+  onTryAgain,
   onAcceptAll,
   onRejectAll,
 }: {
   state: FillState;
   onStop: () => void;
+  onTryAgain?: () => void;
   onAcceptAll: () => void;
   onRejectAll: () => void;
 }) {
@@ -267,6 +403,11 @@ export function FillBar({
       {state.running && (
         <button type="button" className="db-tool" onClick={onStop}>
           {t("Stop")}
+        </button>
+      )}
+      {state.problem && onTryAgain && (
+        <button type="button" className="db-tool" onClick={onTryAgain}>
+          {t("Try again")}
         </button>
       )}
       {left > 0 && (

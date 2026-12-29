@@ -1,3 +1,4 @@
+import type { TaskApp, TaskPlace } from "@scholarkit/account-menu";
 import { parse, stringify } from "yaml";
 import { plainText, readPage, writePage, countWords } from "./page-file";
 import { formatProperties, parseProperties, type Property } from "./properties";
@@ -533,16 +534,26 @@ function compare(a: CellValue, b: CellValue, field: Field | undefined): number {
 }
 
 /**
- * Asks the assistant for one entry's value of a property, from its page:
- * Fill column. Null when the page doesn't say. Rejects with what went
- * wrong, such as an assistant that isn't set up.
+ * Fill column: the assistant reads entries' pages and proposes a value of a
+ * property for each, as one task in the background. The database shows what
+ * comes in as suggestions.
  */
-export type FillValue = (
-  entry: Entry,
-  field: Field,
-  ask: string,
-  signal: AbortSignal,
-) => Promise<CellValue>;
+export interface FillHost {
+  app: TaskApp;
+  /** The open project: its tasks belong to the databases shown here. */
+  place: TaskPlace;
+  /**
+   * Starts the task, with one question per entry, the database at `place.path` and `FillData`.
+   * Rejects with why it can't, such as an assistant that isn't set up.
+   */
+  start(path: string, field: Field, ask: string, entries: Entry[]): Promise<void>;
+}
+
+/** What a fill keeps with its questions: which property, and the entry each one is about. */
+export interface FillData {
+  field: Field;
+  entries: string[];
+}
 
 /** The kinds of property the assistant can fill in from an entry's page. */
 export const isFillable = (kind: FieldKind) =>

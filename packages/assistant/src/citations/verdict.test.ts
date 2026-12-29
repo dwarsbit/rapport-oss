@@ -1,17 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { AssistantError } from "../transport";
 import type { AssistantReply, SendTurn } from "../types";
 import { citedIn } from "./cited";
 import { citationsInMarkdown } from "./markdown";
 import { runCheck } from "./run";
 import type { CheckAnswer, CheckRequest, CitationResult, Passage } from "./types";
-import {
-  evidenceIn,
-  judgeWith,
-  readVerdict,
-  suggestWith,
-  verdictMessages,
-} from "./verdict";
+import { evidenceIn, readVerdict, suggestWith, verdictMessages } from "./verdict";
 
 const PASSAGES: Passage[] = [
   {
@@ -125,21 +118,6 @@ describe("the model's answer", () => {
     expect(readVerdict("It is supported.", PASSAGES)).toBeNull();
   });
 
-  it("asks once more when the answer isn't the form, then gives up", async () => {
-    const answers = ["Sure!", '{"verdict":"not_found","passage":null,"reason":"r"}'];
-    const send = vi.fn<SendTurn>(async () => reply(answers.shift() ?? "no"));
-    const signal = new AbortController().signal;
-    await expect(judgeWith(send)(cited!, PASSAGES, signal)).resolves.toMatchObject({
-      verdict: "not_found",
-    });
-    expect(send).toHaveBeenCalledTimes(2);
-    // Without tools: the model only reads.
-    expect(send.mock.calls[0]![1]).toEqual([]);
-    await expect(judgeWith(send)(cited!, PASSAGES, signal)).rejects.toThrow(
-      "couldn't be read",
-    );
-  });
-
   it("suggests a wording from the passage the verdict rests on", async () => {
     const send = vi.fn<SendTurn>(async () =>
       reply(
@@ -177,64 +155,25 @@ describe("a run with a model", () => {
   });
 
   it("asks no model a binder's team doesn't allow", async () => {
-    const judge = vi.fn();
     const verdicts = async (
       ai: "own" | "local",
       model: "ours" | "own-key" | "local",
     ) => {
       const results: CitationResult[] = [];
+      let asked = 0;
       await runCheck({
         cited: [cited!],
         check: answers({ ai }),
-        judge: async (...args) => {
-          judge(...args);
-          return { verdict: "supported", reason: "", passage: PASSAGES[0]! };
-        },
+        onWaiting: () => asked++,
         model,
         onResult: (result) => results.push(result),
         signal: new AbortController().signal,
       });
-      return results.map((result) => result.cant ?? result.verdict);
+      return asked ? "asked" : results.map((result) => result.cant ?? result.verdict);
     };
     expect(await verdicts("own", "ours")).toEqual(["team_model"]);
     expect(await verdicts("local", "own-key")).toEqual(["team_model"]);
-    expect(judge).not.toHaveBeenCalled();
-    expect(await verdicts("own", "own-key")).toEqual(["supported"]);
-    expect(await verdicts("local", "local")).toEqual(["supported"]);
-  });
-
-  it("ends when the credits are used up, and says so once", async () => {
-    const results: CitationResult[] = [];
-    const run = runCheck({
-      cited: [cited!, { ...cited!, id: "second" }],
-      check: answers({}),
-      judge: async () => {
-        throw new AssistantError("used_up", "used up");
-      },
-      onResult: (result) => results.push(result),
-      signal: new AbortController().signal,
-    });
-    await expect(run).rejects.toThrow("AI credits");
-    expect(results).toEqual([]);
-  });
-
-  it("marks one citation as not checked when the model fails on it", async () => {
-    const results: CitationResult[] = [];
-    let n = 0;
-    await runCheck({
-      cited: [cited!, { ...cited!, id: "second" }],
-      check: answers({}),
-      judge: async () => {
-        if (n++ === 0) throw new AssistantError("model_unavailable", "502");
-        return { verdict: "partly", reason: "r", passage: PASSAGES[0]! };
-      },
-      onResult: (result) => results.push(result),
-      signal: new AbortController().signal,
-    });
-    expect(results.map((result) => [result.verdict, result.cant])).toEqual([
-      ["cant", "failed"],
-      ["partly", undefined],
-    ]);
-    expect(results[0]!.reason).toContain("didn't answer");
+    expect(await verdicts("own", "own-key")).toBe("asked");
+    expect(await verdicts("local", "local")).toBe("asked");
   });
 });

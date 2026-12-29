@@ -1,11 +1,11 @@
 /**
  * Running a check: the citations go to the server a few at a time, which
- * finds each source and checks the quotes; a paraphrase then goes to the
- * model with the passages the server picked (`judge`). Every result is
- * handed over as it comes, so the panel fills while the check runs.
+ * finds each source and checks the quotes. A paraphrase waits for the model
+ * with the passages the server picked (`onWaiting`): background.ts asks it
+ * about all of them at once. Every result is handed over as it comes, so the
+ * panel fills while the check runs.
  */
 
-import { AssistantError, errorMessage, type AssistantErrorCode } from "../transport";
 import { kindOf } from "./cited";
 import type {
   CantReason,
@@ -23,6 +23,14 @@ import type {
 /** How many citations one request carries (`CITATION_CHECK_MAX` on the server). */
 export const BATCH = 25;
 
+/** A paraphrase the model still has to judge, with what the server found for it. */
+export interface Waiting {
+  cited: Cited;
+  source: CheckedSource;
+  passages: Passage[];
+  elsewhere?: CitationResult["elsewhere"];
+}
+
 /** What the model says of a paraphrase, with the passage it rests on. */
 export interface Judgement {
   verdict: Extract<Verdict, "supported" | "partly" | "not_found" | "otherwise">;
@@ -35,15 +43,9 @@ export interface RunOptions {
   cited: Cited[];
   /** Asks the server. */
   check: (request: CheckRequest) => Promise<CheckResponse>;
-  /** Asks the model about a paraphrase; without it only quotes are checked. */
-  judge?: (
-    cited: Cited,
-    passages: Passage[],
-    signal: AbortSignal,
-    /** The source as the server found it: its pages or chapters. */
-    source?: CheckedSource,
-  ) => Promise<Judgement>;
-  /** Whose model `judge` asks: a binder's team may allow only some. Ours when absent. */
+  /** Takes the paraphrases for the model; without it only quotes are checked. */
+  onWaiting?: (waiting: Waiting) => void;
+  /** Whose model judges: a binder's team may allow only some. Ours when absent. */
   model?: "ours" | "own-key" | "local";
   /** Look for passages by meaning too, on the person's AI credits. */
   meaning?: boolean;
@@ -81,7 +83,7 @@ const cant = (
  * so one that can't be read says so; the others wait for a model. Resolves when all are done, or the signal stops it.
  */
 export async function runCheck(options: RunOptions): Promise<void> {
-  const { cited, check, judge, onResult, onProgress, signal } = options;
+  const { cited, check, onWaiting, onResult, onProgress, signal } = options;
   let done = 0;
   const finish = (result: CitationResult) => {
     onResult(result);
@@ -121,13 +123,13 @@ export async function runCheck(options: RunOptions): Promise<void> {
           ...(entry.page ? { page: entry.page } : {}),
           ...(entry.pageTo ? { pageTo: entry.pageTo } : {}),
           passages:
-            Boolean(judge) &&
+            Boolean(onWaiting) &&
             (kindOf(entry) === "paraphrase" || siblings(entry).length > 0),
         })),
-        meaning: Boolean(judge && options.meaning),
+        meaning: Boolean(onWaiting && options.meaning),
       });
       answers = new Map(response.citations.map((answer) => [answer.id, answer]));
-      if (judge && options.meaning) options.onMeaning?.(response.meaning);
+      if (onWaiting && options.meaning) options.onMeaning?.(response.meaning);
     } catch (error) {
       if (signal.aborted) return;
       for (const entry of batch)
@@ -171,7 +173,7 @@ export async function runCheck(options: RunOptions): Promise<void> {
         });
         continue;
       }
-      if (!judge) {
+      if (!onWaiting) {
         done++;
         onProgress?.(done, cited.length);
         continue;
@@ -189,79 +191,27 @@ export async function runCheck(options: RunOptions): Promise<void> {
         continue;
       }
       const passages = answer.passages ?? [];
-      const shared = {
-        id: entry.id,
-        kind: "paraphrase" as const,
-        source: answer.source,
-        quotes: [],
-        passages,
-        ...(answer.elsewhere ? { elsewhere: answer.elsewhere } : {}),
-      };
       if (!passages.length) {
-        finish({ ...shared, verdict: "not_found", passage: null });
+        finish({
+          id: entry.id,
+          kind: "paraphrase",
+          verdict: "not_found",
+          source: answer.source,
+          quotes: [],
+          passages,
+          passage: null,
+          ...(answer.elsewhere ? { elsewhere: answer.elsewhere } : {}),
+        });
         continue;
       }
-      try {
-        const judged = await patiently(
-          () => judge(entry, passages, signal, answer.source),
-          signal,
-        );
-        if (signal.aborted) return;
-        finish({ ...shared, ...judged });
-      } catch (error) {
-        if (signal.aborted) return;
-        // What stops this one stops them all: the run ends and says why once.
-        if (error instanceof AssistantError && ENDS_RUN.has(error.code))
-          throw new Error(errorMessage(error), { cause: error });
-        finish({
-          ...shared,
-          verdict: "cant",
-          cant: "failed",
-          reason:
-            error instanceof AssistantError ? errorMessage(error) : messageOf(error),
-        });
-      }
+      onWaiting({
+        cited: entry,
+        source: answer.source,
+        passages,
+        ...(answer.elsewhere ? { elsewhere: answer.elsewhere } : {}),
+      });
     }
   }
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
-
-const ENDS_RUN = new Set<AssistantErrorCode>([
-  "signed_out",
-  "plus_needed",
-  "used_up",
-  "off",
-  "offline",
-  "team_policy",
-]);
-
-/** The longest a run waits for the model's limit on questions a minute. */
-const MOST_WAIT_SECONDS = 65;
-
-/** Asks again, after the wait the server names, when it answers "too many at once". */
-async function patiently<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
-  for (let tries = 0; ; tries++) {
-    try {
-      return await ask();
-    } catch (error) {
-      if (
-        !(error instanceof AssistantError) ||
-        error.code !== "rate_limited" ||
-        tries >= 3 ||
-        signal.aborted
-      )
-        throw error;
-      const seconds = Math.min(error.retryAfterSeconds ?? 20, MOST_WAIT_SECONDS);
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(done, seconds * 1000);
-        function done() {
-          clearTimeout(timer);
-          signal.removeEventListener("abort", done);
-          resolve();
-        }
-        signal.addEventListener("abort", done);
-      });
-    }
-  }
-}

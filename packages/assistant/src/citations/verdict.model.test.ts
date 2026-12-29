@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { AssistantReply, ChatMessage } from "../types";
 import type { Judgement } from "./run";
 import type { Cited, Passage } from "./types";
-import { judgeWith } from "./verdict";
+import { readVerdict, verdictMessages } from "./verdict";
 import { VERDICT_SOURCES } from "./verdict-pairs";
 
 const KEY = process.env.CITATION_MODEL_KEY;
@@ -69,7 +69,15 @@ describe.skipIf(!KEY)("the model's verdicts on the test set", () => {
   it(
     "gives the expected verdict, and never calls a sentence supported that its source speaks against",
     async () => {
-      const judge = judgeWith(send);
+      // As the server asks: once more when the answer isn't the form.
+      const judge = async (cited: Cited, passages: Passage[]): Promise<Judgement> => {
+        for (let tries = 0; tries < 2; tries++) {
+          const { content } = await send(verdictMessages(cited, passages));
+          const judged = readVerdict(content, passages);
+          if (judged) return judged;
+        }
+        throw new Error("Unreadable");
+      };
       const rows: { expected: string; got: string; sentence: string }[] = [];
       let index = 0;
       for (const source of VERDICT_SOURCES) {
@@ -82,7 +90,7 @@ describe.skipIf(!KEY)("the model's verdicts on the test set", () => {
         for (const passage of source.passages) {
           for (const [expected, sentence] of Object.entries(passage.claims)) {
             const cited = citedOf(source.label, sentence, index++);
-            const got = await judge(cited, passages, new AbortController().signal).then(
+            const got = await judge(cited, passages).then(
               (judged: Judgement) => judged.verdict,
               () => "unreadable",
             );

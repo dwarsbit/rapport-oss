@@ -8,7 +8,7 @@
 
 import { t } from "@scholarkit/i18n";
 import type { ChatMessage, SendTurn } from "../types";
-import type { Judgement, RunOptions } from "./run";
+import type { Judgement } from "./run";
 import { comparable } from "./text";
 import type { Cited, CitationResult, Passage } from "./types";
 
@@ -164,21 +164,6 @@ export function readVerdict(reply: string, passages: Passage[]): Judgement | nul
   }
   if (!passage) return null;
   return { verdict, reason, passage, ...(evidence ? { evidence } : {}) };
-}
-
-/** Asks a model about paraphrases, for the check's run. */
-export function judgeWith(send: SendTurn): NonNullable<RunOptions["judge"]> {
-  return async (cited, passages, signal, source) => {
-    const messages = verdictMessages(cited, passages, source?.unit);
-    // An answer that isn't the form is asked for once more.
-    for (let tries = 0; tries < 2; tries++) {
-      const reply = await send(messages, [], () => {}, signal);
-      const judged = readVerdict(reply.content ?? "", passages);
-      if (judged) return judged;
-      if (signal.aborted) break;
-    }
-    throw new Error(t("The model's answer couldn't be read. Try again."));
-  };
 }
 
 const SUGGEST = `You help a writer whose sentence says more than its source does. You get the sentence, which cites a source, the passage of that source closest to it, and what a check found. Rewrite the sentence so the passage supports all of it.

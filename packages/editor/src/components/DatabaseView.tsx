@@ -29,6 +29,7 @@ import {
   type DatabaseSettings,
   type Entry,
   type Field,
+  type FillHost,
   type Summary,
   type View,
   type ViewType,
@@ -43,7 +44,7 @@ import {
 import type { BinderWork } from "../references/binders";
 import { AddFromBinder } from "./AddFromBinder";
 import { ContextMenu, type MenuAt } from "./ContextMenu";
-import { FillBar, FillMenu, Proposed, useFill, type FillValue } from "./DatabaseFill";
+import { FillBar, FillMenu, Proposed, useFill } from "./DatabaseFill";
 import { SummaryCell } from "./DatabaseSummary";
 import {
   BoardLayout,
@@ -89,7 +90,9 @@ export interface DatabaseViewProps {
   /** Asks the assistant for an entry's value, for Fill column. */
   /** Makes a chart of what a view shows. */
   onChart?: (view: View) => void;
-  onFill?: FillValue;
+  /** The database's file, where the assistant can fill in its properties. */
+  path?: string;
+  fill?: FillHost;
   /** The view shown, by name, when a page's block chooses it. */
   view?: string;
   onViewChange?: (name: string) => void;
@@ -120,7 +123,8 @@ export function DatabaseView({
   onImport,
   onExport,
   onAddWorks,
-  onFill,
+  path,
+  fill: filler,
   onChart,
   view: chosen,
   onViewChange,
@@ -142,12 +146,12 @@ export function DatabaseView({
   const [renamingView, setRenamingView] = useState<number | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
-  const fill = useFill(onFill);
 
   const named =
     chosen === undefined ? -1 : settings.views.findIndex((v) => v.name === chosen);
   const index = Math.min(named >= 0 ? named : ownIndex, settings.views.length - 1);
   const view = settings.views[index];
+  const fill = useFill(filler, path ?? "", settings.properties, entries);
   const setViewIndex = (at: number) => {
     setOwnIndex(at);
     const name = settings.views[at]?.name;
@@ -246,10 +250,10 @@ export function DatabaseView({
   };
   const hiddenCount = fields.length - columns.length;
   const filling = fill.state;
-  const accept = (path: string) => {
-    const value = filling?.proposed.get(path);
-    if (filling && value !== undefined) onSetValue(path, filling.field, value);
-    fill.settle(path);
+  const accept = (entry: string) => {
+    const value = filling?.proposed.get(entry);
+    if (filling && value !== undefined) onSetValue(entry, filling.field, value);
+    fill.settle(entry);
   };
   const setSummary = (key: string, summary: Summary | undefined) => {
     const next = { ...view.summary };
@@ -403,7 +407,7 @@ export function DatabaseView({
         >
           <SlidersHorizontal className="size-3.5" aria-hidden />
         </button>
-        {onFill && view.type === "table" && (
+        {filler && view.type === "table" && (
           <button
             type="button"
             className="db-tool"
@@ -532,12 +536,13 @@ export function DatabaseView({
         </div>
       )}
 
-      {filling && view.type === "table" && (
+      {filling && (
         <FillBar
           state={filling}
           onStop={fill.stop}
+          onTryAgain={fill.tryAgain}
           onAcceptAll={() => {
-            for (const path of [...filling.proposed.keys()]) accept(path);
+            for (const entry of [...filling.proposed.keys()]) accept(entry);
             fill.clear();
           }}
           onRejectAll={fill.clear}
@@ -763,7 +768,7 @@ export function DatabaseView({
             entries={shown}
             onStart={(field, ask, onlyEmpty) => {
               setOpen(null);
-              fill.start(shown, field, ask, onlyEmpty);
+              void fill.start(shown, field, ask, onlyEmpty);
             }}
           />
         </Popover>

@@ -15,8 +15,10 @@ import {
 } from "../references/ReferenceTab";
 import { UsageLine, type UsageSource } from "../parts";
 import { countCited } from "./cited";
-import { BATCH, runCheck, type RunOptions } from "./run";
-import { readKept, writeKept, type KeptCheck } from "./store";
+import type { SendTurn } from "../types";
+import { startCheck, useCheck, type CheckPlace } from "./background";
+import { BATCH } from "./run";
+import { useKept, writeKept } from "./store";
 import {
   groupOf,
   type CantReason,
@@ -42,7 +44,8 @@ export type CitationModel =
       provider: string;
       /** A model on this computer: nothing leaves it. */
       local?: boolean;
-      judge: NonNullable<RunOptions["judge"]>;
+      /** The person's own model, which judges the paraphrases; null on Scholarkit's. */
+      own: SendTurn | null;
       /** Offers another wording for a sentence its source doesn't back. */
       suggest?: (
         cited: Cited,
@@ -81,6 +84,8 @@ type Tab = "citations" | "references" | "numbers";
 export interface CitationPanelProps {
   /** Names the project on this device: its results are kept under it. */
   project: string;
+  /** Where the background's list has the check of `cited`; it goes on there when the panel closes. */
+  background: CheckPlace;
   /** The other half of the check: the works the draft refers to. */
   references: ReferenceTabProps;
   /** The results of tests in the draft, where the app checks those. */
@@ -710,7 +715,7 @@ const checkedAt = (at: number) =>
 
 export function CitationPanel(props: CitationPanelProps) {
   const { project, cited, model, check, draft } = props;
-  const [kept, setKept] = useState<KeptCheck>(() => readKept(project));
+  const kept = useKept(project);
   const [tab, setTab] = useState<Tab>(() =>
     // A text that only has results of tests opens on those.
     props.numbers?.count && !cited.length && !props.references.rows.length
@@ -718,22 +723,12 @@ export function CitationPanel(props: CitationPanelProps) {
       : "citations",
   );
   const [fresh, setFresh] = useState(false);
-  const [running, setRunning] = useState<{ done: number; total: number } | null>(null);
+  const {
+    progress: running,
+    problem,
+    stop,
+  } = useCheck(project, props.background, props.onUsed);
   const [filter, setFilter] = useState<Group>("look");
-  const [problem, setProblem] = useState<string | null>(null);
-  const run = useRef<AbortController | null>(null);
-  // Changed only through `save`, so a run that hands over results one by one reads the latest.
-  const keptNow = useRef(kept);
-
-  // The app gives each project a panel of its own (a key), so this state is one project's.
-  useEffect(() => () => run.current?.abort(), []);
-
-  const save = (next: KeptCheck) => {
-    keptNow.current = next;
-    setKept(next);
-    writeKept(project, next);
-  };
-
   // What the binders have for each cited work, asked once before anything runs.
   const [looked, setLooked] = useState<{
     asked: string;
@@ -840,50 +835,21 @@ export function CitationPanel(props: CitationPanelProps) {
 
   const start = (entries: Cited[], withModel: boolean) => {
     if (!check) return;
-    run.current?.abort();
-    const controller = new AbortController();
-    run.current = controller;
-    setProblem(null);
     setFresh(false);
-    setRunning({ done: 0, total: entries.length });
-    // A check starts over for its citations: their old results go first.
-    const ids = new Set(entries.map((entry) => entry.id));
-    save({
-      at: now(),
-      results: Object.fromEntries(
-        Object.entries(keptNow.current.results).filter(([id]) => !ids.has(id)),
-      ),
-      fine: keptNow.current.fine,
-    });
-    const judge = withModel && model.state === "ready" ? model.judge : undefined;
-    void runCheck({
+    void startCheck({
+      project,
       cited: entries,
       check,
-      ...(judge ? { judge } : {}),
-      ...(model.state === "ready"
-        ? { model: model.ours ? "ours" : model.local ? "local" : "own-key" }
-        : {}),
-      meaning: Boolean(judge && props.meaning),
-      signal: controller.signal,
-      onResult: (result) =>
-        save({
-          ...keptNow.current,
-          at: now(),
-          results: { ...keptNow.current.results, [result.id]: result },
+      meaning: Boolean(props.meaning),
+      where: props.background,
+      ...(withModel &&
+        model.state === "ready" && {
+          model: {
+            kind: model.ours ? "ours" : model.local ? "local" : "own-key",
+            own: model.own,
+          },
         }),
-      onProgress: (done, total) => setRunning({ done, total }),
-    })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted)
-          setProblem(error instanceof Error ? error.message : t("Try again."));
-      })
-      .finally(() => {
-        if (run.current === controller) {
-          run.current = null;
-          setRunning(null);
-          if (judge && model.state === "ready" && model.ours) props.onUsed?.();
-        }
-      });
+    });
   };
 
   const { numbers } = props;
@@ -1244,11 +1210,7 @@ export function CitationPanel(props: CitationPanelProps) {
                   total: running.total,
                 })}
               </span>
-              <button
-                type="button"
-                className="citation-link"
-                onClick={() => run.current?.abort()}
-              >
+              <button type="button" className="citation-link" onClick={stop}>
                 {t("Stop")}
               </button>
             </>
@@ -1298,11 +1260,12 @@ export function CitationPanel(props: CitationPanelProps) {
             draft={draft}
             onToggle={() => props.onSelect(entry.id === props.selected ? null : entry)}
             onFine={(on) =>
-              save({
-                ...keptNow.current,
-                fine: on
-                  ? [...keptNow.current.fine.filter((id) => id !== entry.id), entry.id]
-                  : keptNow.current.fine.filter((id) => id !== entry.id),
+              writeKept(project, {
+                ...kept,
+                fine: [
+                  ...kept.fine.filter((id) => id !== entry.id),
+                  ...(on ? [entry.id] : []),
+                ],
               })
             }
             onOpenSource={props.onOpenSource}

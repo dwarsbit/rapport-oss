@@ -5,6 +5,7 @@
  * does “Mark as fine”.
  */
 
+import { useSyncExternalStore } from "react";
 import type { CitationResult } from "./types";
 
 export interface KeptCheck {
@@ -22,9 +23,30 @@ const MOST_RESULTS = 2000;
 
 const keyOf = (project: string) => `scholarkit.citation-check.${project}`;
 
-export function readKept(project: string): KeptCheck {
+/** What was read last, by project: the same object for as long as the storage is the same. */
+const read = new Map<string, { raw: string | null; kept: KeptCheck }>();
+const listeners = new Set<() => void>();
+
+const stored = (project: string) => {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(keyOf(project)) ?? "null");
+    return localStorage.getItem(keyOf(project));
+  } catch {
+    return null;
+  }
+};
+
+export function readKept(project: string): KeptCheck {
+  const raw = stored(project);
+  const last = read.get(project);
+  if (last?.raw === raw) return last.kept;
+  const kept = parse(raw);
+  read.set(project, { raw, kept });
+  return kept;
+}
+
+function parse(raw: string | null): KeptCheck {
+  try {
+    const value: unknown = JSON.parse(raw ?? "null");
     if (typeof value !== "object" || value === null) return EMPTY;
     const data = value as Partial<KeptCheck>;
     return {
@@ -45,7 +67,7 @@ export function writeKept(project: string, kept: KeptCheck): void {
   const results =
     ids.length > MOST_RESULTS
       ? Object.fromEntries(
-          ids.slice(ids.length - MOST_RESULTS).map((id) => [id, kept.results[id]]),
+          ids.slice(ids.length - MOST_RESULTS).map((id) => [id, kept.results[id]!]),
         )
       : kept.results;
   try {
@@ -56,4 +78,30 @@ export function writeKept(project: string, kept: KeptCheck): void {
   } catch {
     // Storage is full or off: the results last until the app closes.
   }
+  read.set(project, { raw: stored(project), kept });
+  for (const listener of listeners) listener();
 }
+
+/** Puts results in what is kept; a citation's old one goes. */
+export function keepResults(project: string, results: readonly CitationResult[]): void {
+  if (!results.length) return;
+  const kept = readKept(project);
+  writeKept(project, {
+    ...kept,
+    at: Date.now(),
+    results: { ...kept.results, ...Object.fromEntries(results.map((r) => [r.id, r])) },
+  });
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** What is kept for a project, also when a check adds to it while its panel was closed. */
+export const useKept = (project: string): KeptCheck =>
+  useSyncExternalStore(
+    subscribe,
+    () => readKept(project),
+    () => EMPTY,
+  );

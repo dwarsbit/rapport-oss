@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { currentTasks } from "@scholarkit/account-menu";
+import type { AssistantReply, SendTurn } from "../types";
 import { citedIn } from "./cited";
 import {
   CitationPanel,
@@ -128,6 +130,7 @@ function render(props: Partial<CitationPanelProps> = {}) {
     cited,
     where: "on this page",
     draft: "page",
+    background: { app: "cursive", place: { project: "p1" }, name: "Mill" },
     references: NONE,
     check,
     model: { state: "setup" },
@@ -220,30 +223,64 @@ describe("CitationPanel", () => {
     expect(marks.some((mark) => mark.cited.id === cited[1]!.id)).toBe(false);
   });
 
-  it("asks the model about a paraphrase, with the passages the server picked", async () => {
-    const judge = vi.fn(async () => ({
-      verdict: "partly" as const,
-      reason: "The source says this of the expression of an opinion only.",
-      passage,
-      evidence: "the peculiar evil of silencing the expression of an opinion",
-    }));
+  it("has the model judge a paraphrase in the background, also with the panel closed", async () => {
+    let answer: (reply: AssistantReply) => void = () => {};
+    const own = vi.fn<SendTurn>(() => new Promise((resolve) => (answer = resolve)));
     const model: CitationModel = {
       state: "ready",
       ours: false,
       provider: "Mistral",
-      judge,
+      own,
     };
     render({ model });
     await settle();
     expect(button("Quotes only")).toBeTruthy();
     click(button("Check 2 citations"));
     await settle();
-    expect(judge).toHaveBeenCalledTimes(1);
-    expect(judge.mock.calls[0]!.slice(0, 2)).toEqual([cited[0], [passage]]);
+    expect(own).toHaveBeenCalledTimes(1);
+    expect(own.mock.calls[0]![0][1]!.content).toContain(cited[0]!.found.sentence);
+    expect(currentTasks()).toMatchObject([{ kind: "citations", name: "Mill" }]);
+    expect(host!.textContent).toContain("Checking 4 of 4…");
+    // The quote is there already.
+    expect(cards()).toEqual([["Quote differs", "Mill 1859, p. 2"]]);
+
+    act(() => root?.unmount());
+    host?.remove();
+    await act(async () =>
+      answer({
+        role: "assistant",
+        content: JSON.stringify({
+          verdict: "partly",
+          passage: 1,
+          evidence: "the peculiar evil of silencing the expression of an opinion",
+          reason: "The source says this of the expression of an opinion only.",
+        }),
+      }),
+    );
+    expect(currentTasks()).toMatchObject([{ state: "done" }]);
+
+    render({ model });
+    await settle();
     expect(cards()).toEqual([
       ["Partly supported", "Mill 1859, p. 4"],
       ["Quote differs", "Mill 1859, p. 2"],
     ]);
+    // Read, so it's no longer in the list of what is ready.
+    expect(currentTasks()).toEqual([]);
+  });
+
+  it("says why the model stopped, and keeps what is in", async () => {
+    const own: SendTurn = async () => {
+      throw new Error("The model at localhost didn't answer.");
+    };
+    render({ model: { state: "ready", ours: false, provider: "Own", own } });
+    await settle();
+    click(button("Check 2 citations"));
+    await settle();
+    await settle();
+    expect(host!.textContent).toContain("The model at localhost didn't answer.");
+    expect(cards()).toEqual([["Quote differs", "Mill 1859, p. 2"]]);
+    expect(currentTasks()).toEqual([]);
   });
 
   it("asks nobody when no one is signed in", async () => {

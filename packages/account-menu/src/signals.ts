@@ -5,8 +5,8 @@ import { useEffect, useRef } from "react";
  * that something changed (apps/api/src/signals.ts), and the page reads it again. Browser only.
  */
 
-/** What can change: Rapport's recordings, or the projects the account can open. */
-export type AccountChange = "recordings" | "projects";
+/** What can change: Rapport's recordings, the projects the account can open, or its tasks. */
+export type AccountChange = "recordings" | "projects" | "tasks";
 
 /** On the page's own host, which passes /api/* on to the API. */
 const PATH = "/api/signals";

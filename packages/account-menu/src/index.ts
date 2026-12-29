@@ -26,6 +26,34 @@ export {
   type ProjectsPageProps,
 } from "./ProjectsPage";
 export { onAccountChange, useAccountChanges, type AccountChange } from "./signals";
+export { taskProblem } from "./task-texts";
+export { TaskTray, type TaskTrayProps } from "./TaskTray";
+export {
+  connectTasks,
+  currentTasks,
+  dismissTask,
+  holdTask,
+  isRunning,
+  refreshTasks,
+  samePlace,
+  startTask,
+  stopTask,
+  taskResult,
+  tryTaskAgain,
+  useTaskList,
+  type AskTurn,
+  type TaskAnswer,
+  type TaskApp,
+  type TaskInfo,
+  type TaskKind,
+  type TaskPlace,
+  type TaskProblem,
+  type TaskReply,
+  type TaskRequest,
+  type TaskResult,
+  type TaskServer,
+  type TaskTurn,
+} from "./tasks";
 export { dateGroup, type DateGroup, type ListedProject } from "./projects";
 export {
   formatBytes,

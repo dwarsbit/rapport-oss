@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.6.4 (unreleased)
+## 0.7.0 (unreleased)
 
+- **Transcribing in view**: a button at the bottom right shows the recordings that are being transcribed, here and in your other Scholarkit apps, and a card says when a transcript is ready.
 - **Times after a break**: the times stay right after a long pause in a recording. Before, they could be up to a minute off for a while. A long pause no longer uses AI credits either. This goes for recordings you send from now on: send an older one again to get the right times.
 - **Settings**: the binder your recordings go to is under **Recordings**, apart from the settings every app has.
 - **Fixed**: menus have a thin border again, not a double one.

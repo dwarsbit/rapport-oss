@@ -1043,8 +1043,11 @@ export const SYNC_PATH = "/api/sync";
  * reads the list again.
  */
 export const SIGNALS_PATH = "/api/signals";
-/** `recordings`: Rapport's list. `projects`: which projects the account can open, a name or a role. */
-export type SignalKind = "recordings" | "projects";
+/**
+ * `recordings`: Rapport's list. `projects`: which projects the account can open, a name or a role.
+ * `tasks`: the account's work in the background (GET /api/tasks).
+ */
+export type SignalKind = "recordings" | "projects" | "tasks";
 /** `ready` once, when the page is listening: from then on it hears every change. */
 export type SignalMessage = { ready: true } | { changed: SignalKind };
 
@@ -5574,6 +5577,146 @@ export const answerJob = z.object({
   state: z.literal("running"),
 });
 export type AnswerJob = z.infer<typeof answerJob>;
+
+// Work in the background: anything a model needs longer than about 10 seconds for. An app hands it
+// over as one task (POST /api/tasks) and the server does it, also when the app closes. Every app
+// lists the account's tasks (GET /api/tasks) and hears of a change by the signal "tasks".
+//
+// What the model is asked is thrown away once the task is done, and its answers once the person has
+// handled the result (DELETE /api/tasks/:id), at the latest TASK_KEEP_DAYS after it ended.
+
+/** What a task does. The apps have the words for each (packages/account-menu/src/task-texts.ts). */
+export const taskKind = z.enum([
+  "draft-talk",
+  "draft-poster",
+  "citations",
+  "fill",
+  "quick-check",
+  "practice",
+  "exam",
+  "questions",
+  "cards",
+  "syllabus",
+  "plan",
+  "transcription",
+]);
+export type TaskKind = z.infer<typeof taskKind>;
+
+/** The apps with tasks. */
+export const taskApp = z.enum([...scholarkitApp.options, "primer", "rapport"]);
+export type TaskApp = z.infer<typeof taskApp>;
+
+/** How long a result is kept that nobody opened, and work that nothing came of. */
+export const TASK_KEEP_DAYS = 7;
+/** Tasks of one account that run at a time; the others wait. */
+export const TASKS_AT_ONCE = 3;
+/** Tasks one account can have, running, waiting and ready. */
+export const TASKS_MOST = 50;
+/** The most questions to the model in one task: a column of that many entries. */
+export const TASK_TURNS_MOST = 1000;
+
+/** Where a result opens. */
+export const taskPlace = z.object({
+  /** The project in the account. */
+  project: z.string().max(64).optional(),
+  /** A project that is only on one computer: only the app that started the task can open it. */
+  device: z.string().max(64).optional(),
+  /** What the app opens inside it: a page, a file or a deck. */
+  path: z.string().max(1000).optional(),
+});
+export type TaskPlace = z.infer<typeof taskPlace>;
+
+/** One question to the assistant's model, as POST /api/assistant/turn asks it. */
+export const taskTurn = assistantTurnRequest.omit({ app: true, project: true }).extend({
+  /** The answer must have a JSON object in it: asked once more when it has none. */
+  json: z.boolean().optional(),
+});
+export type TaskTurn = z.input<typeof taskTurn>;
+
+/** The routes a task can ask in place of the model: they write their own questions to it. */
+export const taskRoute = z.enum([
+  "/api/primer/quiz",
+  "/api/primer/quiz-master/plan",
+  "/api/primer/quiz-drafts",
+  "/api/waypoint/import",
+]);
+export type TaskRoute = z.infer<typeof taskRoute>;
+
+export const taskWork = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("turns"),
+    turns: z.array(taskTurn).min(1).max(TASK_TURNS_MOST),
+  }),
+  z.object({
+    kind: z.literal("route"),
+    route: taskRoute,
+    body: z.record(z.string(), z.unknown()),
+  }),
+]);
+export type TaskWork = z.input<typeof taskWork>;
+
+/**
+ * POST /api/tasks: answers 202 with the `taskInfo`, or why it can't start, as a turn does: 403
+ * plus_needed, 429 assistant_used_up, 503 assistant_off, 413 too_long. 429 too_many_tasks with
+ * TASKS_MOST of them.
+ */
+export const taskRequest = z.object({
+  app: taskApp,
+  kind: taskKind,
+  /** What it is about, for the list: "Literature review". Empty when there is no name. */
+  name: z.string().max(300).default(""),
+  place: taskPlace.default({}),
+  /** What the app needs to show the result, as it was when the work started. */
+  data: z.record(z.string(), z.unknown()).default({}),
+  work: taskWork,
+});
+export type TaskRequest = z.input<typeof taskRequest>;
+
+export const taskProblem = z.object({ code: z.string(), message: z.string() });
+export type TaskProblem = z.infer<typeof taskProblem>;
+
+export const taskInfo = z.object({
+  id: z.string(),
+  app: taskApp,
+  kind: taskKind,
+  name: z.string(),
+  place: taskPlace,
+  /**
+   * `queued`: waits for its turn. `stopped`: by the person, with some answers in. `failed`:
+   * `problem` says why; POST /api/tasks/:id/again goes on where it stopped.
+   */
+  state: z.enum(["queued", "running", "done", "stopped", "failed"]),
+  /** Answers in, of how many. Work that is one long answer counts to 1. */
+  done: z.number().int(),
+  total: z.number().int(),
+  problem: taskProblem.nullable(),
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+  /** The person saw that it ended: no app tells them again (POST /api/tasks/:id/later). */
+  later: z.boolean(),
+});
+export type TaskInfo = z.infer<typeof taskInfo>;
+
+export const tasksResponse = z.object({ tasks: z.array(taskInfo) });
+export type TasksResponse = z.infer<typeof tasksResponse>;
+
+/** A turn's answer, a route's answer, or why there is none. */
+export const taskAnswer = z.union([
+  z.object({ reply: assistantMessage }),
+  z.object({ body: z.unknown() }),
+  z.object({ problem: taskProblem }),
+]);
+export type TaskAnswer =
+  { reply: AssistantReply } | { body: unknown } | { problem: TaskProblem };
+
+/** GET /api/tasks/:id: the task with its answers, in the order asked; null for one not in yet. */
+export const taskResult = taskInfo.extend({
+  data: z.record(z.string(), z.unknown()),
+  answers: z.array(taskAnswer.nullable()),
+});
+export type TaskResult = Omit<z.infer<typeof taskResult>, "answers"> & {
+  answers: (TaskAnswer | null)[];
+};
 
 /** The longest GET /api/primer/jobs/:id?wait= (or /api/waypoint/jobs/:id) waits: well under a proxy's response timeout. */
 export const ANSWER_JOB_WAIT_SECONDS = 25;

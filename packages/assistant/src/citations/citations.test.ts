@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { citedIn, countCited, workLabel } from "./cited";
 import { citationsInMarkdown } from "./markdown";
-import { quoteVerdict, runCheck } from "./run";
+import { quoteVerdict, runCheck, type Waiting } from "./run";
 import { pageOf, quotesIn, sentencesOf } from "./text";
 import type { CheckAnswer, CheckRequest, CitationResult } from "./types";
 
@@ -236,40 +236,35 @@ describe("running a check", () => {
     ]);
   });
 
-  it("asks the model about paraphrases, with the passages the server picked", async () => {
+  it("hands over the paraphrases for the model, with the passages the server picked", async () => {
     const results: CitationResult[] = [];
-    const judge = vi.fn(async () => ({
-      verdict: "otherwise" as const,
-      reason: "The source allows it.",
-      passage,
-      evidence: "the source",
-    }));
+    const waiting: Waiting[] = [];
+    let done = 0;
     await runCheck({
       cited,
       check: async (request) => ({
         citations: answerOf(request),
         meaning: "not_asked",
       }),
-      judge,
+      onWaiting: (one) => waiting.push(one),
       onResult: (result) => results.push(result),
+      onProgress: (now) => (done = now),
       signal: new AbortController().signal,
     });
-    expect(judge).toHaveBeenCalledTimes(3);
-    expect(results.map((r) => r.verdict)).toEqual([
-      "cant",
-      "otherwise",
-      "differs",
-      "word",
-      "otherwise",
-      "cant",
-      "word",
-      "otherwise",
-    ]);
-    expect(results[5]).toMatchObject({ cant: "no_text", source: { title: "Letter" } });
-    expect(results[1]).toMatchObject({
-      reason: "The source allows it.",
+    expect(waiting).toHaveLength(3);
+    expect(waiting[0]).toMatchObject({
+      source: { title: "On Liberty" },
       passages: [passage],
     });
+    expect(results.map((r) => r.verdict)).toEqual([
+      "cant",
+      "differs",
+      "word",
+      "cant",
+      "word",
+    ]);
+    expect(results[3]).toMatchObject({ cant: "no_text", source: { title: "Letter" } });
+    expect(done).toBe(5);
   });
 
   it("says so when the server doesn't answer", async () => {

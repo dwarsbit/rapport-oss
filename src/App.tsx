@@ -9,6 +9,8 @@ import {
   AppSwitcher,
   AccountCard,
   AccountMenu,
+  connectTasks,
+  dismissTask,
   DownloadApps,
   FeedbackProvider,
   formatCredits,
@@ -16,6 +18,9 @@ import {
   planName,
   SupportProvider,
   systemDetails,
+  TaskTray,
+  isRunning,
+  useTaskList,
   useAccountChanges,
 } from "@scholarkit/account-menu";
 import { CREDITS_PATH, usageLevel } from "@scholarkit/account-menu/plans";
@@ -93,6 +98,26 @@ export function App() {
   useAccountChanges(["recordings", "projects"], async () => {
     if (account) await Promise.all([refresh(), refreshBinders()]);
   });
+
+  // The transcriptions, and the other apps' work, at the bottom right.
+  const signedIn = Boolean(account);
+  useEffect(
+    () => (signedIn ? connectTasks(server.tasks(true)) : undefined),
+    [signedIn],
+  );
+
+  // A transcript that is open is no news any more, here or in the other apps.
+  const tasks = useTaskList();
+  const opened =
+    view.kind === "recording"
+      ? tasks.find(
+          (task) =>
+            task.app === "rapport" && task.place.path === view.id && !isRunning(task),
+        )?.id
+      : undefined;
+  useEffect(() => {
+    if (opened) void dismissTask(opened);
+  }, [opened]);
 
   // While a recording is transcribing, look again now and then, should a signal get lost.
   const busy = list?.recordings.some(
@@ -367,6 +392,16 @@ export function App() {
               }
             />
           )}
+          <TaskTray
+            app="rapport"
+            onOpen={async ({ place }) => {
+              if (!place.path) return false;
+              // The list may not have heard yet that it is transcribed.
+              await refresh();
+              go({ kind: "recording", id: place.path });
+              return true;
+            }}
+          />
         </div>
       </FeedbackProvider>
     </SupportProvider>

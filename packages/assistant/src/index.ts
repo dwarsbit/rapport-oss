@@ -127,11 +127,13 @@ export {
   runCheck,
   type Judgement,
   type RunOptions,
+  type Waiting,
 } from "./citations/run";
+export type { CheckPlace } from "./citations/background";
+export { answerText, startWork } from "./background";
 export { readKept, writeKept, type KeptCheck } from "./citations/store";
 export {
   evidenceIn,
-  judgeWith,
   readVerdict,
   suggestWith,
   verdictMessages,

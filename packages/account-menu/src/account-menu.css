@@ -3,6 +3,8 @@
    without the apps' popover, fill and warning tokens. Plain CSS, so every app's Tailwind
    setup takes it as it is. */
 
+@import "./tasks.css";
+
 .account-menu {
   position: relative;
   flex: none;

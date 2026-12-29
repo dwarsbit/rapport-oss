@@ -31,7 +31,6 @@
     "./components/SearchDialog": "./src/components/SearchDialog.tsx",
     "./components/Select": "./src/components/Select.tsx",
     "./components/StartPage": "./src/components/StartPage.tsx",
-    "./components/TaskToasts": "./src/components/TaskToasts.tsx",
     "./components/MathPopover": "./src/components/MathPopover.tsx",
     "./components/MediaViews": "./src/components/MediaViews.tsx",
     "./components/PageLinks": "./src/components/PageLinks.tsx",

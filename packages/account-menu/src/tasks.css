@@ -1,0 +1,258 @@
+/* The work in the background (TaskTray), at the bottom right of every app. On the page's own
+   tokens, as the account menu is. */
+
+.task-tray {
+  position: fixed;
+  right: var(--task-tray-right, 16px);
+  bottom: var(--task-tray-bottom, 16px);
+  z-index: 60;
+  display: grid;
+  width: min(360px, calc(100vw - 32px));
+  justify-items: end;
+  gap: 8px;
+  color: var(--popover-foreground, var(--foreground));
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+:root:has(.phone-tabs) .task-tray {
+  bottom: calc(var(--phone-tabs, 0px) + 12px);
+}
+.task-tray > * {
+  pointer-events: auto;
+}
+.task-tray p {
+  margin: 0;
+}
+.task-tray button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.task-tray button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.task-tray-card,
+.task-tray-list,
+.task-tray-pill {
+  background: var(--popover, var(--background));
+  box-shadow: var(--pop-shadow, 0 8px 24px oklch(0 0 0 / 12%), 0 0 0 1px var(--border));
+}
+.task-tray-news {
+  width: 100%;
+}
+.task-tray-card {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  animation: task-tray-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.task-tray-list {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.task-tray-list header {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.task-tray-list header p {
+  flex: 1;
+}
+.task-tray-list ul {
+  max-height: min(420px, 60vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.task-tray-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 8px 10px 12px;
+}
+.task-tray-list li + li {
+  border-top: 1px solid var(--border);
+}
+.task-tray-list footer {
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.task-tray .app-switcher-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.task-tray-body {
+  min-width: 0;
+  flex: 1;
+}
+.task-tray-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.task-tray-detail {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.task-tray-detail[data-problem] {
+  color: var(--destructive, inherit);
+}
+.task-tray-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.task-tray .task-tray-button {
+  display: inline-flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  font-weight: 500;
+}
+.task-tray .task-tray-button:hover {
+  background: var(--accent, var(--muted));
+}
+.task-tray .task-tray-button[data-main] {
+  border-color: var(--primary-edge, var(--primary-fill, var(--primary)));
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+}
+.task-tray .task-tray-button[data-main]:hover {
+  filter: brightness(1.08);
+}
+.task-tray .task-tray-button[data-quiet] {
+  border-color: transparent;
+  background: none;
+  color: var(--muted-foreground);
+}
+.task-tray .task-tray-button[data-quiet]:hover {
+  background: var(--accent, var(--muted));
+  color: inherit;
+}
+.task-tray .task-tray-cross {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.task-tray .task-tray-cross:hover {
+  background: var(--accent, var(--muted));
+  color: inherit;
+}
+
+.task-tray-bar {
+  position: relative;
+  display: block;
+  height: 3px;
+  margin: 8px 0 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--primary) 15%, transparent);
+}
+.task-tray-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--primary);
+  transition: width 0.4s ease;
+}
+/* One long answer: how far it is can't be known. */
+.task-tray-bar[data-open] > span {
+  width: 40%;
+  animation: task-tray-bar 1.8s ease-in-out infinite alternate;
+}
+
+.task-tray .task-tray-pill {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: var(--popover, var(--background));
+  font-weight: 500;
+}
+.task-tray .task-tray-pill[hidden] {
+  display: none;
+}
+.task-tray .task-tray-pill:hover {
+  background: color-mix(
+    in oklab,
+    var(--popover, var(--background)),
+    var(--foreground) 4%
+  );
+}
+.task-tray-pill > svg {
+  color: var(--muted-foreground);
+}
+.task-tray-state {
+  display: grid;
+  color: var(--primary);
+}
+.task-tray-state[data-failed] {
+  color: var(--destructive, inherit);
+}
+.task-tray-spin {
+  animation: task-tray-spin 1s linear infinite;
+}
+
+@keyframes task-tray-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes task-tray-bar {
+  to {
+    transform: translateX(150%);
+  }
+}
+@keyframes task-tray-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes task-tray-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+/* It still shows that it is busy, without moving. */
+@media (prefers-reduced-motion: reduce) {
+  .task-tray-card {
+    animation: none;
+  }
+  .task-tray-bar > span {
+    transition: none;
+  }
+  .task-tray-bar[data-open] > span {
+    width: 100%;
+    animation-name: task-tray-pulse;
+  }
+  .task-tray-spin {
+    animation: task-tray-pulse 1s ease-in-out infinite alternate;
+  }
+}
