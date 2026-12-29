@@ -39,6 +39,8 @@ export function Dialog({
       className={className ? `confirm ${className}` : "confirm"}
       aria-labelledby="dialog-title"
       onCancel={(event) => {
+        // Closing a file picker without a file sends a cancel of its own through here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         (onBack ?? onClose)();
       }}

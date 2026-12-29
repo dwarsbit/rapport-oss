@@ -71,6 +71,7 @@ function Project({
   charts,
   diagrams,
   formula,
+  lessons,
   molecules,
   symbols,
   works,
@@ -79,6 +80,7 @@ function Project({
   charts?: ChartHost;
   diagrams?: DiagramHost;
   formula?: FormulaHost;
+  lessons?: boolean;
   molecules?: MoleculeHost;
   symbols?: SymbolHost;
   works?: WorkHost;
@@ -92,6 +94,7 @@ function Project({
     charts,
     diagrams,
     formula,
+    lessons,
     molecules,
     symbols,
     works,
@@ -205,6 +208,23 @@ describe("Editor", () => {
     expect(start("citation", 6, 6)).toBe("Some @words");
     expect(start("citation", 1, 5)).toBe("Some @ words");
     expect(start("page-link", 1, 5)).toBe("Some[[ words");
+  });
+
+  it("offers the tutorial blocks only where pages can be lessons", async () => {
+    const offered = async (lessons?: boolean) => {
+      const { editor } = mount("Before", undefined, false, (page) => (
+        <Project lessons={lessons}>{page}</Project>
+      ));
+      await act(async () => {
+        editor.view.focus();
+        editor.chain().focus("end").insertContent({ type: "paragraph" }).run();
+        editor.view.dispatch(editor.state.tr.insertText("/quiz"));
+        await new Promise((done) => setTimeout(done, 20));
+      });
+      return document.body.textContent?.includes("Quiz") ?? false;
+    };
+    expect(await offered()).toBe(false);
+    expect(await offered(true)).toBe(true);
   });
 
   it("puts a new diagram where the caret is, as a picture with its name", async () => {

@@ -318,6 +318,7 @@ export function Cell({
           value={typeof value === "string" ? value : ""}
           aria-label={label}
           clearable
+          icon={false}
           placeholder={t("Empty")}
           onChange={(day) => onChange(day || null)}
           className="db-input"

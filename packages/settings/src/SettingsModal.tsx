@@ -26,6 +26,8 @@ export function SettingsModal({
       className="sk-settings-modal"
       aria-label={label}
       onCancel={(event) => {
+        // Closing a file picker without a file sends a cancel of its own through here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}

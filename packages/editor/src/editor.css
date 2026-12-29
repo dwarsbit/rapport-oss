@@ -455,6 +455,7 @@
 }
 .doc .code-bar .select-trigger,
 .doc .code-bar button {
+  height: auto;
   border: 0;
   border-radius: 4px;
   background: none;

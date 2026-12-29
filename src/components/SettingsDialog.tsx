@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Palette, SlidersHorizontal, UserRound } from "lucide-react";
+import { Mic, Palette, SlidersHorizontal, UserRound } from "lucide-react";
 import {
   LANGUAGES,
   PSEUDO_LANGUAGE,
@@ -34,7 +34,7 @@ function nameOf(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.name ?? code;
 }
 
-/** Rapport's settings: the binder recordings go to, the language, the theme and the account. */
+/** Rapport's settings: the language, the theme and the account, then the binder recordings go to. */
 export function SettingsDialog({
   onClose,
   binders,
@@ -56,24 +56,6 @@ export function SettingsDialog({
       label: t("General"),
       icon: <SlidersHorizontal />,
       cards: [
-        {
-          title: t("Recordings"),
-          rows: [
-            {
-              id: "default-binder",
-              label: t("Save new recordings in"),
-              keywords: t("binder default transcriptions save interviews"),
-              control: null,
-            },
-          ],
-          content: (
-            <DefaultBinder
-              binders={binders}
-              value={defaultBinder}
-              onChange={onDefaultBinder}
-            />
-          ),
-        },
         {
           title: t("Language"),
           hidden: languageCodes.length < 2,
@@ -127,6 +109,32 @@ export function SettingsDialog({
             },
           ],
           content: accountCard,
+        },
+      ],
+    },
+    {
+      id: "recordings",
+      own: true,
+      label: t("Recordings"),
+      icon: <Mic />,
+      cards: [
+        {
+          title: t("Recordings"),
+          rows: [
+            {
+              id: "default-binder",
+              label: t("Save new recordings in"),
+              keywords: t("binder default transcriptions save interviews"),
+              control: null,
+            },
+          ],
+          content: (
+            <DefaultBinder
+              binders={binders}
+              value={defaultBinder}
+              onChange={onDefaultBinder}
+            />
+          ),
         },
       ],
     },

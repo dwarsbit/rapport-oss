@@ -46,6 +46,8 @@ export interface DateFieldProps {
   placeholder?: string;
   /** With it, the calendar offers to take the day away. */
   clearable?: boolean;
+  /** Without it there is no calendar icon, for where one beside the field's name says enough. */
+  icon?: boolean;
   /** Opens the month as soon as the field shows. */
   autoOpen?: boolean;
   id?: string;
@@ -67,6 +69,7 @@ export function DateField({
   max,
   placeholder,
   clearable = false,
+  icon = true,
   autoOpen = false,
   id,
   className,
@@ -214,7 +217,9 @@ export function DateField({
             ? formatDate(chosen, { month: "short", day: "numeric", year: "numeric" })
             : (placeholder ?? t("No date"))}
         </span>
-        <Calendar className="size-3.5 flex-none text-muted-foreground" aria-hidden />
+        {icon && (
+          <Calendar className="size-3.5 flex-none text-muted-foreground" aria-hidden />
+        )}
       </button>
       {open &&
         host &&

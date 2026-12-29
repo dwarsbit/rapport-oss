@@ -568,7 +568,7 @@ export function ShareDialog({
                   aria-hidden
                 />
                 <Select<string>
-                  className="h-full min-w-0 flex-1 bg-transparent pr-1.5 text-[13px] outline-none"
+                  className="h-full min-w-0 flex-1 border-0 bg-transparent pr-1.5 pl-0 text-[13px] outline-none"
                   value={chosenTeam.id}
                   aria-label={t("Team to share with")}
                   options={shareable.map((team) => ({

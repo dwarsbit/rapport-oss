@@ -63,6 +63,17 @@ describe("DateField", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("leaves its icon out where the field's name has one", () => {
+    const field = show(<DateField value="2026-12-09" onChange={vi.fn()} />);
+    expect(field.querySelector("svg")).not.toBeNull();
+    act(() =>
+      root!.render(<DateField value="2026-12-09" icon={false} onChange={vi.fn()} />),
+    );
+    expect(field.querySelector("svg")).toBeNull();
+    click(field.querySelector("button"));
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
   it("moves with the arrows and picks with Enter", () => {
     const onChange = vi.fn();
     const field = show(<DateField value="2026-12-09" onChange={onChange} />);

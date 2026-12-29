@@ -2366,15 +2366,21 @@ export type SnapshotsResponse = z.infer<typeof snapshotsResponse>;
 // document once an hour; older ones are thinned out. Any member can look back at them, and the
 // owner and editors can restore the whole project or single files. A restore is an edit like
 // any other: it reaches every copy of the project, and the project as it was just before is kept
-// as a snapshot too.
+// as a snapshot too. The owner and editors also take snapshots themselves, with or without a
+// name; those stay until someone deletes them.
 
-/** published: for review links; hourly: taken while the project changes; restore: just before a restore. */
-export const snapshotKind = z.enum(["published", "hourly", "restore"]);
+/**
+ * published: for review links; hourly: taken while the project changes; restore: just before a
+ * restore; manual: someone took it.
+ */
+export const snapshotKind = z.enum(["published", "hourly", "restore", "manual"]);
 export type SnapshotKind = z.infer<typeof snapshotKind>;
 
 export const historySnapshot = z.object({
   id: z.string(),
   kind: snapshotKind,
+  /** What someone called it; only manual ones have a name. */
+  name: z.string().nullable(),
   /** Bytes of the stored document state. */
   size: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),
@@ -2384,6 +2390,33 @@ export type HistorySnapshot = z.infer<typeof historySnapshot>;
 /** GET /api/projects/:id/history (any role): every kind, newest first. */
 export const historyResponse = z.object({ snapshots: z.array(historySnapshot) });
 export type HistoryResponse = z.infer<typeof historyResponse>;
+
+/** The longest name of a snapshot. */
+export const SNAPSHOT_NAME_MAX = 100;
+
+/** A snapshot's name; empty means none. */
+const snapshotName = z
+  .string()
+  .trim()
+  .max(SNAPSHOT_NAME_MAX)
+  .transform((name) => name || null)
+  .nullable();
+
+/**
+ * POST /api/projects/:id/history (owner and editors): body. Keeps the server's document as it is
+ * now. It counts toward the owner's storage. Answers 201 with a HistorySnapshot, or 413
+ * quota_exceeded.
+ */
+export const takeSnapshotRequest = z.object({ name: snapshotName.optional() });
+export type TakeSnapshotRequest = z.input<typeof takeSnapshotRequest>;
+
+/**
+ * PATCH /api/projects/:id/history/:snapshotId (owner and editors): body. Answers with the
+ * HistorySnapshot, or 409 not_manual for a snapshot nobody took by hand. DELETE on the same path
+ * answers 204, or 409 published for a version that review links show.
+ */
+export const renameSnapshotRequest = z.object({ name: snapshotName });
+export type RenameSnapshotRequest = z.input<typeof renameSnapshotRequest>;
 
 /** GET /api/projects/:id/history/:snapshotId (any role): the project's files as the snapshot holds them. */
 export const historyFilesResponse = z.object({

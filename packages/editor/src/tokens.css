@@ -234,8 +234,23 @@
   box-shadow: var(--pop-shadow);
 }
 
-/* A dropdown (components/Select): the button keeps the look its place
-   gives it; the list is a popover with 28px rows. */
+/* A dropdown (components/Select): the button looks like a field, where its
+   place gives it no other look (utilities and an app's own classes win over
+   this layer); the list is a popover with 28px rows. */
+@layer components {
+  .select-trigger {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--background);
+    font-size: 13px;
+  }
+  .select-trigger:focus-visible {
+    border-color: var(--ring);
+    outline: none;
+  }
+}
 .select-trigger {
   display: inline-flex;
   align-items: center;

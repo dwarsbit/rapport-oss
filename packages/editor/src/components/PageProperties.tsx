@@ -161,9 +161,10 @@ function Value({
           value={property.value}
           aria-label={label}
           clearable
+          icon={false}
           placeholder={t("Empty")}
           onChange={(value) => onChange({ ...property, value })}
-          className="prop-input w-36"
+          className="prop-input flex-1"
         />
       );
     default:

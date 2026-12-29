@@ -252,6 +252,8 @@ export interface Workspace {
   /** Keep it the same object: a new one starts the search over. */
   symbols?: SymbolHost;
   works?: WorkHost;
+  /** Pages here can be lessons, so the slash menu offers the tutorial blocks. */
+  lessons?: boolean;
   /**
    * Opens a picture in the small app it was made in, such as Automata. Missing where the project
    * isn't in the account, as that app reads it from there.

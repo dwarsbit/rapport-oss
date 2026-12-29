@@ -116,6 +116,8 @@ export interface BlockItem {
   needsMolecules?: boolean;
   /** The block only works in an app with the dialogs of Automata and Logic. */
   needsWorks?: boolean;
+  /** The block is for learners, so only an app whose pages can be lessons offers it. */
+  needsLessons?: boolean;
   /** The block only works on a slide. */
   needsSlide?: boolean;
   /** Only where the app publishes sites that can have others below them. */
@@ -664,6 +666,7 @@ export const BLOCKS: BlockItem[] = [
     glyph,
     opensField: true,
     turnInto: false,
+    needsLessons: true,
     run: (chain) => chain.insertContent({ type: id, attrs: { source: newSource(id) } }),
   })),
 ];
