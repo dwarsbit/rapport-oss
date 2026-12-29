@@ -1653,6 +1653,8 @@ export const sitesOverviewResponse = z.object({
   pageUrl: z.url().nullable(),
   /** Whether search engines are asked to leave out the list we make. */
   noindex: z.boolean(),
+  /** Whether this server serves own domains. */
+  ownDomains: z.boolean(),
 });
 export type SitesOverviewResponse = z.infer<typeof sitesOverviewResponse>;
 

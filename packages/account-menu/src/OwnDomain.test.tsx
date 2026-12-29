@@ -96,6 +96,30 @@ describe("own domain", () => {
     expect(text()).toBe("");
   });
 
+  it("says when it couldn't load, and tries again", async () => {
+    const works = client({ domain: null, limit: 5, used: 0, available: true });
+    let down = true;
+    await mount(
+      <OwnDomain
+        client={{
+          ...works,
+          get: () =>
+            down ? Promise.reject(new TypeError("Failed to fetch")) : works.get(),
+        }}
+        kind="page"
+        oldAddress="scholark.it/@sam"
+        openPlans={() => {}}
+      />,
+    );
+    expect(host!.querySelector('[role="alert"]')!.textContent).toBe(
+      "Something went wrong. Try again.",
+    );
+    down = false;
+    await act(async () => button("Try again").click());
+    expect(button("Add a domain").disabled).toBe(false);
+    expect(host!.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("locks the part below Pro and points to the plans", async () => {
     const openPlans = vi.fn();
     await mount(

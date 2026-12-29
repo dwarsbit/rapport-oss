@@ -79,8 +79,10 @@ function ago(iso: string, now: number): string {
   return t("Checked {day}", { day: day(iso) });
 }
 
+/** The API's own message; the browser's, for a lost connection, says nothing to a reader. */
 const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : t("Something went wrong. Try again.");
+  (error instanceof Error && !(error instanceof TypeError) && error.message) ||
+  t("Something went wrong. Try again.");
 
 const ICON = {
   width: 11,
@@ -298,6 +300,7 @@ export function OwnDomain({
     [onChange],
   );
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     client.get().then(
@@ -307,7 +310,7 @@ export function OwnDomain({
     return () => {
       current = false;
     };
-  }, [client, take]);
+  }, [client, take, attempt]);
 
   const pending = state?.domain?.status === "pending";
   useEffect(() => {
@@ -330,7 +333,25 @@ export function OwnDomain({
     }
   };
 
-  if (!state || !state.available) return null;
+  if (!state)
+    return problem ? (
+      <section className="own-domain">
+        <p className="own-domain-alert" role="alert">
+          {problem}
+        </p>
+        <button
+          type="button"
+          className="own-domain-button"
+          onClick={() => {
+            setProblem(null);
+            setAttempt(attempt + 1);
+          }}
+        >
+          {t("Try again")}
+        </button>
+      </section>
+    ) : null;
+  if (!state.available) return null;
   const info = state.domain;
   const pro = state.limit > 0;
   const room = state.used < state.limit;
