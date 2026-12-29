@@ -48,6 +48,13 @@ const FEATURES = {
       "Authors in Binder's sidebar, their vocabulary, and a concept compared between them",
     app: "binder",
   },
+  debate: {
+    name: "Debate view",
+    about:
+      "Who responds to whom in a binder's sources, as a tab of Authors, and responses in the reader",
+    app: "binder",
+    needs: "concept-authors",
+  },
 } as const satisfies Record<string, FeatureEntry>;
 
 interface FeatureEntry {
