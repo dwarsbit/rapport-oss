@@ -5,6 +5,7 @@
 - **Transcribing in view**: a button at the bottom right shows the recordings that are being transcribed, here and in your other Scholarkit apps, and a card says when a transcript is ready.
 - **Times after a break**: the times stay right after a long pause in a recording. Before, they could be up to a minute off for a while. A long pause no longer uses AI credits either. This goes for recordings you send from now on: send an older one again to get the right times.
 - **Settings**: the binder your recordings go to is under **Recordings**, apart from the settings every app has.
+- **App list**: the list behind Rapport's icon has our two new apps: Formula, for math, and Chart, for charts of your data.
 - **Fixed**: menus have a thin border again, not a double one.
 
 ## 0.6.3 (2026-12-28)
