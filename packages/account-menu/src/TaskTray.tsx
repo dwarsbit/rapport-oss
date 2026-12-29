@@ -3,6 +3,19 @@ import { useEffect, useId, useRef, useState } from "react";
 import { pageAddress } from "./addresses";
 import { AppIcon } from "./AppSwitcher";
 import type { MenuTranslator } from "./format";
+import {
+  inviteState,
+  InviteButtons,
+  NotificationIcon,
+  openNotificationPage,
+  setPageOpener,
+} from "./NotificationBell";
+import {
+  readNotifications,
+  seenNotifications,
+  useNotifications,
+  type NotificationInfo,
+} from "./notifications";
 import { taskText } from "./task-texts";
 import {
   dismissTask,
@@ -178,7 +191,30 @@ export function TaskTray({
     if (!isRunning(wanted) && wanted.app === app) void opener.current(wanted, true);
   }, [wanted, app]);
 
-  if (!tasks.length) return null;
+  // The bell's list opens pages the way this app does.
+  useEffect(() => setPageOpener(openPage), [openPage]);
+  // A notification that came in while the app is open: one card, the newest.
+  const { fresh } = useNotifications();
+  const arrived = own ? fresh.filter((one) => one.app === app) : fresh;
+  const notice = arrived[0];
+  const noticeCard = notice && (
+    <NoticeCard
+      key={notice.id}
+      notification={notice}
+      more={arrived.length - 1}
+      translator={translator}
+      onClose={() => seenNotifications(arrived.map(({ id }) => id))}
+    />
+  );
+
+  if (!tasks.length)
+    return notice ? (
+      <div className="task-tray">
+        <div role="status" className="task-tray-news">
+          {noticeCard}
+        </div>
+      </div>
+    ) : null;
 
   const running = tasks.filter(isRunning);
   const failed = tasks.filter(({ state }) => state === "failed");
@@ -322,6 +358,7 @@ export function TaskTray({
       }}
     >
       <div role="status" className="task-tray-news">
+        {!open && noticeCard}
         {card && <div className="task-tray-card">{row(card, true)}</div>}
       </div>
       {open && (
@@ -375,6 +412,83 @@ export function TaskTray({
         </span>
         {counts[0]}
         <UpIcon />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The card for a notification that just came in, above the tray's own: what happened, with Open
+ * (or Accept and Decline for an invite) and Later. It only points at the bell's list, where the
+ * notification stays.
+ */
+function NoticeCard({
+  notification,
+  more,
+  translator,
+  onClose,
+}: {
+  notification: NotificationInfo;
+  /** How many more came in with it. */
+  more: number;
+  translator: MenuTranslator;
+  onClose: () => void;
+}) {
+  const { t, tn } = translator;
+  const { title, detail, quote, invite, page } = notification;
+  const state = inviteState(invite, translator);
+  const others =
+    more > 0
+      ? tn(more, "And 1 more under the bell", "And {count} more under the bell")
+      : null;
+  return (
+    <div className="task-tray-card" data-notice="">
+      <NotificationIcon app={notification.app} />
+      <div className="task-tray-body">
+        <p className="task-tray-title">{title}</p>
+        {quote && <p className="task-tray-detail">{`“${quote}”`}</p>}
+        {(detail ?? state ?? others) && (
+          <p className="task-tray-detail">
+            {[detail, state, others].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        {invite === "open" ? (
+          <InviteButtons notification={notification} translator={translator} />
+        ) : (
+          <div className="task-tray-buttons">
+            {page && (
+              <button
+                type="button"
+                className="task-tray-button"
+                data-main=""
+                onClick={() => {
+                  onClose();
+                  void readNotifications([notification.id]);
+                  openNotificationPage(page);
+                }}
+              >
+                {t("Open")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="task-tray-button"
+              data-quiet=""
+              onClick={onClose}
+            >
+              {t("Later")}
+            </button>
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        className="task-tray-cross"
+        aria-label={t("Close")}
+        title={t("Close")}
+        onClick={onClose}
+      >
+        <CrossIcon />
       </button>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { findNotices, knownKey, noticeKeys, noticeOf, type WorkIds } from "./notices";
 import { readKeptReferences, writeKeptReferences, type KeptReferences } from "./store";
 import type { AskNotices, PaperNotice } from "./types";
@@ -83,16 +83,25 @@ export function useNotices(
   project: string,
   works: WorkIds[],
   ask: AskNotices | null | undefined,
+  /** Called with the notices an answer has that the one before it lacked. */
+  onNew?: (notices: PaperNotice[]) => void,
 ): Notices {
   const [value, change] = useKept(project);
   const keys = [...new Set(works.flatMap(noticeKeys))].sort().join("\n");
+  const tell = useRef(onNew);
+  useEffect(() => {
+    tell.current = onNew;
+  });
 
   const renew = useCallback(async () => {
     if (!ask) return;
     const asked = keys ? keys.split("\n") : [];
     const notices = asked.length ? await findNotices(asked, ask) : [];
+    const before = new Set(keptOf(project).notices.map(knownKey));
     change((now) => ({ ...now, asked, notices, noticesAt: Date.now() }));
-  }, [ask, keys, change]);
+    const fresh = notices.filter((notice) => !before.has(knownKey(notice)));
+    if (fresh.length) tell.current?.(fresh);
+  }, [ask, keys, change, project]);
 
   useEffect(() => {
     if (!ask || !keys) return;

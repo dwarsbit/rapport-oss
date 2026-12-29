@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+- **Notifications**: a bell beside your account lists what happened in your account and your other Scholarkit apps, such as an invite to a binder or a payment that failed. Accept or decline an invite right in the list, and a card at the bottom right says what arrives while you work. Choose what comes in the apps, on your phone and by email under **Notifications** on your account page.
+
 ## 0.7.0 (2026-12-29)
 
 - **Transcribing in view**: a button at the bottom right shows the recordings that are being transcribed, here and in your other Scholarkit apps, and a card says when a transcript is ready.

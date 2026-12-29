@@ -75,3 +75,22 @@ export function noticeOf(
 /** What “I know” is kept under: a later notice for the same paper shows again. */
 export const knownKey = (notice: PaperNotice) =>
   `${notice.key}|${notice.kind}|${notice.date}`;
+
+/**
+ * New notices as the account's notifications take them (`notificationFiled` in the contracts),
+ * with the title of the work each is about.
+ */
+export function noticesToFile(
+  fresh: PaperNotice[],
+  works: readonly (WorkIds & { title?: string })[],
+) {
+  return fresh.map((notice) => ({
+    kind: "source_retracted" as const,
+    key: knownKey(notice).slice(0, 300),
+    notice:
+      notice.kind === "retracted" ? ("retraction" as const) : ("concern" as const),
+    title: works
+      .find((work) => noticeKeys(work).includes(notice.key))
+      ?.title?.slice(0, 300),
+  }));
+}

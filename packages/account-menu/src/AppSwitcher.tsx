@@ -190,7 +190,7 @@ export function AppIcon({ app }: { app: ListedApp }) {
 }
 
 /** Scholarkit's icon: its four shapes on the off-white tile. The stylesheet has its dark version. */
-const ScholarkitIcon = () => (
+export const ScholarkitIcon = () => (
   <svg viewBox="0 0 256 256" aria-hidden className="app-switcher-icon" data-kit="">
     <rect data-part="tile" width="256" height="256" rx="58" fill="#FAFAFA" />
     <rect data-part="plum" x="59" y="59" width="62" height="62" rx="7" fill="#623E64" />

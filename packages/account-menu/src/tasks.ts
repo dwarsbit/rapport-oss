@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { connectNotifications } from "./notifications";
 import { onAccountChange } from "./signals";
 
 /**
@@ -112,6 +113,11 @@ export interface TaskServer {
   ): Promise<unknown>;
   /** A page on our hosts hears of changes by signal; an app of its own asks now and then. */
   live: boolean;
+  /**
+   * The language of the words the server writes, as a notification's. Left out, the app's
+   * active language; a page that translates per request (the account's) names its own.
+   */
+  language?: string;
 }
 
 /** How often an app without signals asks, while something runs and while nothing does. */
@@ -207,7 +213,8 @@ export function refreshTasks(): Promise<void> {
 export function connectTasks(to: TaskServer): () => void {
   server = to;
   void refreshTasks();
-  const stops: (() => void)[] = [];
+  // The account's notifications come over the same connection (notifications.ts).
+  const stops: (() => void)[] = [connectNotifications(to)];
   if (to.live) stops.push(onAccountChange(["tasks"], refreshTasks));
   else {
     let timer: ReturnType<typeof setTimeout>;

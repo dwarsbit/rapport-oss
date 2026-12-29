@@ -14,6 +14,7 @@ import {
   type AccountUsage,
   type MenuTranslator,
 } from "./format";
+import { NotificationBell } from "./NotificationBell";
 import { CREDITS_PATH, planPath, usageLevel } from "./plans";
 import { SupportIcon, useContactSupport } from "./ContactSupport";
 import { UpgradeDialog } from "./UpgradeDialog";
@@ -613,7 +614,7 @@ export function AccountMenu({
     ? `${account.name} (${account.email})`
     : t("Scholarkit account");
 
-  return (
+  const menu = (
     <div ref={root} className="account-menu" data-place={place} onKeyDown={onKeyDown}>
       <button
         ref={trigger}
@@ -699,6 +700,15 @@ export function AccountMenu({
           }}
         />
       )}
+    </div>
+  );
+  // In a header the bell sits before the avatar: the account's notifications, in every app.
+  return row ? (
+    menu
+  ) : (
+    <div className="account-menu-end">
+      <NotificationBell translator={translator} />
+      {menu}
     </div>
   );
 }

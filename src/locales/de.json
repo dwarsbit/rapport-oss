@@ -1276,6 +1276,22 @@
   "Plus": "Plus",
   "Pro": "Pro",
   "Student": "Student",
+  "Now": "Jetzt",
+  "{count} min": "{count} Min.",
+  "You accepted": "Du hast angenommen",
+  "You declined": "Du hast abgelehnt",
+  "This invite has expired or was canceled": "Diese Einladung ist abgelaufen oder wurde zurückgezogen",
+  "Decline": "Ablehnen",
+  "Mark as read": "Als gelesen markieren",
+  "Notifications, {count} unread": {
+    "one": "Benachrichtigungen, 1 ungelesen",
+    "other": "Benachrichtigungen, {count} ungelesen"
+  },
+  "Notifications": "Benachrichtigungen",
+  "Mark all as read": "Alle als gelesen markieren",
+  "Notification settings": "Einstellungen für Benachrichtigungen",
+  "Nothing yet. Invites, comments and deadlines show up here.": "Noch nichts. Einladungen, Kommentare und Fristen erscheinen hier.",
+  "Show earlier": "Frühere anzeigen",
   "Assistant": "Assistent",
   "Get the assistant on our model with Plus": "Der Assistent mit unserem Modell mit Plus",
   "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.": "Stell Fragen zu deiner Arbeit, lass sie prüfen und entwerfen, ohne eigenen Schlüssel. Unser Modell läuft in der EU und wird nicht mit dem trainiert, was du sendest.",
@@ -1475,6 +1491,10 @@
   "In the background": "Im Hintergrund",
   "You can go on. Keep the app open: your own model does this.": "Du kannst weitermachen. Lass die App offen: Dein eigenes Modell erledigt das.",
   "You can go on, or close the app. It carries on.": "Du kannst weitermachen oder die App schließen. Es läuft weiter.",
+  "And {count} more under the bell": {
+    "one": "Und 1 weitere unter der Glocke",
+    "other": "Und {count} weitere unter der Glocke"
+  },
   "Get Plus": "Plus buchen",
   "Get Pro": "Pro buchen",
   "{price} a month, or {student} for students": "{price} im Monat oder {student} für Studierende",

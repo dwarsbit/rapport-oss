@@ -272,12 +272,18 @@ export const mobilePushDelete = z.object({ token: z.string().trim().min(8).max(4
  * changed elsewhere (a quiet push, nothing shown), `week` for the Monday push.
  */
 export const pushData = z.object({
-  /** refresh and week: Waypoint's; ready: a transcript of Rapport's is ready to check. */
-  kind: z.enum(["refresh", "week", "ready"]),
-  /** The study plan; for ready, the binder the interview is in. */
+  /**
+   * refresh and week: Waypoint's; ready: a transcript of Rapport's is ready to check;
+   * notification: something new in the account's list of notifications.
+   */
+  kind: z.enum(["refresh", "week", "ready", "notification"]),
+  /** The study plan; for ready, the binder the interview is in; for a notification, its project or "". */
   project: z.string(),
   /** For ready: the recording, which the app opens to check. */
   recording: z.string().optional(),
+  /** For a notification: its id, and the page that shows it (`notificationInfo.page`). */
+  notification: z.string().optional(),
+  page: z.string().optional(),
 });
 export type PushData = z.infer<typeof pushData>;
 
@@ -1045,9 +1051,10 @@ export const SYNC_PATH = "/api/sync";
 export const SIGNALS_PATH = "/api/signals";
 /**
  * `recordings`: Rapport's list. `projects`: which projects the account can open, a name or a role.
- * `tasks`: the account's work in the background (GET /api/tasks).
+ * `tasks`: the account's work in the background (GET /api/tasks). `notifications`: its list of
+ * notifications, or what is read (GET /api/notifications).
  */
-export type SignalKind = "recordings" | "projects" | "tasks";
+export type SignalKind = "recordings" | "projects" | "tasks" | "notifications";
 /** `ready` once, when the page is listening: from then on it hears every change. */
 export type SignalMessage = { ready: true } | { changed: SignalKind };
 
@@ -2499,6 +2506,14 @@ export const projectComment = z.object({
   suggestion: z.string().optional(),
 });
 export type ProjectComment = z.infer<typeof projectComment>;
+
+/**
+ * POST /api/projects/:id/comments/:commentId/notice (a member who can comment): a comment was
+ * written or resolved in the app, so the others can be told. Answers 204, or 404 `not_found`
+ * while the comment hasn't reached the server.
+ */
+export const commentNoticeRequest = z.object({ what: z.enum(["added", "resolved"]) });
+export type CommentNoticeRequest = z.infer<typeof commentNoticeRequest>;
 
 /** A text file of a snapshot. */
 export const reviewFile = z.object({ path: z.string(), text: z.string() });
@@ -5718,6 +5733,155 @@ export const taskResult = taskInfo.extend({
 export type TaskResult = Omit<z.infer<typeof taskResult>, "answers"> & {
   answers: (TaskAnswer | null)[];
 };
+
+// Notifications. What happened that an account should hear of (an invite, a comment, a deadline, a
+// plan limit) is kept as one list per account, the same in every app (GET /api/notifications). An
+// app hears of a new one, and of what was read elsewhere, by the signal "notifications". The
+// server writes the words, in the language the app asks for, so every app shows the same. A card,
+// a phone push and an email only point at the list: each stays away for what is read already.
+// Work in the background is not in it: that has its own tray (tasks).
+
+/** How long a notification is kept. */
+export const NOTIFICATION_KEEP_DAYS = 90;
+/** Notifications in one answer of the list. */
+export const NOTIFICATIONS_PAGE = 30;
+
+/** What a notification is about: the rows of the Notifications page of the account. */
+export const notificationGroup = z.enum([
+  "comments",
+  "sharing",
+  "deadlines",
+  "classes",
+  "sources",
+  "sites",
+  "plan",
+  "account",
+  "news",
+]);
+export type NotificationGroup = z.infer<typeof notificationGroup>;
+
+export const notificationInfo = z.object({
+  id: z.string(),
+  group: notificationGroup,
+  /** What happened, such as `project_invite`. New kinds come without a new version of the apps. */
+  kind: z.string(),
+  /** The app it is about, for its icon; null for the account's own, which get Scholarkit's. */
+  app: z.string().nullable(),
+  /** One line that says what happened, with who and where. */
+  title: z.string(),
+  /** A muted line under it, such as the app and the role. */
+  detail: z.string().nullable(),
+  /** Someone's own words, such as the start of a comment. */
+  quote: z.string().nullable(),
+  /**
+   * The page that shows it, by its place in Scholarkit (`pageAddress` of the account menu):
+   * /polemic/projects/<id>, or /account for the account's. Null when there is nothing to open.
+   */
+  page: z.string().nullable(),
+  /**
+   * An invite: `open` can be answered (POST /api/notifications/:id/answer); `gone` was canceled
+   * or expired. Null for every other kind.
+   */
+  invite: z.enum(["open", "accepted", "declined", "gone"]).nullable(),
+  read: z.boolean(),
+  /** Shows in the list only: no card, no count on the bell. Release news is. */
+  quiet: z.boolean(),
+  /** The project it is about: an app that has it open shows no card for it. */
+  project: z.string().nullable().optional(),
+  at: z.iso.datetime(),
+});
+export type NotificationInfo = z.infer<typeof notificationInfo>;
+
+/**
+ * GET /api/notifications?language=&before=: the newest first. `before` is the `at` of the last
+ * one of the page before. `unread` counts all of the account's, the quiet ones left out.
+ */
+export const notificationsResponse = z.object({
+  notifications: z.array(notificationInfo),
+  unread: z.number().int().nonnegative(),
+  more: z.boolean(),
+});
+export type NotificationsResponse = z.infer<typeof notificationsResponse>;
+
+/** POST /api/notifications/read: these are read, or all of them without `ids`. Answers 204. */
+export const notificationsRead = z.object({
+  ids: z.array(z.string().max(64)).max(200).optional(),
+});
+export type NotificationsRead = z.infer<typeof notificationsRead>;
+
+/**
+ * POST /api/notifications/:id/answer: accepts or declines the invite of a notification. Answers
+ * the notification as it is now; 404 `not_found` when the invite is gone, 403 `wrong_account`
+ * for an address that isn't confirmed.
+ */
+export const notificationAnswer = z.object({ accept: z.boolean() });
+export type NotificationAnswer = z.infer<typeof notificationAnswer>;
+
+/**
+ * POST /api/notifications/file (signed in): something an app found that the server can't see
+ * goes into the account's own list. The server doesn't know which papers someone has, on
+ * purpose, so a retraction is found by the app that opens the project; a calendar or a template
+ * that changed is found by Waypoint. `key` names the thing: it is told once. Answers 204.
+ */
+export const notificationFiled = z.object({
+  kind: z.enum(["source_retracted", "calendar_changed", "template_updated"]),
+  /** The project it was found in. */
+  project: z.string().max(64),
+  key: z.string().min(1).max(300),
+  /** The paper's title, or the calendar's. */
+  title: z.string().max(300).optional(),
+  /** source_retracted: a retraction, or a notice of concern. */
+  notice: z.enum(["retraction", "concern"]).optional(),
+  /** template_updated: the course. */
+  course: z.string().max(200).optional(),
+  /** calendar_changed: how many deadlines were added and moved. */
+  added: z.number().int().min(0).max(1000).optional(),
+  moved: z.number().int().min(0).max(1000).optional(),
+});
+export type NotificationFiled = z.infer<typeof notificationFiled>;
+
+/** Where a notification can go besides the list: the columns of the Notifications page. */
+export const notificationPlaces = z.object({
+  group: notificationGroup,
+  /** In the list of the apps, with its card. Null: can't be changed (the account's own). */
+  apps: z.boolean().nullable(),
+  /** As a push on the account's phones. Null: nothing of this group goes there. */
+  phone: z.boolean().nullable(),
+  /** As an email. Null: nothing of this group does, or it has its own switch elsewhere. */
+  email: z.boolean().nullable(),
+});
+export type NotificationPlaces = z.infer<typeof notificationPlaces>;
+
+/** `hour`: what is still unread after an hour. `day`: the same, once a day. `now`: at once. */
+export const notificationEmailWhen = z.enum(["hour", "day", "now"]);
+export type NotificationEmailWhen = z.infer<typeof notificationEmailWhen>;
+
+/** GET /api/notifications/settings (signed in): what the account chose, with the start for the rest. */
+export const notificationSettings = z.object({
+  groups: z.array(notificationPlaces),
+  emailWhen: notificationEmailWhen,
+  /** Whether a push names people and projects; off, a phone's lock screen shows neither. */
+  pushNames: z.boolean(),
+});
+export type NotificationSettings = z.infer<typeof notificationSettings>;
+
+/** PUT /api/notifications/settings: only what is sent changes. Answers the settings. */
+export const notificationSettingsRequest = z.object({
+  groups: z
+    .array(
+      z.object({
+        group: notificationGroup,
+        apps: z.boolean().optional(),
+        phone: z.boolean().optional(),
+        email: z.boolean().optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
+  emailWhen: notificationEmailWhen.optional(),
+  pushNames: z.boolean().optional(),
+});
+export type NotificationSettingsRequest = z.infer<typeof notificationSettingsRequest>;
 
 /** The longest GET /api/primer/jobs/:id?wait= (or /api/waypoint/jobs/:id) waits: well under a proxy's response timeout. */
 export const ANSWER_JOB_WAIT_SECONDS = 25;

@@ -1276,6 +1276,22 @@
   "Plus": "Plus",
   "Pro": "Pro",
   "Student": "Student",
+  "Now": "Now",
+  "{count} min": "{count} min",
+  "You accepted": "You accepted",
+  "You declined": "You declined",
+  "This invite has expired or was canceled": "This invite has expired or was canceled",
+  "Decline": "Decline",
+  "Mark as read": "Mark as read",
+  "Notifications, {count} unread": {
+    "one": "Notifications, 1 unread",
+    "other": "Notifications, {count} unread"
+  },
+  "Notifications": "Notifications",
+  "Mark all as read": "Mark all as read",
+  "Notification settings": "Notification settings",
+  "Nothing yet. Invites, comments and deadlines show up here.": "Nothing yet. Invites, comments and deadlines show up here.",
+  "Show earlier": "Show earlier",
   "Assistant": "Assistant",
   "Get the assistant on our model with Plus": "Get the assistant on our model with Plus",
   "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.": "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.",
@@ -1475,6 +1491,10 @@
   "In the background": "In the background",
   "You can go on. Keep the app open: your own model does this.": "You can go on. Keep the app open: your own model does this.",
   "You can go on, or close the app. It carries on.": "You can go on, or close the app. It carries on.",
+  "And {count} more under the bell": {
+    "one": "And 1 more under the bell",
+    "other": "And {count} more under the bell"
+  },
   "Get Plus": "Get Plus",
   "Get Pro": "Get Pro",
   "{price} a month, or {student} for students": "{price} a month, or {student} for students",

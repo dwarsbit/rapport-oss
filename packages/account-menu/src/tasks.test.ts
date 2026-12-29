@@ -53,6 +53,8 @@ const call = vi.fn((method: string, path: string) =>
         : undefined,
   ),
 );
+/** How often the list of tasks was asked for; the notifications ask over the same server. */
+const listed = () => call.mock.calls.filter(([, path]) => path === "/api/tasks").length;
 const stops: (() => void)[] = [];
 const connect = () => {
   const stop = connectTasks({ call, live: false });
@@ -81,12 +83,12 @@ describe("the account's tasks", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(ids()).toEqual(["b", "a"]);
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(call).toHaveBeenCalledTimes(2);
+    expect(listed()).toBe(2);
     answer = [];
     await vi.advanceTimersByTimeAsync(5_000);
     expect(ids()).toEqual([]);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(call).toHaveBeenCalledTimes(3);
+    expect(listed()).toBe(3);
   });
 
   it("starts, stops and dismisses on the server", async () => {

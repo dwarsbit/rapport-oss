@@ -26,6 +26,20 @@ export {
   type ProjectsPageProps,
 } from "./ProjectsPage";
 export { onAccountChange, useAccountChanges, type AccountChange } from "./signals";
+export { NotificationBell, type NotificationBellProps } from "./NotificationBell";
+export {
+  connectNotifications,
+  currentNotifications,
+  fileNotification,
+  readNotifications,
+  refreshNotifications,
+  setOpenProject,
+  setSystemNotifier,
+  useNotifications,
+  type FoundNotification,
+  type NotificationInfo,
+  type NotificationList,
+} from "./notifications";
 export { taskProblem } from "./task-texts";
 export { TaskTray, type TaskTrayProps } from "./TaskTray";
 export {

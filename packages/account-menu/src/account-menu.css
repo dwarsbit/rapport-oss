@@ -4,12 +4,20 @@
    setup takes it as it is. */
 
 @import "./tasks.css";
+@import "./notifications.css";
 
 .account-menu {
   position: relative;
   flex: none;
   font-size: 13px;
   line-height: 1.35;
+}
+/* In a header: the bell, then the avatar. */
+.account-menu-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
 }
 .account-menu[data-place="row"] {
   flex: auto;

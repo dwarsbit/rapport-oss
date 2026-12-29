@@ -1,0 +1,248 @@
+/* The bell and its list of notifications (NotificationBell), before the avatar in every app's
+   header. On the page's own tokens, as the account menu is. */
+
+.notifications {
+  position: relative;
+  flex: none;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.notifications p {
+  margin: 0;
+}
+.notifications button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.notifications button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.notifications button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.notifications .notifications-bell,
+.notifications .notifications-tool {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.notifications .notifications-bell:hover,
+.notifications .notifications-bell[aria-expanded="true"],
+.notifications .notifications-tool:not(:disabled):hover {
+  background: var(--accent, var(--muted));
+  color: var(--foreground);
+}
+.notifications-unread {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--background);
+}
+
+.notifications-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -34px;
+  z-index: 40;
+  display: flex;
+  width: min(392px, calc(100vw - 16px));
+  max-height: min(620px, calc(100vh - 80px));
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--popover, var(--card, var(--background)));
+  color: var(--popover-foreground, var(--foreground));
+  box-shadow: var(--pop-shadow, 0 8px 24px oklch(0 0 0 / 12%), 0 0 0 1px var(--border));
+  text-align: left;
+}
+.notifications-list > header {
+  display: flex;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
+}
+.notifications-list > header p {
+  flex: 1;
+}
+.notifications-list > ul {
+  min-height: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.notifications-none {
+  padding: 28px 24px 32px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.notifications-list > footer {
+  flex: none;
+  border-top: 1px solid var(--border);
+}
+.notifications-list > footer button {
+  width: 100%;
+  height: 38px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.notifications-list > footer button:not(:disabled):hover {
+  background: var(--accent, var(--muted));
+  color: var(--foreground);
+}
+
+.notifications-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+}
+.notifications-row + .notifications-row {
+  border-top: 1px solid var(--border);
+}
+.notifications-row[data-unread] {
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+}
+.notifications .app-switcher-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.notifications-body {
+  min-width: 0;
+  flex: 1;
+}
+.notifications .notifications-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: 4px;
+  text-align: left;
+}
+.notifications button.notifications-open:hover .notifications-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.notifications-title,
+.notifications-quote,
+.notifications-detail {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.notifications-title {
+  font-weight: 500;
+}
+.notifications-row[data-unread] .notifications-title {
+  font-weight: 600;
+}
+.notifications-quote {
+  margin-top: 1px;
+}
+.notifications-detail {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.notifications-detail[data-problem] {
+  margin-top: 6px;
+  color: var(--destructive, inherit);
+}
+.notifications-when {
+  flex: none;
+  padding-top: 1px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.notifications .notifications-dot {
+  display: grid;
+  width: 16px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+}
+.notifications-dot::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--primary);
+  content: "";
+}
+.notifications-dot[data-read]::before {
+  background: none;
+}
+
+/* Accept and Decline, in a row of the list and on the card of the tray. */
+.notifications-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.notifications-buttons .notifications-button {
+  display: inline-flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.notifications-buttons .notifications-button:hover {
+  background: var(--accent, var(--muted));
+}
+.notifications-buttons .notifications-button[data-main] {
+  border-color: var(--primary-edge, var(--primary-fill, var(--primary)));
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+}
+.notifications-buttons .notifications-button[data-main]:hover {
+  filter: brightness(1.08);
+}
+.notifications-buttons .notifications-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.task-tray .notifications-detail {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.task-tray .notifications-detail[data-problem] {
+  color: var(--destructive, inherit);
+}
+
+/* A phone: the list is as wide as the screen allows. */
+@media (max-width: 480px) {
+  .notifications-list {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 52px);
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}

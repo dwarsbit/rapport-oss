@@ -4,6 +4,7 @@
 //! - `crash`: a panic kept for the page to report.
 //! - `links`: the addresses an app opens outside itself.
 //! - `push` (feature `push`): the phone's push token, for the apps that push.
+//! - `notify` (feature `notify`, desktop): a notification of the computer's own.
 //!
 //! An app says who it is once, first thing when it starts:
 //!
@@ -25,6 +26,11 @@ use std::sync::OnceLock;
 pub mod account;
 pub mod crash;
 pub mod links;
+#[cfg(all(
+    feature = "notify",
+    not(any(target_os = "android", target_os = "ios"))
+))]
+pub mod notify;
 #[cfg(feature = "push")]
 pub mod push;
 

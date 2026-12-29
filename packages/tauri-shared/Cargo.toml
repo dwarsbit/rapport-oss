@@ -12,6 +12,8 @@ name = "scholarkit_tauri"
 [features]
 # "A transcript is ready to check": the phone's push token (src/push.rs), for the apps that push.
 push = ["dep:tauri-plugin-notifications"]
+# A notification of the computer's own (src/notify.rs), for the desktop apps.
+notify = ["dep:tauri-plugin-notification"]
 
 [dependencies]
 tauri = { version = "2", features = [] }
@@ -29,6 +31,10 @@ getrandom = "0.3"
 tauri-plugin-deep-link = "2"
 # Pushes (APNs, Firebase): a fork of Tauri's notification plugin that can push.
 tauri-plugin-notifications = { version = "=0.5.0-rc.18", default-features = false, features = ["push-notifications"], optional = true }
+
+# The desktop apps: what arrives in the account's notifications while the window is in the background.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-notification = { version = "2", optional = true }
 
 # The sign-in on Android, encrypted with a key of the Android Keystore (src/account.rs).
 [target.'cfg(target_os = "android")'.dependencies]

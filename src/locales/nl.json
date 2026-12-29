@@ -1276,6 +1276,22 @@
   "Plus": "Plus",
   "Pro": "Pro",
   "Student": "Student",
+  "Now": "Nu",
+  "{count} min": "{count} min",
+  "You accepted": "Je hebt geaccepteerd",
+  "You declined": "Je hebt afgewezen",
+  "This invite has expired or was canceled": "Deze uitnodiging is verlopen of ingetrokken",
+  "Decline": "Afwijzen",
+  "Mark as read": "Markeren als gelezen",
+  "Notifications, {count} unread": {
+    "one": "Meldingen, 1 ongelezen",
+    "other": "Meldingen, {count} ongelezen"
+  },
+  "Notifications": "Meldingen",
+  "Mark all as read": "Alles markeren als gelezen",
+  "Notification settings": "Instellingen voor meldingen",
+  "Nothing yet. Invites, comments and deadlines show up here.": "Nog niets. Uitnodigingen, opmerkingen en deadlines verschijnen hier.",
+  "Show earlier": "Eerdere tonen",
   "Assistant": "Assistent",
   "Get the assistant on our model with Plus": "De assistent op ons model met Plus",
   "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.": "Stel vragen over je werk, laat het nakijken en opzetten, zonder eigen sleutel. Ons model draait in de EU en wordt niet getraind op wat je stuurt.",
@@ -1475,6 +1491,10 @@
   "In the background": "Op de achtergrond",
   "You can go on. Keep the app open: your own model does this.": "Je kunt verder. Houd de app open: je eigen model doet dit.",
   "You can go on, or close the app. It carries on.": "Je kunt verder, of de app sluiten. Dit loopt door.",
+  "And {count} more under the bell": {
+    "one": "En nog 1 onder de bel",
+    "other": "En nog {count} onder de bel"
+  },
   "Get Plus": "Plus nemen",
   "Get Pro": "Pro nemen",
   "{price} a month, or {student} for students": "{price} per maand, of {student} voor studenten",

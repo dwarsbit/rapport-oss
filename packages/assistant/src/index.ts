@@ -181,6 +181,7 @@ export {
   findNotices,
   knownKey,
   noticeKeys,
+  noticesToFile,
   noticeOf,
   plainDoi,
 } from "./references/notices";
