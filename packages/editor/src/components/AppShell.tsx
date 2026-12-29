@@ -77,21 +77,53 @@ export function AppLoading({
           <Bone className="ml-1 size-7 rounded-full" />
         </div>
         <div className="grid min-h-0 flex-1 place-items-center p-6 text-center">
-          <div className="flex flex-col items-center gap-3">
-            {!failed && <KitLoader />}
-            <p
-              className={cn(
-                "text-sm",
-                failed ? "text-foreground" : "text-muted-foreground",
-              )}
-              role={failed ? "alert" : "status"}
-            >
-              {status}
-            </p>
+          <Waiting status={status} failed={failed}>
             {children}
-          </div>
+          </Waiting>
         </div>
       </main>
+    </div>
+  );
+}
+
+/**
+ * The loading screen before a list of projects, which has no sidebar to show yet: the
+ * Scholarkit loader alone in the middle.
+ */
+export function PageLoading({
+  status,
+  failed = false,
+  children,
+}: Pick<Parameters<typeof AppLoading>[0], "status" | "failed" | "children">) {
+  return (
+    <div className="grid h-full place-items-center p-6 text-center">
+      <Waiting status={status} failed={failed}>
+        {children}
+      </Waiting>
+    </div>
+  );
+}
+
+/** The loader with what is happening, or why it didn't work and what to do next. */
+function Waiting({
+  status,
+  failed,
+  children,
+}: {
+  status: string;
+  failed: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      {!failed && <KitLoader />}
+      <p
+        className={cn("text-sm", failed ? "text-foreground" : "text-muted-foreground")}
+        role={failed ? "alert" : "status"}
+      >
+        {status}
+      </p>
+      {children}
     </div>
   );
 }

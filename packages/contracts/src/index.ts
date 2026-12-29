@@ -3458,6 +3458,7 @@ export type AdminMailRequest = z.infer<typeof adminMailRequest>;
 export * from "./paths.js";
 export * from "./project-files.js";
 export * from "./primer-quizzes.js";
+export * from "./quiz-subjects.js";
 export * from "./worked-diagrams.js";
 export * from "./worked-questions.js";
 export * from "./worked-solutions.js";
