@@ -64,8 +64,8 @@ overrides:
   "@esbuild-kit/core-utils>esbuild": ^0.25.12
 
 # Advisories pnpm audit leaves out, each for a reason above.
-auditConfig:
-  ignoreGhsas:
+audit:
+  ignore:
     # zod 3 in the shadcn CLI.
     - GHSA-mrhx-c7xc-m3w5
 
