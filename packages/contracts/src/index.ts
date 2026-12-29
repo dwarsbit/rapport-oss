@@ -1322,6 +1322,11 @@ export const siteInfo = z.object({
   publishedAt: z.iso.datetime(),
   /** Where the owner's sites page shows the site. A server from before sites pages leaves it out. */
   placement: z.enum(["pin", "list", "off"]).optional(),
+  /**
+   * Whether the owner asks search engines to leave the site out. They are asked for a closed site
+   * too, whatever this says. An older server leaves it out.
+   */
+  noindex: z.boolean().optional(),
   /** Whether readers need a password or a place on a list. An older server leaves it out. */
   closed: z.boolean().optional(),
 });
@@ -1370,6 +1375,11 @@ export const publishSiteRequest = z.object({
    * MAX_PINNED_SITES.
    */
   placement: z.enum(["pin", "list", "off"]).optional(),
+  /**
+   * Asks search engines to leave the site out, wherever it is shown. Without it the site keeps
+   * what it has, or can be found the first time.
+   */
+  noindex: z.boolean().optional(),
 });
 export type PublishSiteRequest = z.infer<typeof publishSiteRequest>;
 
