@@ -249,11 +249,14 @@ export function AgreementProvider({
 export const agreementMissing = (standing: AgreementStanding | null) =>
   standing !== null && standing.needed && !standing.covered;
 
+/** What needs the agreement: students in Primer, learners of a tutorial, or the readers of a site. */
+export type AgreementUse = "students" | "learners" | "readers";
+
 /**
  * What a teacher without an agreement sees where they would use student accounts: why it is
  * needed, with reading and accepting it, or whom it waits for. Nothing once it is accepted.
  */
-export function AgreementNotice({ about }: { about: "students" | "learners" }) {
+export function AgreementNotice({ about }: { about: AgreementUse }) {
   const { standing, open, run, words } = useAgreement();
   const { t, language } = words;
   const [busy, setBusy] = useState(false);
@@ -298,7 +301,9 @@ export function AgreementNotice({ about }: { about: "students" | "learners" }) {
             )}{" "}
             {about === "learners"
               ? t("Until then everyone can read and practice.")
-              : t("Until then students can answer quizzes anonymously.")}
+              : about === "readers"
+                ? t("Until then nobody can sign in. A password works right away.")
+                : t("Until then students can answer quizzes anonymously.")}
           </p>
           {says}
           <div className="agreement-buttons">
@@ -348,7 +353,9 @@ export function AgreementNotice({ about }: { about: "students" | "learners" }) {
               ? t("The processor agreement has a new version")
               : about === "learners"
                 ? t("Learners need a processor agreement to sign in")
-                : t("Student accounts need a processor agreement")}
+                : about === "readers"
+                  ? t("A list of people needs a processor agreement")
+                  : t("Student accounts need a processor agreement")}
         </h3>
         <p>
           {update
@@ -359,9 +366,13 @@ export function AgreementNotice({ about }: { about: "students" | "learners" }) {
               ? t(
                   "Without one everyone can read and practice, and progress stays in their browser. With one you see who did what, and learners can hand in assignments.",
                 )
-              : t(
-                  "You'll see names, email addresses and results of students. The agreement says how Scholarkit handles them for you or your university. You accept it once, for all your classes.",
-                )}
+              : about === "readers"
+                ? t(
+                    "You keep names and email addresses of your readers, and see who signed in. The agreement says how Scholarkit handles them for you or your university. You accept it once, for all your sites and classes.",
+                  )
+                : t(
+                    "You'll see names, email addresses and results of students. The agreement says how Scholarkit handles them for you or your university. You accept it once, for all your classes.",
+                  )}
         </p>
         {says}
         <div className="agreement-buttons">

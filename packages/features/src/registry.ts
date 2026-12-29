@@ -26,6 +26,11 @@ const FEATURES = {
       "The app for chemical structures, and molecules in Cursive, Polemic and Binder",
     app: "molecule",
   },
+  "protected-sites": {
+    name: "Protected sites",
+    about: "Cursive sites that need a password, or a place on a list of people",
+    app: "cursive",
+  },
   "worked-questions": {
     name: "New kinds of questions",
     about:
@@ -44,7 +49,7 @@ interface FeatureEntry {
   needs?: string;
 }
 
-export type FeatureApp = "formula" | "chart" | "molecule" | "primer";
+export type FeatureApp = "cursive" | "formula" | "chart" | "molecule" | "primer";
 export type FeatureId = keyof typeof FEATURES;
 
 export interface Feature extends FeatureEntry {

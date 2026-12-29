@@ -506,6 +506,12 @@ export const takeDownRequest = takeDownTarget
   });
 export type TakeDownRequest = z.infer<typeof takeDownRequest>;
 
+/**
+ * POST /api/admin/reports/open: the address that lets the admin in to a reported site that has a
+ * password or a list, for an hour. Answers siteOpenResponse. Written to the audit log.
+ */
+export const openReportedSiteRequest = z.object({ id: z.string().min(1).max(100) });
+
 /** POST /api/admin/reports/dismiss: closes these open reports without action. */
 export const dismissReportsRequest = z.object({
   reports: z.array(z.string().min(1).max(100)).min(1).max(500),
@@ -545,6 +551,8 @@ export const adminReportGroup = z.object({
   /** When the site or template was last published, and its pages. */
   published: z.object({ at: z.iso.datetime(), pages: z.number().int() }).nullable(),
   takenDown: z.object({ at: z.iso.datetime(), ground: z.string() }).nullable(),
+  /** A site with a password or a list of people: POST /api/admin/reports/open lets an admin in. */
+  closed: z.boolean(),
   reports: z.array(adminReportEntry),
 });
 export type AdminReportGroup = z.infer<typeof adminReportGroup>;
@@ -1314,6 +1322,8 @@ export const siteInfo = z.object({
   publishedAt: z.iso.datetime(),
   /** Where the owner's sites page shows the site. A server from before sites pages leaves it out. */
   placement: z.enum(["pin", "list", "off"]).optional(),
+  /** Whether readers need a password or a place on a list. An older server leaves it out. */
+  closed: z.boolean().optional(),
 });
 export type SiteInfo = z.infer<typeof siteInfo>;
 
@@ -2808,6 +2818,8 @@ export const adminActionName = z.enum([
   "take_down",
   "lift_take_down",
   "dismiss_reports",
+  /** Looked at a site closed with a password or a list, after a report about it. */
+  "open_closed_site",
   /** The monthly release news: a test to the admin, handed to Brevo, taken back. */
   "test_release_news",
   "schedule_release_news",
@@ -3217,7 +3229,7 @@ export const adminFeaturesResponse = z.object({
       name: z.string(),
       about: z.string(),
       /** The app whose icon stands beside it. */
-      app: z.enum(["formula", "chart", "molecule", "primer"]),
+      app: z.enum(["cursive", "formula", "chart", "molecule", "primer"]),
       state: featureState,
       /** Null when nobody changed it yet. */
       changedAt: z.iso.datetime().nullable(),
@@ -3299,6 +3311,7 @@ export * from "./agreements.js";
 export * from "./primer-assignments.js";
 export * from "./primer-classes.js";
 export * from "./email-domains.js";
+export * from "./site-access.js";
 export * from "./site-address.js";
 export * from "./students.js";
 
