@@ -691,6 +691,129 @@ export const adminNewsScheduleRequest = z.object({
 });
 export type AdminNewsScheduleRequest = z.infer<typeof adminNewsScheduleRequest>;
 
+/** The apps a news post can be about, in the order their chips show. */
+export const NEWS_APPS = [
+  "binder",
+  "polemic",
+  "cursive",
+  "waypoint",
+  "primer",
+  "rapport",
+  "automata",
+  "figure",
+  "logic",
+  "formula",
+  "chart",
+] as const;
+export const newsApp = z.enum(NEWS_APPS);
+export type NewsApp = z.infer<typeof newsApp>;
+
+export const NEWS_TITLE_MAX = 160;
+export const NEWS_SUMMARY_MAX = 400;
+export const NEWS_BODY_MAX = 100_000;
+
+/** Addresses under /news that are pages of the website's own. */
+const NEWS_OWN_PAGES = ["confirm", "leave", "preview"];
+
+/** The end of a news post's address, /news/<slug>: lowercase letters, digits and dashes. */
+export const newsSlug = z
+  .string()
+  .max(100, "Keep the address under 100 characters")
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    "Use lowercase letters, digits and dashes for the address",
+  )
+  .refine(
+    (slug) => !NEWS_OWN_PAGES.includes(slug),
+    "The website has a page of its own at this address",
+  );
+
+/** GET /api/news/posts and /api/news/preview/<token>: a post as the website shows it. */
+export const newsPost = z.object({
+  slug: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  /** When it went out; for the preview of a draft, now. */
+  publishedAt: z.iso.datetime(),
+  apps: z.array(newsApp),
+  /** Markdown. */
+  body: z.string(),
+});
+export type NewsPost = z.infer<typeof newsPost>;
+/** Every post that is out, newest first. */
+export const newsPostsResponse = z.object({ posts: z.array(newsPost) });
+export type NewsPostsResponse = z.infer<typeof newsPostsResponse>;
+
+/** draft: no time set; scheduled: goes out by itself at publishAt; published: that time passed. */
+export const newsPostStatus = z.enum(["draft", "scheduled", "published"]);
+export type NewsPostStatus = z.infer<typeof newsPostStatus>;
+
+/** GET /api/admin/posts: every post, without its text. */
+export const adminNewsPostRow = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** Empty until a draft has an address. */
+  slug: z.string(),
+  apps: z.array(newsApp),
+  status: newsPostStatus,
+  publishAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime(),
+});
+export type AdminNewsPostRow = z.infer<typeof adminNewsPostRow>;
+export const adminNewsPostsResponse = z.object({ posts: z.array(adminNewsPostRow) });
+export type AdminNewsPostsResponse = z.infer<typeof adminNewsPostsResponse>;
+
+/** GET /api/admin/posts/<id>, and the answer to every change of the post. */
+export const adminNewsPost = adminNewsPostRow.extend({
+  summary: z.string(),
+  body: z.string(),
+  /** Goes up with every change; a save names the one it started from. */
+  version: z.number().int(),
+  /** The post on the website, by a link only admins get. */
+  previewUrl: z.string(),
+  /** Its address on the website, once it has one. */
+  url: z.string().nullable(),
+});
+export type AdminNewsPost = z.infer<typeof adminNewsPost>;
+
+/** PUT /api/admin/posts/<id>. A draft may still miss anything. */
+export const adminNewsPostRequest = z.object({
+  title: z.string().trim().max(NEWS_TITLE_MAX, "Keep the title under 160 characters"),
+  summary: z
+    .string()
+    .trim()
+    .max(NEWS_SUMMARY_MAX, "Keep the summary under 400 characters"),
+  slug: z.union([z.literal(""), newsSlug]),
+  apps: z.array(newsApp).max(NEWS_APPS.length),
+  body: z.string().max(NEWS_BODY_MAX, "Keep the post under 100,000 characters"),
+  version: z.number().int(),
+  /** Whether the editor knows the post is out: saving a draft never changes the website. */
+  published: z.boolean(),
+});
+export type AdminNewsPostRequest = z.infer<typeof adminNewsPostRequest>;
+
+/** POST /api/admin/posts/<id>/publish: now, or at a set time. A time that passed dates the post. */
+export const adminNewsPublishRequest = z.object({
+  at: z.iso.datetime({ offset: true }).optional(),
+  version: z.number().int(),
+});
+export type AdminNewsPublishRequest = z.infer<typeof adminNewsPublishRequest>;
+
+/** POST /api/admin/posts/pictures (the picture as the body): where it is served. */
+export const adminNewsPictureResponse = z.object({ url: z.string() });
+export type AdminNewsPictureResponse = z.infer<typeof adminNewsPictureResponse>;
+
+/** The address a title gives a post: "What's new in Binder?" becomes whats-new-in-binder. */
+export function newsSlugOf(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f'’]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 80)
+    .replace(/^-+|-+$/g, "");
+}
+
 /**
  * The ?ref= of a link to Scholarkit, kept on the account it signs up: "review" (a Polemic review
  * link), "site" (a Cursive site), "website", or an ad's own name. Lowercase letters, digits and
@@ -3009,6 +3132,14 @@ export const adminActionName = z.enum([
   "remove_tester",
   /** Admin → Custom domains: made a Bunny zone. */
   "add_domain_zone",
+  /** Admin → News posts, and an admin's AI app, which only drafts. */
+  "create_news_post",
+  "draft_news_post",
+  "update_news_post",
+  "publish_news_post",
+  "schedule_news_post",
+  "unpublish_news_post",
+  "delete_news_post",
 ]);
 export type AdminActionName = z.infer<typeof adminActionName>;
 
