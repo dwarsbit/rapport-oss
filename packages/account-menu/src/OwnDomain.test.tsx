@@ -42,7 +42,7 @@ const info = (over: Partial<OwnDomainInfo> = {}): OwnDomainInfo => ({
     {
       type: "CNAME",
       name: "course.example.org",
-      value: "domains.scholark.it",
+      value: "k7m2q9wx.d1.scholark.it",
       found: false,
     },
   ],

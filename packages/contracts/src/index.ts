@@ -3007,6 +3007,8 @@ export const adminActionName = z.enum([
   "set_feature",
   "add_tester",
   "remove_tester",
+  /** Admin → Custom domains: made a Bunny zone. */
+  "add_domain_zone",
 ]);
 export type AdminActionName = z.infer<typeof adminActionName>;
 
@@ -3467,6 +3469,28 @@ export const adminReviewResetResponse = z.object({
   password: z.string(),
 });
 export type AdminReviewResetResponse = z.infer<typeof adminReviewResetResponse>;
+
+/**
+ * Admin → Custom domains (GET /api/admin/domains): the Bunny zones and the places in each.
+ * POST /api/admin/domains/zones makes the next zone and answers the same.
+ */
+export const adminDomainsResponse = z.object({
+  /** Whether Bunny takes the server's key; null without a key, or when Bunny didn't answer. */
+  keyWorks: z.boolean().nullable(),
+  zones: z.array(
+    z.object({
+      /** Bunny's pull zone ID. */
+      id: z.string(),
+      /** The name its domains' addresses are below: d1.scholark.it. */
+      name: z.string(),
+      used: z.number().int().nonnegative(),
+    }),
+  ),
+  perZone: z.number().int().positive(),
+  /** Settings the server needs before it can use Bunny for this. */
+  missing: z.array(z.string()),
+});
+export type AdminDomainsResponse = z.infer<typeof adminDomainsResponse>;
 
 /** PUT /api/admin/mail: turns the switch on or off. */
 export const adminMailRequest = z.object({ viaBrevo: z.boolean() });
