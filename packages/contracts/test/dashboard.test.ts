@@ -14,7 +14,14 @@ describe("the dashboard's layout", () => {
     expect(
       dashboardLayoutOf({ order: ["comments", "deadlines"], hidden: ["practice"] }),
     ).toEqual({
-      order: ["comments", "deadlines", "practice", "grading", "transcripts"],
+      order: [
+        "comments",
+        "deadlines",
+        "practice",
+        "grading",
+        "transcripts",
+        "highlight",
+      ],
       hidden: ["practice"],
     });
   });

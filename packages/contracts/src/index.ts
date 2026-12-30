@@ -6598,6 +6598,8 @@ export const DASHBOARD_WIDGETS = [
   "comments",
   /** Rapport: transcripts to check. */
   "transcripts",
+  /** A feature of one of the apps, another one every hour (apps/account/lib/highlights.ts). */
+  "highlight",
 ] as const;
 export const dashboardWidget = z.enum(DASHBOARD_WIDGETS);
 export type DashboardWidget = z.infer<typeof dashboardWidget>;
