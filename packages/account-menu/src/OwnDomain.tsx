@@ -17,6 +17,8 @@ export interface OwnDomainRecord {
 export interface OwnDomainInfo {
   domain: string;
   url: string;
+  /** The domain the owner registered; a server from before the field leaves it out. */
+  zone?: string;
   status: "pending" | "live" | "broken" | "parked";
   records: OwnDomainRecord[];
   pointsTo: string | null;
@@ -59,8 +61,9 @@ export interface OwnDomainProps {
   bare?: boolean;
 }
 
-/** While a domain waits for its records, the part asks again this often. */
+/** While a domain waits for its records or its certificate, the part asks again this often. */
 const POLL_MS = 60_000;
+const HOUR_MS = 60 * 60_000;
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", {
@@ -85,20 +88,22 @@ const messageOf = (error: unknown) =>
   t("Something went wrong. Try again.");
 
 const ICON = {
-  width: 11,
-  height: 11,
+  width: 14,
+  height: 14,
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 2.4,
+  strokeWidth: 2,
   strokeLinecap: "round",
   strokeLinejoin: "round",
   "aria-hidden": true,
 } as const;
+/** A state's mark sits in an 18px circle. */
+const SMALL = { width: 11, height: 11, strokeWidth: 2.6 } as const;
 
-// Lucide's check and copy (ISC).
-const CheckIcon = () => (
-  <svg {...ICON}>
+// Lucide's icons (ISC).
+const CheckIcon = ({ small = false }: { small?: boolean }) => (
+  <svg {...ICON} {...(small && SMALL)}>
     <path d="M20 6 9 17l-5-5" />
   </svg>
 );
@@ -108,125 +113,281 @@ const CopyIcon = () => (
     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
   </svg>
 );
+const ClockIcon = () => (
+  <svg {...ICON} {...SMALL}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 6v6l4 2" />
+  </svg>
+);
+const AlertIcon = () => (
+  <svg {...ICON} {...SMALL}>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" x2="12" y1="8" y2="12" />
+    <line x1="12" x2="12.01" y1="16" y2="16" />
+  </svg>
+);
+const LockIcon = () => (
+  <svg {...ICON} {...SMALL}>
+    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+);
+const LoaderIcon = () => (
+  <svg {...ICON} {...SMALL} className="own-domain-spin">
+    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+  </svg>
+);
+const ChevronIcon = ({ open }: { open: boolean }) => (
+  <svg {...ICON}>
+    <path d={open ? "m6 9 6 6 6-6" : "m9 18 6-6-6-6"} />
+  </svg>
+);
+const RefreshIcon = () => (
+  <svg {...ICON} width={13} height={13}>
+    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+    <path d="M8 16H3v5" />
+  </svg>
+);
 
-function Copy({ value }: { value: string }) {
+/** Where a record or the certificate stands. */
+type Step = "ok" | "wait" | "bad" | "next" | "making";
+
+const Mark = ({ step }: { step: Step }) => (
+  <span
+    className={`own-domain-mark own-domain-mark-${step === "making" ? "wait" : step}`}
+    aria-hidden="true"
+  >
+    {step === "ok" ? (
+      <CheckIcon small />
+    ) : step === "bad" ? (
+      <AlertIcon />
+    ) : step === "next" ? (
+      <LockIcon />
+    ) : step === "making" ? (
+      <LoaderIcon />
+    ) : (
+      <ClockIcon />
+    )}
+  </span>
+);
+
+const recordOf = (info: OwnDomainInfo, type: OwnDomainRecord["type"]) =>
+  info.records.find((record) => record.type === type);
+
+/** A live domain stays in the list of steps until its certificate is there. */
+const connecting = (info: OwnDomainInfo) =>
+  info.status === "pending" || (info.status === "live" && !info.secure);
+
+const bothFound = (info: OwnDomainInfo) =>
+  info.records.length > 0 && info.records.every((record) => record.found);
+
+/** The CNAME is there, and leads somewhere else. */
+const elsewhere = (info: OwnDomainInfo) =>
+  Boolean(info.pointsTo) && !recordOf(info, "CNAME")?.found;
+
+/**
+ * Where a domain stands, in a few words and a sentence: the dialog's chip, and the line a page
+ * shows about a domain that isn't simply live. Null for a domain that is live with its certificate.
+ */
+export function ownDomainStatus(
+  info: OwnDomainInfo,
+  now = Date.now(),
+): { tone: "wait" | "bad" | "off"; label: string; text: string } | null {
+  if (info.status === "parked")
+    return {
+      tone: "off",
+      label: t("Paused"),
+      text: t("Your plan no longer has own domains."),
+    };
+  if (info.status === "broken")
+    return {
+      tone: "bad",
+      label: t("Not reachable"),
+      text: t("We can't find its records anymore."),
+    };
+  if (info.status === "live" ? !info.secure : bothFound(info))
+    return {
+      tone: "wait",
+      label: t("Making the certificate"),
+      text: t("This takes a few minutes."),
+    };
+  if (info.status === "live") return null;
+  if (elsewhere(info))
+    return {
+      tone: "bad",
+      label: t("Needs a change"),
+      text: t("The CNAME record points somewhere else."),
+    };
+  const found = info.records.filter((record) => record.found).length;
+  return {
+    tone: "wait",
+    label:
+      found === 0
+        ? t("Waiting for records")
+        : t("{found} of {count} records found", { found, count: info.records.length }),
+    text: info.checkedAt ? ago(info.checkedAt, now) : "",
+  };
+}
+
+/**
+ * A record's name as most DNS providers ask for it: the part before the owner's own domain, and
+ * "@" for that domain itself. They add the rest by themselves, so that part is what Copy gives.
+ */
+export function recordHost(name: string, zone: string | undefined) {
+  if (!zone) return { host: name, rest: "" };
+  if (name === zone) return { host: "@", rest: "" };
+  return name.endsWith(`.${zone}`)
+    ? { host: name.slice(0, -zone.length - 1), rest: `.${zone}` }
+    : { host: name, rest: "" };
+}
+
+/** A name or value to add at the provider: the whole field copies it. */
+function Field({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string;
+  children?: ReactNode;
+}) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      className="own-domain-copy"
-      title={copied ? t("Copied") : t("Copy")}
-      aria-label={t("Copy {value}", { value })}
-      onClick={() =>
-        void navigator.clipboard?.writeText(value).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        })
-      }
-    >
-      {copied ? <CheckIcon /> : <CopyIcon />}
-    </button>
+    <>
+      <span className="own-domain-field-label">{label}</span>
+      <button
+        type="button"
+        className="own-domain-field"
+        title={copied ? t("Copied") : t("Copy")}
+        aria-label={t("Copy {value}", { value })}
+        onClick={() =>
+          void navigator.clipboard?.writeText(value).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          })
+        }
+      >
+        <code>{children ?? value}</code>
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </button>
+    </>
   );
 }
 
+/**
+ * The two records and the certificate, each a row with where it stands. A record that isn't
+ * found is open, with its name and value to copy; a found one closes, and opens on a click.
+ */
 function Records({ info }: { info: OwnDomainInfo }) {
+  const id = useId();
+  const [toggled, setToggled] = useState<Partial<Record<string, boolean>>>({});
   // The CNAME first: it is what providers ask for most, and what owners know.
   const records = [...info.records].sort((a, b) =>
     a.type === "CNAME" ? -1 : b.type === "CNAME" ? 1 : 0,
   );
+  const making = info.status === "live" ? !info.secure : bothFound(info);
   return (
-    <>
-      <table className="own-domain-records">
-        <thead>
-          <tr>
-            <th>{t("Type")}</th>
-            <th>{t("Name")}</th>
-            <th>{t("Value")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {records.map((record) => (
-            <tr key={record.type}>
-              <td>{record.type}</td>
-              <td>
-                <span className="own-domain-code">{record.name}</span>
-                <Copy value={record.name} />
-              </td>
-              <td>
-                <span className="own-domain-code">{record.value}</span>
-                <Copy value={record.value} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="own-domain-muted">
-        {t(
-          "Some providers add your domain to the name by themselves: then enter only the part before it. On Cloudflare, turn the proxy off (DNS only).",
+    <div className="own-domain-rows">
+      {records.map((record) => {
+        const step: Step = record.found
+          ? "ok"
+          : record.type === "CNAME" && info.pointsTo
+            ? "bad"
+            : "wait";
+        const open = toggled[record.type] ?? step !== "ok";
+        const { host, rest } = recordHost(record.name, info.zone);
+        return (
+          <div key={record.type} className="own-domain-row">
+            <button
+              type="button"
+              className="own-domain-row-head"
+              aria-expanded={open}
+              aria-controls={`${id}-${record.type}`}
+              onClick={() => setToggled({ ...toggled, [record.type]: !open })}
+            >
+              <Mark step={step} />
+              <b>{record.type === "CNAME" ? t("CNAME record") : t("TXT record")}</b>
+              <span className={`own-domain-step own-domain-step-${step}`}>
+                {step === "ok"
+                  ? t("Found")
+                  : step === "bad"
+                    ? t("Points to {target}", { target: info.pointsTo ?? "" })
+                    : t("Not found yet")}
+              </span>
+              <ChevronIcon open={open} />
+            </button>
+            {open && (
+              <div id={`${id}-${record.type}`} className="own-domain-row-body">
+                {step === "bad" && (
+                  <p className="own-domain-alert" role="alert">
+                    <b>{t("The domain points somewhere else.")}</b>{" "}
+                    {t(
+                      "Change the CNAME record to {target}. If it goes through a proxy such as Cloudflare's, turn the proxy off, then check again.",
+                      { target: record.value },
+                    )}
+                  </p>
+                )}
+                <Field label={t("Name")} value={host}>
+                  {host}
+                  {rest && <i>{rest}</i>}
+                </Field>
+                <Field label={t("Value")} value={record.value} />
+                {host === "@" && (
+                  <p className="own-domain-muted">
+                    {t(
+                      "@ stands for {domain} itself. Some providers ask for an empty name instead.",
+                      { domain: record.name },
+                    )}
+                  </p>
+                )}
+                {record.type === "CNAME" && step === "wait" && (
+                  <p className="own-domain-muted">
+                    {t("On Cloudflare, turn the proxy off (DNS only).")}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="own-domain-row">
+        <div className="own-domain-row-head">
+          <Mark step={making ? "making" : "next"} />
+          <b>{t("Certificate")}</b>
+          <span
+            className={`own-domain-step own-domain-step-${making ? "wait" : "next"}`}
+          >
+            {making ? t("Making it…") : t("After both records are found")}
+          </span>
+        </div>
+        {making && (
+          <div className="own-domain-row-body">
+            <p className="own-domain-muted">
+              {t(
+                "This takes a few minutes. You don't have to wait here: the domain starts working by itself.",
+              )}
+            </p>
+          </div>
         )}
-      </p>
-    </>
+      </div>
+    </div>
   );
 }
 
-function Checks({ info }: { info: OwnDomainInfo }) {
-  const txt = info.records.find((r) => r.type === "TXT");
-  const cname = info.records.find((r) => r.type === "CNAME");
-  const line = (state: "ok" | "wait" | "bad" | "next", label: string, text: string) => (
-    <li className={`own-domain-check own-domain-check-${state}`}>
-      <span aria-hidden="true">
-        {state === "ok" ? (
-          <CheckIcon />
-        ) : state === "bad" ? (
-          "!"
-        ) : state === "next" ? (
-          "3"
-        ) : (
-          "…"
-        )}
-      </span>
-      <span>
-        <b>{label}</b> · {text}
-      </span>
-    </li>
-  );
+/** The domain with where it stands, above its rows. */
+function Top({ info }: { info: OwnDomainInfo }) {
+  const status = ownDomainStatus(info);
   return (
-    <>
-      <ul className="own-domain-checks">
-        {line(
-          txt?.found ? "ok" : "wait",
-          t("TXT record"),
-          txt?.found ? t("found. The domain is yours.") : t("not found yet"),
-        )}
-        {cname?.found
-          ? line("ok", t("CNAME record"), t("found"))
-          : info.pointsTo
-            ? line(
-                "bad",
-                t("CNAME record"),
-                t("points to {target}", { target: info.pointsTo }),
-              )
-            : line("wait", t("CNAME record"), t("not found yet"))}
-        {txt?.found && cname?.found
-          ? line(
-              "wait",
-              t("Certificate"),
-              t("we're setting it up. This can take a few minutes."),
-            )
-          : line("next", t("Certificate"), t("after both records are found"))}
-      </ul>
-      {info.pointsTo && !cname?.found && (
-        <p className="own-domain-alert" role="alert">
-          <b>{t("The domain points somewhere else.")}</b>{" "}
-          {t(
-            "Change the CNAME record to {target}. If it goes through a proxy such as Cloudflare's, turn the proxy off, then check again.",
-            {
-              target: cname?.value ?? "",
-            },
-          )}
-        </p>
+    <p className="own-domain-top">
+      <span className="own-domain-name">{info.domain}</span>
+      {status && (
+        <span className={`own-domain-chip own-domain-chip-${status.tone}`}>
+          {status.label}
+        </span>
       )}
-    </>
+    </p>
   );
 }
 
@@ -318,14 +479,14 @@ export function OwnDomain({
     };
   }, [client, take, attempt]);
 
-  const pending = state?.domain?.status === "pending";
+  const waiting = state?.domain ? connecting(state.domain) : false;
   useEffect(() => {
-    if (!pending) return;
+    if (!waiting) return;
     const timer = setInterval(() => {
       client.check().then(take, () => undefined);
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [pending, client, take]);
+  }, [waiting, client, take]);
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -487,37 +648,48 @@ export function OwnDomain({
         </div>
       </form>
     );
-  } else if (info.status === "pending") {
+  } else if (connecting(info)) {
+    // After its first days a domain that still waits is looked at once a day.
+    const daily =
+      info.checkedAt != null &&
+      info.nextCheckAt != null &&
+      Date.parse(info.nextCheckAt) - Date.parse(info.checkedAt) > HOUR_MS;
     body = (
       <>
-        <p className="own-domain-title">
-          {t("Connect {domain}", { domain: info.domain })}
-        </p>
+        <Top info={info} />
         <p className="own-domain-muted">
-          {t(
-            "Add these two records where your domain's DNS is managed, then come back. We check every few minutes for 3 days, then daily.",
-          )}
+          {info.status === "live" || bothFound(info)
+            ? t("Both records are in place.")
+            : daily
+              ? t(
+                  "Add these two records where your domain's DNS is managed. We check once a day.",
+                )
+              : t(
+                  "Add these two records where your domain's DNS is managed. We check every few minutes.",
+                )}
         </p>
         <Records info={info} />
-        <Checks info={info} />
         <div className="own-domain-buttons">
+          <span>
+            <button
+              type="button"
+              className="own-domain-quiet"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              {t("Remove domain")}
+            </button>
+          </span>
           <span className="own-domain-muted">
             {info.checkedAt && ago(info.checkedAt, now)}
           </span>
-          <button
-            type="button"
-            className="own-domain-link own-domain-danger"
-            disabled={busy}
-            onClick={() => void remove()}
-          >
-            {t("Remove")}
-          </button>
           <button
             type="button"
             className="own-domain-button"
             disabled={busy}
             onClick={() => void check()}
           >
+            <RefreshIcon />
             {busy ? t("Checking…") : t("Check now")}
           </button>
         </div>
@@ -533,13 +705,9 @@ export function OwnDomain({
     const removeDay = info.removeAt ? day(info.removeAt) : "";
     const text =
       info.status === "live"
-        ? info.secure
-          ? t("Connected {day}. The certificate renews by itself.", {
-              day: day(info.liveAt ?? info.checkedAt ?? ""),
-            })
-          : t("Connected {day}. The secure connection takes a few more minutes.", {
-              day: day(info.liveAt ?? info.checkedAt ?? ""),
-            })
+        ? t("Connected {day}. The certificate renews by itself.", {
+            day: day(info.liveAt ?? info.checkedAt ?? ""),
+          })
         : info.status === "broken"
           ? t(
               "We can't find the records of {domain} anymore. Until they're back, visitors go to {address}. On {day} we disconnect the domain.",
@@ -577,12 +745,7 @@ export function OwnDomain({
               onPick={(next) => void run(async () => take(await client.update(next)))}
             />
           )}
-          {showRecords && info.status === "broken" && (
-            <>
-              <Records info={info} />
-              <Checks info={info} />
-            </>
-          )}
+          {showRecords && info.status === "broken" && <Records info={info} />}
           <div className="own-domain-buttons own-domain-start">
             {info.status === "live" && (
               <button

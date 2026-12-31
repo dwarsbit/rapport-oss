@@ -1601,6 +1601,12 @@ export const domainInfo = z.object({
   domain: siteDomainName,
   /** https://<domain>/ */
   url: z.url(),
+  /**
+   * The domain the owner registered, which their DNS provider lists: example.org for
+   * notes.example.org, and the domain itself when it is one. Most providers ask for a record's
+   * name without it ("notes", "_scholarkit.notes"), so the apps show and copy that part.
+   */
+  zone: z.string(),
   status: siteDomainStatus,
   /** The TXT record that proves the domain is the owner's, then the CNAME that points it at us. */
   records: z.array(domainRecord),
@@ -1778,6 +1784,11 @@ export const sitesOverviewResponse = z.object({
   noindex: z.boolean(),
   /** Whether this server serves own domains. */
   ownDomains: z.boolean(),
+  /**
+   * The sites page's own domain in whatever state it is, so the overview can show one that is
+   * still being connected or stopped working; null without one.
+   */
+  pageDomain: domainInfo.nullable(),
 });
 export type SitesOverviewResponse = z.infer<typeof sitesOverviewResponse>;
 

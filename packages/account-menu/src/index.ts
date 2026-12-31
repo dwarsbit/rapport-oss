@@ -150,6 +150,8 @@ export {
 export {
   OwnDomain,
   ownDomainHint,
+  ownDomainStatus,
+  recordHost,
   type OwnDomainClient,
   type OwnDomainInfo,
   type OwnDomainProps,

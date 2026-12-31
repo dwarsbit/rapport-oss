@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OwnDomain,
   ownDomainHint,
+  ownDomainStatus,
+  recordHost,
   type OwnDomainClient,
   type OwnDomainInfo,
   type OwnDomainState,
@@ -31,6 +33,7 @@ async function mount(node: React.ReactNode) {
 const info = (over: Partial<OwnDomainInfo> = {}): OwnDomainInfo => ({
   domain: "course.example.org",
   url: "https://course.example.org/",
+  zone: "example.org",
   status: "pending",
   records: [
     {
@@ -136,12 +139,18 @@ describe("own domain", () => {
     expect(openPlans).toHaveBeenCalled();
   });
 
-  it("says the certificate is on its way once both records are found", async () => {
+  it("says the certificate is being made once both records are found", async () => {
     const start = info();
     const both = info({ records: start.records.map((r) => ({ ...r, found: true })) });
-    for (const [domain, line] of [
-      [start, "Certificate · after both records are found"],
-      [both, "Certificate · we're setting it up. This can take a few minutes."],
+    for (const [domain, chip, line] of [
+      [start, "1 of 2 records found", "CertificateAfter both records are found"],
+      [both, "Making the certificate", "CertificateMaking it…"],
+      // Live before its certificate: still a list of steps, not the card of a working domain.
+      [
+        { ...both, status: "live", liveAt: new Date().toISOString() },
+        "Making the certificate",
+        "CertificateMaking it…",
+      ],
     ] as const) {
       await mount(
         <OwnDomain
@@ -151,13 +160,40 @@ describe("own domain", () => {
           openPlans={() => {}}
         />,
       );
+      expect(host!.querySelector(".own-domain-chip")!.textContent).toBe(chip);
       expect(text()).toContain(line);
+      expect(button("Check now")).toBeDefined();
       act(() => root?.unmount());
       host?.remove();
     }
   });
 
-  it("connects a domain and shows its records and checks", async () => {
+  it("shows a live domain with its certificate as a card", async () => {
+    await mount(
+      <OwnDomain
+        client={client({
+          domain: info({
+            status: "live",
+            secure: true,
+            liveAt: "2026-12-15T10:00:00Z",
+          }),
+          limit: 5,
+          used: 1,
+          available: true,
+        })}
+        kind="site"
+        oldAddress="scholark.it/@sam/notes"
+        openPlans={() => {}}
+      />,
+    );
+    expect(text()).toContain("Live");
+    expect(text()).toContain(
+      "Connected Dec 15, 2026. The certificate renews by itself.",
+    );
+    expect(host!.querySelector(".own-domain-rows")).toBeNull();
+  });
+
+  it("connects a domain and shows its records as rows", async () => {
     const api = client({ domain: null, limit: 5, used: 0, available: true });
     await mount(
       <OwnDomain
@@ -179,12 +215,68 @@ describe("own domain", () => {
     });
     await act(async () => button("Continue").click());
     expect(api.calls).toEqual(["connect course.example.org true"]);
-    expect(text()).toContain("Connect course.example.org");
-    expect(text()).toContain("_scholarkit.course.example.org");
-    expect(text()).toContain("TXT record · found. The domain is yours.");
-    expect(text()).toContain("CNAME record · not found yet");
+    expect(host!.querySelector(".own-domain-name")!.textContent).toBe(
+      "course.example.org",
+    );
+    const heads = [...host!.querySelectorAll("button.own-domain-row-head")];
+    // The CNAME first, open because it isn't found; the found TXT record is closed.
+    expect(heads.map((head) => head.textContent)).toEqual([
+      "CNAME recordNot found yet",
+      "TXT recordFound",
+    ]);
+    expect(heads.map((head) => head.getAttribute("aria-expanded"))).toEqual([
+      "true",
+      "false",
+    ]);
+    expect(text()).toContain("k7m2q9wx.d1.scholark.it");
+    expect(text()).not.toContain("scholarkit-verify=abc");
+    await act(async () => (heads[1] as HTMLButtonElement).click());
+    expect(text()).toContain("scholarkit-verify=abc");
     await act(async () => button("Check now").click());
     expect(api.calls).toContain("check");
+  });
+
+  it("shows and copies a record's name without the owner's domain", async () => {
+    const copied: string[] = [];
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: async (value: string) => void copied.push(value) },
+    });
+    await mount(
+      <OwnDomain
+        client={client({ domain: info(), limit: 5, used: 1, available: true })}
+        kind="site"
+        oldAddress="scholark.it/@sam/notes"
+        openPlans={() => {}}
+      />,
+    );
+    const name = host!.querySelector<HTMLButtonElement>("button.own-domain-field")!;
+    expect(name.textContent).toBe("course.example.org");
+    expect(name.querySelector("i")!.textContent).toBe(".example.org");
+    await act(async () => name.click());
+    expect(copied).toEqual(["course"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("gives a record's name as providers ask for it", () => {
+    expect(recordHost("_scholarkit.course.example.org", "example.org")).toEqual({
+      host: "_scholarkit.course",
+      rest: ".example.org",
+    });
+    expect(recordHost("example.org", "example.org")).toEqual({ host: "@", rest: "" });
+    expect(recordHost("_scholarkit.example.org", "example.org")).toEqual({
+      host: "_scholarkit",
+      rest: ".example.org",
+    });
+    // A server from before the field: the whole name.
+    expect(recordHost("course.example.org", undefined)).toEqual({
+      host: "course.example.org",
+      rest: "",
+    });
+    // Never part of a label: notexample.org doesn't end in .example.org.
+    expect(recordHost("notexample.org", "example.org")).toEqual({
+      host: "notexample.org",
+      rest: "",
+    });
   });
 
   it("says where a CNAME points instead", async () => {
@@ -201,8 +293,34 @@ describe("own domain", () => {
         openPlans={() => {}}
       />,
     );
-    expect(text()).toContain("points to 104.21.4.17");
+    expect(host!.querySelector(".own-domain-chip")!.textContent).toBe("Needs a change");
+    expect(text()).toContain("Points to 104.21.4.17");
     expect(text()).toContain("The domain points somewhere else.");
+  });
+
+  it("says where a domain stands in a few words", () => {
+    const none = info({ records: info().records.map((r) => ({ ...r, found: false })) });
+    const both = info({ records: info().records.map((r) => ({ ...r, found: true })) });
+    expect(ownDomainStatus(none)).toMatchObject({
+      tone: "wait",
+      label: "Waiting for records",
+      text: "Checked just now",
+    });
+    expect(ownDomainStatus(info())?.label).toBe("1 of 2 records found");
+    expect(ownDomainStatus(info({ pointsTo: "104.21.4.17" }))).toMatchObject({
+      tone: "bad",
+      label: "Needs a change",
+    });
+    expect(ownDomainStatus(both)?.label).toBe("Making the certificate");
+    expect(ownDomainStatus({ ...both, status: "live" })?.label).toBe(
+      "Making the certificate",
+    );
+    expect(ownDomainStatus({ ...both, status: "live", secure: true })).toBeNull();
+    expect(ownDomainStatus(info({ status: "broken" }))).toMatchObject({
+      tone: "bad",
+      label: "Not reachable",
+    });
+    expect(ownDomainStatus(info({ status: "parked" }))?.tone).toBe("off");
   });
 
   it("shows a broken domain with the day it goes", async () => {
