@@ -136,6 +136,27 @@ describe("own domain", () => {
     expect(openPlans).toHaveBeenCalled();
   });
 
+  it("says the certificate is on its way once both records are found", async () => {
+    const start = info();
+    const both = info({ records: start.records.map((r) => ({ ...r, found: true })) });
+    for (const [domain, line] of [
+      [start, "Certificate · after both records are found"],
+      [both, "Certificate · we're setting it up. This can take a few minutes."],
+    ] as const) {
+      await mount(
+        <OwnDomain
+          client={client({ domain, limit: 5, used: 1, available: true })}
+          kind="site"
+          oldAddress="scholark.it/@sam/notes"
+          openPlans={() => {}}
+        />,
+      );
+      expect(text()).toContain(line);
+      act(() => root?.unmount());
+      host?.remove();
+    }
+  });
+
   it("connects a domain and shows its records and checks", async () => {
     const api = client({ domain: null, limit: 5, used: 0, available: true });
     await mount(

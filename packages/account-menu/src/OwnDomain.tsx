@@ -207,7 +207,13 @@ function Checks({ info }: { info: OwnDomainInfo }) {
                 t("points to {target}", { target: info.pointsTo }),
               )
             : line("wait", t("CNAME record"), t("not found yet"))}
-        {line("next", t("Certificate"), t("after both records are found"))}
+        {txt?.found && cname?.found
+          ? line(
+              "wait",
+              t("Certificate"),
+              t("we're setting it up. This can take a few minutes."),
+            )
+          : line("next", t("Certificate"), t("after both records are found"))}
       </ul>
       {info.pointsTo && !cname?.found && (
         <p className="own-domain-alert" role="alert">

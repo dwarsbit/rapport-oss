@@ -1339,6 +1339,7 @@
   "found": "",
   "points to {target}": "",
   "Certificate": "",
+  "we're setting it up. This can take a few minutes.": "",
   "after both records are found": "",
   "The domain points somewhere else.": "",
   "Change the CNAME record to {target}. If it goes through a proxy such as Cloudflare's, turn the proxy off, then check again.": "",
