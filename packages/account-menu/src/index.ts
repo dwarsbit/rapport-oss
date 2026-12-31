@@ -26,7 +26,11 @@ export {
   type ProjectsPageProps,
 } from "./ProjectsPage";
 export { onAccountChange, useAccountChanges, type AccountChange } from "./signals";
-export { NotificationBell, type NotificationBellProps } from "./NotificationBell";
+export {
+  NotificationBell,
+  setPageOpener,
+  type NotificationBellProps,
+} from "./NotificationBell";
 export {
   connectNotifications,
   currentNotifications,
