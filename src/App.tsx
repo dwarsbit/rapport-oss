@@ -25,6 +25,7 @@ import {
 } from "@scholarkit/account-menu";
 import { CREDITS_PATH, usageLevel } from "@scholarkit/account-menu/plans";
 import { accountPage, signInPage } from "@scholarkit/account-menu/addresses";
+import { dropStart, readStart } from "@scholarkit/account-menu/starts";
 import { server, toCheck, type Recording, type RecordingList } from "@/lib/server";
 import { go, pathOf, subscribeToAddress, viewOf, type View } from "@/lib/views";
 import { hoursOf, lengthOf } from "@/lib/format";
@@ -36,6 +37,9 @@ import { SettingsDialog } from "./components/SettingsDialog";
 
 /** The app's name, which no language translates. */
 const APP_NAME = "Rapport";
+
+/** Whether this account can send recordings: transcription is on, and the plan has it. */
+const canSend = (list: RecordingList) => list.on && list.minutes.limit > 0;
 
 /** The binders the recordings went to, with how many each has, most first. */
 function bindersIn(recordings: Recording[]) {
@@ -67,10 +71,13 @@ export function App() {
 
   const refresh = useCallback(async () => {
     try {
-      setList(await server.recordings());
+      const next = await server.recordings();
+      setList(next);
       setProblem(null);
+      return next;
     } catch (error) {
       setProblem(messageOf(error));
+      return null;
     }
   }, []);
   const refreshBinders = useCallback(async () => {
@@ -87,8 +94,12 @@ export function App() {
           return;
         }
         setAccount(me);
-        void refresh();
-        void refreshBinders();
+        void Promise.all([refresh(), refreshBinders()]).then(([next]) => {
+          // From New transcription on the dashboard: New recording opens right away, once.
+          if (!next || !readStart(window.location.hash)) return;
+          dropStart();
+          if (canSend(next)) setStart({ mode: "upload" });
+        });
       },
       (error: unknown) => setProblem(messageOf(error)),
     );
@@ -219,7 +230,7 @@ export function App() {
               <button
                 type="button"
                 className={cn(BUTTON, "flex w-full items-center gap-2 text-left")}
-                disabled={list.minutes.limit <= 0 || !list.on}
+                disabled={!canSend(list)}
                 onClick={() => setStart({ mode: "upload" })}
               >
                 <Plus className="size-4" aria-hidden />
