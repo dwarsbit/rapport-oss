@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 (unreleased)
+## 0.9.0 (2026-12-31)
 
 - **From your dashboard**: **Create → New transcription** opens Rapport with **New recording** ready, so you can pick your recording right away.
 
