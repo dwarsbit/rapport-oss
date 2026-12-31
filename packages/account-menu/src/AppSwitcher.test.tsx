@@ -55,6 +55,7 @@ describe("AppSwitcher in the browser", () => {
       "/polemic/projects",
       "/waypoint/projects",
       "/primer/",
+      "/courses",
       "/figure/",
       "/chart/",
       "/rapport/",
@@ -96,7 +97,7 @@ describe("AppSwitcher in the browser", () => {
       ),
     );
     expect(columns).toEqual([
-      ["Binder", "Cursive", "Polemic", "Waypoint", "Primer"],
+      ["Binder", "Cursive", "Polemic", "Waypoint", "Primer", "Courses"],
       ["Figure", "Chart", "Rapport", "Formula", "Logic", "Automata", "Molecule"],
     ]);
   });
@@ -114,7 +115,7 @@ describe("AppSwitcher in the browser", () => {
     // The column at the left is shorter.
     item("Molecule").focus();
     await press("ArrowLeft");
-    expect(document.activeElement).toBe(item("Primer"));
+    expect(document.activeElement).toBe(item("Courses"));
   });
 
   it("checks the open app", async () => {
@@ -199,7 +200,7 @@ describe("AppSwitcher in a desktop app", () => {
     const onSelect = vi.fn();
     await render({ openPage, list: { label: "All binders", onSelect } });
     await open();
-    expect(items()).toHaveLength(15);
+    expect(items()).toHaveLength(16);
     expect(host!.querySelector("a")).toBeNull();
     expect(menu()!.textContent).not.toContain("Dashboard");
     await act(async () => item("All binders").click());
@@ -219,7 +220,7 @@ describe("AppSwitcher in a desktop app", () => {
     const openPage = vi.fn();
     await render({ openPage });
     await open();
-    expect(items()).toHaveLength(14);
+    expect(items()).toHaveLength(15);
     await act(async () => item("Binder").click());
     expect(openPage).not.toHaveBeenCalled();
     expect(menu()).toBeNull();

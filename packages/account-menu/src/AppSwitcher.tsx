@@ -3,9 +3,19 @@ import { t as activeT, type Translator } from "@scholarkit/i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { pageAddress, type WebApp } from "./addresses";
 
-/** The apps in the list: those with projects, and the small ones that keep work in the browser. */
+/**
+ * The apps in the list: those with projects, Courses beside the dashboard, and the small ones that
+ * keep work in the browser.
+ */
 export type ListedApp =
-  WebApp | "automata" | "figure" | "logic" | "formula" | "chart" | "molecule";
+  | WebApp
+  | "courses"
+  | "automata"
+  | "figure"
+  | "logic"
+  | "formula"
+  | "chart"
+  | "molecule";
 
 /** Each app's start page, as a page of Scholarkit (see pageAddress). */
 const START: Record<ListedApp, string> = {
@@ -14,6 +24,7 @@ const START: Record<ListedApp, string> = {
   cursive: "/cursive/projects",
   waypoint: "/waypoint/projects",
   primer: "/primer/",
+  courses: "/courses",
   rapport: "/rapport/",
   automata: "/automata/",
   figure: "/figure/",
@@ -37,6 +48,7 @@ const groups = ({ t }: Pick<Translator, "t">): Row[][] => [
     { app: "polemic", name: "Polemic", about: t("Write papers in LaTeX") },
     { app: "waypoint", name: "Waypoint", about: t("Plan your courses and deadlines") },
     { app: "primer", name: "Primer", about: t("Practice for your exams") },
+    { app: "courses", name: "Courses", about: t("Your courses and students") },
   ],
   [
     { app: "figure", name: "Figure", about: t("Draw diagrams for your papers") },
@@ -70,6 +82,7 @@ const COLORS: Record<ListedApp, string> = {
   cursive: "#9A4A1C",
   waypoint: "#B5841C",
   primer: "#4E6B2A",
+  courses: "#4B434D",
   rapport: "#34508A",
   automata: "#6C5BB3",
   figure: "#B64466",
@@ -113,6 +126,16 @@ const ON_PAGE: Record<ListedApp, ReactNode> = {
       />
       <circle cx="512" cy="652" r="33" fill="currentColor" stroke="none" />
     </>
+  ),
+  courses: (
+    <g strokeLinejoin="round">
+      <path
+        d="M512 392 L672 468 L512 544 L352 468 Z"
+        fill="currentColor"
+        strokeWidth="26"
+      />
+      <path d="M416 530 V600 Q512 668 608 600 V530" strokeWidth="44" />
+    </g>
   ),
   rapport: (
     <path

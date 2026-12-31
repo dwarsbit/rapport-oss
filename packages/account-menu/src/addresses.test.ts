@@ -91,6 +91,9 @@ describe("web addresses", () => {
     expect(pageAddress("/", "https://logic.scholarkit.app/")).toBe(
       "https://app.scholarkit.app/",
     );
+    expect(pageAddress("/courses/a/students?new", from)).toBe(
+      "https://app.scholarkit.app/courses/a/students?new",
+    );
     expect(pageAddress("/account#plan", from)).toBe(
       "https://account.scholarkit.app/account#plan",
     );

@@ -3648,6 +3648,8 @@ export * from "./worked-solutions.js";
 export * from "./agreements.js";
 export * from "./primer-assignments.js";
 export * from "./primer-classes.js";
+export * from "./course-span.js";
+export * from "./courses.js";
 export * from "./email-domains.js";
 export * from "./site-access.js";
 export * from "./site-address.js";
@@ -6595,12 +6597,15 @@ export type PrimerStatsResponse = z.infer<typeof primerStatsResponse>;
 //
 // What the dashboard (app.<domain>/) shows on top of the study plans and projects, one card per
 // widget (apps/api/src/dashboard.ts). The deadlines come with the study plans, from
-// GET /api/waypoint/degrees; the rest from GET /api/dashboard.
+// GET /api/waypoint/degrees, the courses someone takes from GET /api/students, and the rest from
+// GET /api/dashboard.
 
 /** The widgets, in the order they show until someone changes it. */
 export const DASHBOARD_WIDGETS = [
   /** Waypoint: what is due in the next two weeks. */
   "deadlines",
+  /** Courses: what teachers gave, and what they gave back. */
+  "courses",
   /** Primer: the last seven days, and the cards to review. */
   "practice",
   /** Primer: what a teacher's classes handed in that waits for a grade. */
@@ -6826,6 +6831,16 @@ export const waypointTemplatesResponse = z.object({
   templates: z.array(waypointTemplate),
   /** Where a new template's address starts: "https://scholark.it/@a-jansen/". */
   baseUrl: z.string(),
+  /** The teacher's courses (courses.ts) that follow a course of a study plan. */
+  courses: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      project: z.string(),
+      /** The course's file in the study plan. */
+      path: z.string(),
+    }),
+  ),
 });
 export type WaypointTemplatesResponse = z.infer<typeof waypointTemplatesResponse>;
 
@@ -6879,3 +6894,4 @@ export const waypointTemplateDeckResponse = z.object({
   cards: z.number().int().nonnegative(),
 });
 export type WaypointTemplateDeckResponse = z.infer<typeof waypointTemplateDeckResponse>;
+export * from "./student-list.js";

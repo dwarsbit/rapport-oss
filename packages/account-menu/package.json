@@ -18,6 +18,7 @@
     "./work": "./src/work.ts",
     "./downloads": "./src/downloads.ts",
     "./qr": "./src/qr.tsx",
+    "./csv": "./src/csv.ts",
     "./account-menu.css": "./src/account-menu.css",
     "./own-domain.css": "./src/own-domain.css",
     "./agreement.css": "./src/agreement.css"

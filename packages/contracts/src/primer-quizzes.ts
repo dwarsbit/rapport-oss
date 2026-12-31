@@ -547,7 +547,18 @@ export const classCourse = z.object({
 });
 export type ClassCourse = z.infer<typeof classCourse>;
 
-/** A class: the work a teacher gives a group of students, with a page of its own. */
+/**
+ * Who can join a course: "link" for anyone who has its link or that of its work, "list" for the
+ * people the teacher put on its list. Those who are in it already stay.
+ */
+export const COURSE_JOINING = ["link", "list"] as const;
+export const courseJoining = z.enum(COURSE_JOINING);
+export type CourseJoining = z.infer<typeof courseJoining>;
+
+/**
+ * A course: the work a teacher gives a group of students, with a page of its own. It is a "class"
+ * in the code and the addresses, from before Courses (courses.ts) was there.
+ */
 export const primerClass = z.object({
   id: z.string(),
   name: z.string(),
@@ -559,6 +570,9 @@ export const primerClass = z.object({
   students: z.number().int().nonnegative(),
   /** The Waypoint course it follows: work goes by its weeks and topics. */
   waypoint: classCourse.nullable(),
+  /** The Cursive project whose site is the course's: signing in there joins the course. */
+  site: z.object({ project: z.string(), title: z.string() }).nullable(),
+  joining: courseJoining,
   createdAt: z.string(),
 });
 export type PrimerClass = z.infer<typeof primerClass>;
@@ -585,13 +599,24 @@ export const primerClassRequest = z.object({
    * follows the same course. Its students stay behind.
    */
   from: z.string().max(40).nullable().default(null),
+  /** Left out, these are the earlier class's, or none and "link". */
+  waypoint: classCourse.nullable().optional(),
+  site: z.string().min(1).max(64).nullable().optional(),
+  joining: courseJoining.optional(),
 });
 export type PrimerClassRequest = z.input<typeof primerClassRequest>;
 
-/** PATCH /api/primer/classes/:id */
+/**
+ * PATCH /api/primer/classes/:id. Linking a site puts who learned on it in the class, as far as
+ * they may join. 409 "site_closed" while the site is only for this class's students and the change
+ * would open it or leave it to nobody.
+ */
 export const primerClassChange = z.object({
   name: className.optional(),
   waypoint: classCourse.nullable().optional(),
+  /** A Cursive project of the teacher. */
+  site: z.string().min(1).max(64).nullable().optional(),
+  joining: courseJoining.optional(),
 });
 export type PrimerClassChange = z.infer<typeof primerClassChange>;
 
@@ -627,7 +652,7 @@ export const askedAccount = z.object({
   emailDomains: z.array(z.string()),
   /** Where the student's own requests go. Ends in a slash. */
   student: z.string(),
-  /** My results. */
+  /** My courses. */
   results: z.string(),
   /** Signing in with a Scholarkit account. */
   signIn: z.string(),
@@ -658,7 +683,7 @@ export const quizPageData = z.object({
 });
 export type QuizPageData = z.infer<typeof quizPageData>;
 
-/** What a class's page is made with. */
+/** What a course's page is made with. */
 export const classPageData = z.object({
   kind: z.literal("class"),
   name: z.string(),
@@ -674,8 +699,12 @@ export const classPageData = z.object({
       due: z.string().nullable(),
     }),
   ),
-  /** My results, or null when nothing in it asks for a student account. */
-  results: z.string().nullable(),
+  /** The course's site made in Cursive, once it is published. */
+  site: z.object({ title: z.string(), url: z.string() }).nullable(),
+  /** Signing in to the course, or null when nothing in it asks for a student account. */
+  account: askedAccount
+    .pick({ place: true, student: true, results: true, signIn: true })
+    .nullable(),
   report: z.string(),
 });
 export type ClassPageData = z.infer<typeof classPageData>;

@@ -6,6 +6,7 @@
 // by a cookie of their own. Those under /api/students are for a Scholarkit account.
 
 import { z } from "zod";
+import { courseSpan } from "./course-span.js";
 import type { AssignmentPageData } from "./primer-assignments.js";
 import { quizReveal, type ClassPageData, type QuizPageData } from "./primer-quizzes.js";
 import { siteAddress, sitePagePath } from "./site-address.js";
@@ -149,15 +150,6 @@ export const studentWork = z.discriminatedUnion("kind", [
 ]);
 export type StudentWork = z.infer<typeof studentWork>;
 
-export const studentClass = z.object({
-  id: z.string(),
-  name: z.string(),
-  /** The teacher's name. */
-  by: z.string(),
-  work: z.array(studentWork),
-});
-export type StudentClass = z.infer<typeof studentClass>;
-
 /** A tutorial made in Cursive that the student signed in to, and how it went. */
 export const studentTutorial = z.object({
   id: z.string(),
@@ -183,8 +175,37 @@ export const studentTutorial = z.object({
       of: z.number().int().nonnegative().nullable(),
     }),
   ),
+  /** Its assignments the student hasn't handed in. */
+  todo: z.array(
+    z.object({
+      title: z.string(),
+      url: z.string(),
+      points: z.number().int().nonnegative(),
+      /** YYYY-MM-DD, or null without a due date. */
+      due: z.string().nullable(),
+    }),
+  ),
 });
 export type StudentTutorial = z.infer<typeof studentTutorial>;
+
+/** A course (primer-quizzes.ts has it as a class) as its student sees it. */
+export const studentClass = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The teacher's name. */
+  by: z.string(),
+  /** Its page on the sites host, and the same as a studentPlace. */
+  url: z.string(),
+  place: studentPlace,
+  /** When it runs, from the teacher's study plan; null without one. */
+  span: courseSpan.nullable(),
+  /** The teacher's template with this course, to add to a study plan of one's own. */
+  plan: z.object({ name: z.string(), url: z.string() }).nullable(),
+  /** The course's site, and how it goes there; null without one, or before it is published. */
+  site: studentTutorial.nullable(),
+  work: z.array(studentWork),
+});
+export type StudentClass = z.infer<typeof studentClass>;
 
 /** GET _student/results: every class the student is in. 403 "not_confirmed" before the code. */
 export const studentResultsResponse = z.object({
@@ -192,6 +213,7 @@ export const studentResultsResponse = z.object({
   /** Whether it is linked to a Scholarkit account. */
   linked: z.boolean(),
   classes: z.array(studentClass),
+  /** Those that aren't the site of one of these classes. */
   tutorials: z.array(studentTutorial),
 });
 export type StudentResultsResponse = z.infer<typeof studentResultsResponse>;
@@ -202,6 +224,19 @@ export const studentTutorialPlace = z.object({
   returnPath: sitePagePath.default(""),
 });
 export type StudentTutorialPlace = z.infer<typeof studentTutorialPlace>;
+/** The page of a site that an address on the sites host is, to sign in there. */
+export function sitePlace(url: string): StudentTutorialPlace | null {
+  if (!URL.canParse(url)) return null;
+  const found = /^\/@([^/]+)\/([^/]+)(?:\/(.*?))?\/?$/.exec(new URL(url).pathname);
+  if (!found) return null;
+  const [, username, slug, rest = ""] = found;
+  const site = siteAddress.safeParse(`${username}/${slug}`);
+  if (!site.success) return null;
+  return {
+    site: site.data,
+    returnPath: rest.split("/").map(decodeURIComponent).join("/"),
+  };
+}
 /**
  * POST _student/tutorial, with a studentTutorialPlace: signs the student in to a tutorial. The
  * address is the page they came from, with a token for that site in the fragment. 403
@@ -209,6 +244,12 @@ export type StudentTutorialPlace = z.infer<typeof studentTutorialPlace>;
  */
 export const studentTutorialResponse = z.object({ redirectTo: z.string() });
 export type StudentTutorialResponse = z.infer<typeof studentTutorialResponse>;
+
+/**
+ * POST _student/course, with { course: studentPlace }: joins the course at that address. 403
+ * "not_on_list" when it is only for the people on its list.
+ */
+export const studentCourseRequest = z.object({ course: studentPlace });
 
 /** POST _student/session: takes over a sign-in made on the Scholarkit account. */
 export const studentHandoffRequest = z.object({
@@ -229,6 +270,11 @@ export const linkedStudentsResponse = z.object({
       tutorials: z.array(studentTutorial),
     }),
   ),
+  /**
+   * The Scholarkit account's own address, when a teacher has it in a course and it isn't among
+   * `students` yet: POST /api/students/own adds it without a code.
+   */
+  offer: z.object({ email: z.string() }).nullable(),
 });
 export type LinkedStudentsResponse = z.infer<typeof linkedStudentsResponse>;
 
@@ -261,13 +307,13 @@ export type LinkPreviewResponse = z.infer<typeof linkPreviewResponse>;
 /** POST /api/students/authorize: signs in on the sites host as a linked student account. */
 export const studentAuthorizeRequest = z.object({
   student: z.string().max(40),
-  /** A quiz, or a tutorial; My results without either. */
+  /** A quiz, or a tutorial; My courses without either. */
   to: studentPlace.nullable().default(null),
   tutorial: studentTutorialPlace.nullable().default(null),
 });
 export const studentAuthorizeResponse = z.object({ redirectTo: z.string() });
 
-/** What the page of My results is made with. */
+/** What the page of My courses is made with. */
 export const resultsPageData = z.object({
   kind: z.literal("results"),
   /** Where the student's requests go. Ends in a slash. */

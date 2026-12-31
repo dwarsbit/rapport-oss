@@ -17,6 +17,7 @@ describe("the dashboard's layout", () => {
       order: [
         "comments",
         "deadlines",
+        "courses",
         "practice",
         "grading",
         "transcripts",

@@ -1,6 +1,6 @@
 /**
  * Where each part of Scholarkit lives on the web. Every part has its own host under one domain:
- * the dashboard at app.<domain>, sign-in and the account at account.<domain>, the API at
+ * the dashboard and Courses at app.<domain>, sign-in and the account at account.<domain>, the API at
  * api.<domain>, the MCP server at mcp.<domain>, and each app at <app>.<domain>, with its projects
  * at /projects/<id>. A page finds the others from its own address, so the same build serves
  * production, staging and a computer of one's own (http://binder.scholarkit.localhost:8080).
@@ -85,6 +85,12 @@ export const dashboardPage = (from?: string | URL): string =>
 export const projectPage = (app: WebApp, id?: string, from?: string | URL): string =>
   webAddress(app, id ? `/projects/${encodeURIComponent(id)}` : "/projects", from);
 
+/** A course's page in Courses, or its list of students; all courses without one. For pageAddress. */
+export const coursePath = (course?: string, part?: "students"): string =>
+  course
+    ? `/courses/${encodeURIComponent(course)}${part ? `/${part}` : ""}`
+    : "/courses";
+
 const APP_NAMES: readonly string[] = [
   "polemic",
   "cursive",
@@ -102,8 +108,8 @@ const APP_NAMES: readonly string[] = [
 
 /**
  * The address of a page named by its place in Scholarkit: /binder/projects/<id> is Binder's (on
- * binder.<domain>, at /projects/<id>), / is the dashboard (app.<domain>), and any other path a
- * page of the account (account.<domain>). `from` is the page's own address, or a desktop app's
+ * binder.<domain>, at /projects/<id>), / is the dashboard (app.<domain>) with Courses beside it at
+ * /courses, and any other path a page of the account (account.<domain>). `from` is the page's own address, or a desktop app's
  * server. Off our hosts: on a development server the path itself; from a server of another
  * kind (one of someone's own), the path on that server.
  */
@@ -119,9 +125,9 @@ export function pageAddress(page: string, from?: string | URL): string {
   if (APP_NAMES.includes(first)) {
     host = first as WebHost;
     inside = path.slice(first.length + 1) || "/";
-  } else if (path === "/" || path === "") {
+  } else if (path === "/" || path === "" || first === "courses") {
     host = "app";
-    inside = "/";
+    inside = path || "/";
   } else {
     host = "account";
     inside = path;

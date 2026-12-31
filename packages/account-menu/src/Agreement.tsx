@@ -368,10 +368,10 @@ export function AgreementNotice({ about }: { about: AgreementUse }) {
                 )
               : about === "readers"
                 ? t(
-                    "You keep names and email addresses of your readers, and see who signed in. The agreement says how Scholarkit handles them for you or your university. You accept it once, for all your sites and classes.",
+                    "You keep names and email addresses of your readers, and see who signed in. The agreement says how Scholarkit handles them for you or your university. You accept it once, for all your sites and courses.",
                   )
                 : t(
-                    "You'll see names, email addresses and results of students. The agreement says how Scholarkit handles them for you or your university. You accept it once, for all your classes.",
+                    "You'll see names, email addresses and results of students. The agreement says how Scholarkit handles them for you or your university. You accept it once, for all your courses.",
                   )}
         </p>
         {says}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 (unreleased)
+
+- **App list**: the list behind Rapport's icon has **Courses**, for the courses you teach or take and their students.
+
 ## 0.9.0 (2026-12-31)
 
 - **From your dashboard**: **Create → New transcription** opens Rapport with **New recording** ready, so you can pick your recording right away.

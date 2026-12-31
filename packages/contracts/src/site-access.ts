@@ -1,13 +1,16 @@
-// Who can view a published Cursive site: anyone with its address, anyone with its password, or only
-// the people on the owner's list. A setting of the project: it works at once, without publishing
+// Who can view a published Cursive site: anyone with its address, anyone with its password, only
+// the people on the owner's list, or only the students of a course. A setting of the project: it works at once, without publishing
 // again, and can be made before the first publish.
 
 import { z } from "zod";
 import { emailDomain } from "./email-domains.js";
 import { studentEmail } from "./students.js";
 
-/** "open": anyone with the address. "password": one for everyone. "list": people who sign in by email. */
-export const SITE_ACCESS_KINDS = ["open", "password", "list"] as const;
+/**
+ * "open": anyone with the address. "password": one for everyone. "list": people who sign in by
+ * email. "course": the same, with the students of the courses the site is linked to as the list.
+ */
+export const SITE_ACCESS_KINDS = ["open", "password", "list", "course"] as const;
 export const siteAccessKind = z.enum(SITE_ACCESS_KINDS);
 export type SiteAccessKind = z.infer<typeof siteAccessKind>;
 
@@ -56,6 +59,10 @@ export const siteAccessResponse = z.object({
   kind: siteAccessKind,
   password: z.string().nullable(),
   readers: z.array(siteReaderInfo),
+  /** The owner's courses this is the site of (primer-quizzes.ts); empty for other members. */
+  courses: z.array(
+    z.object({ id: z.string(), name: z.string(), people: z.number().int() }),
+  ),
   /** What the owner's plan can choose. A choice made on an earlier plan stays. */
   allowed: z.object({ password: z.boolean(), list: z.boolean() }),
   /**
@@ -70,11 +77,16 @@ export type SiteAccessResponse = z.infer<typeof siteAccessResponse>;
  * PUT /api/projects/:id/site/access (owner). A new password signs everyone out. 403
  * "plan_required" for a choice the plan doesn't give, 403 "no_agreement" for a list without a
  * processor agreement. Answers as GET.
+ *
+ * With "course" the site becomes that of these courses, and only people on their lists can join
+ * them from then on: a course anyone can join would leave the site open.
  */
 export const siteAccessRequest = z.object({
   kind: siteAccessKind,
   /** Left out, the site keeps the password it had. */
   password: sitePassword.optional(),
+  /** With "course": whose site it is. Left out, it stays the site of the courses it has. */
+  courses: z.array(z.string().min(1).max(40)).min(1).max(50).optional(),
 });
 export type SiteAccessRequest = z.infer<typeof siteAccessRequest>;
 
@@ -98,7 +110,7 @@ export const siteReadersRequest = z.object({
 });
 export type SiteReadersRequest = z.input<typeof siteReadersRequest>;
 
-/** GET /api/projects/:id/site/classes (owner): their classes in Primer, to copy people from. */
+/** GET /api/projects/:id/site/classes (owner): their courses, to choose one or copy its people. */
 export const siteClassesResponse = z.object({
   classes: z.array(
     z.object({ id: z.string(), name: z.string(), people: z.number().int() }),
